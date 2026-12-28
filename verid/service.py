@@ -341,15 +341,29 @@ def change(db, state, op, data, uploads=None):
     raise Problem("unknown_action", 404)
 
 
-def review_summary(state):
+def review_summary(state, mode='bands'):
     """Fixed vocabulary and counts only. Never serialize a study field or object hash."""
     rows = {status: dict(open=0, contested=0, reviewed=0) for status in
             ("missing", "source_changed", "stale", "unverified", "unit_unknown",
              "unit_conflict", "match", "conflict")}
     for claim in state["claims"]:
         rows[claim["status"]][claim["review"]] += 1
-    payload = dict(format="verid-review/1", counts=rows, claims=len(state["claims"]),
-                   missing_requirements=sum(r["status"] == "missing" for r in state["requirements"]))
+    if mode == "bands":
+        # Include zero in the smallest bucket. Do not publish totals, margins,
+        # a digest of the original table, or any study-specific identifiers.
+        def band(n):
+            return "0-4" if n < 5 else "5-9" if n < 10 else "10-19" if n < 20 else "20+"
+
+        match = sum(rows["match"].values())
+        conflict = sum(rows["conflict"].values())
+        payload = dict(format="verid-bands/1", bands=dict(
+            match=band(match), conflict=band(conflict),
+            unresolved=band(len(state["claims"]) - match - conflict)))
+    elif mode == "exact":
+        payload = dict(format="verid-review/1", counts=rows, claims=len(state["claims"]),
+                       missing_requirements=sum(r["status"] == "missing" for r in state["requirements"]))
+    else:
+        raise Problem("invalid_summary_mode")
     return dict(summary=payload, sha256=sha(canonical(payload)))
 
 
@@ -404,7 +418,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     raise Problem("consent_required", 403)
                 if op == "summary":
                     db.verify()
-                    return review_summary(state)
+                    return review_summary(state, data.get("mode", "bands"))
                 if "at_revision" in data and (type(data["at_revision"]) is not int
                                              or data["at_revision"] != state["revision"]):
                     state = at_revision(db, sid, data["at_revision"], state["recipe_sha256"])

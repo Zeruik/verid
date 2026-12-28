@@ -81,9 +81,11 @@ T01,treatment,10,A</pre></details>`,'run',t('授权并复算','Approve and run')
       <p class="muted">${t('同名新内容会产生新版本，重复内容不重复保存。原始字节留存在本机并随包导出。','Changed contents create a version. Identical reimports are skipped. Original bytes stay local and are included in exports.')}</p>
       ${agree(t('我确认有权使用这些材料，且其中不含隐私或密钥。','I have permission to use these files and they contain no private data or secrets.'))}`,'import',t('校验并导入','Check and import'));
   }else if(action==='summary'){
-    show(t('仅导出脱敏摘要','Export counts only'),`<p>${t('只包含各核验状态与人审状态的交叉计数、声明总数和缺失材料数。无原件、名称、路径、身份、备注、时间或测量值。','Only claim counts by check and review status, total claims and missing requirements. No originals, names, paths, identities, notes, dates or measurements.')}</p>
-      <p class="warning">${t('小样本计数仍可能关联到具体研究。摘要校验不证明结论真实。','Small counts may still identify a study. Integrity does not establish validity.')}</p>
-      ${agree(t('允许生成计数摘要','Allow a count summary'))}`,'summary',t('预览','Preview'));
+    show(t('选择摘要粒度','Choose summary detail'),`
+      ${select('mode',t('导出范围','What to include'),option('bands',t('合并区间（默认）','Grouped ranges (default)'),'bands')+option('exact',t('精确交叉计数（更易关联）','Exact counts (higher risk)'),'bands'))}
+      <p>${t('区间模式合并人审状态，不含总数和缺失材料数。0–4 同时表示零和少量，无法判断是否有冲突。','Ranges omit reviews, totals and missing requirements. A range of 0–4 cannot distinguish zero from a few conflicts.')}</p>
+      <p class="warning">${t('精确计数可能暴露唯一组合。与其他版本或已知数据比对时，两种模式都可能关联研究。','Exact counts may reveal unique combinations. Comparing versions or known data can identify a study in either mode.')}</p>
+      ${agree(t('允许在本机生成预览','Generate a local preview'))}`,'summary',t('预览','Preview'));
   }else if(action==='export'){
     show(t('导出证据包','Export evidence'),`<p><strong>${studyName(s.study)}</strong></p>
       ${btn('summary',t('仅导出脱敏摘要（无原件）','Counts only · no originals'),'shield','outline')}

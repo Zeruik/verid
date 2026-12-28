@@ -24,7 +24,19 @@ def check(raw, expected):
     if type(doc) is not dict or set(doc) != {"summary", "sha256"}:
         raise ValueError
     s = doc["summary"]
-    if (type(s) is not dict or set(s) != {"format", "counts", "claims", "missing_requirements"}
+    if type(s) is not dict:
+        raise ValueError
+    canonical = json.dumps(s, sort_keys=True, separators=(",", ":")).encode("ascii")
+    digest = hashlib.sha256(canonical).hexdigest()
+    if not digest == doc["sha256"] == expected:
+        raise ValueError
+    if s.get("format") == "verid-bands/1":
+        if (set(s) != {"format", "bands"} or type(s["bands"]) is not dict
+                or set(s["bands"]) != {"match", "conflict", "unresolved"}
+                or any(value not in ("0-4", "5-9", "10-19", "20+") for value in s["bands"].values())):
+            raise ValueError
+        return None
+    if (set(s) != {"format", "counts", "claims", "missing_requirements"}
             or s["format"] != "verid-review/1" or type(s["counts"]) is not dict or set(s["counts"]) != ROWS):
         raise ValueError
     values = []
@@ -35,10 +47,6 @@ def check(raw, expected):
     if (any(type(n) is not int or not 0 <= n <= 250 for n in [*values, s["claims"]])
             or sum(values) != s["claims"] or type(s["missing_requirements"]) is not int
             or not 0 <= s["missing_requirements"] <= 100000):
-        raise ValueError
-    canonical = json.dumps(s, sort_keys=True, separators=(",", ":")).encode("ascii")
-    digest = hashlib.sha256(canonical).hexdigest()
-    if not digest == doc["sha256"] == expected:
         raise ValueError
     return s["claims"]
 
@@ -55,4 +63,5 @@ if __name__ == "__main__":
             claims = check(stream.read(4097), args.expect_sha256.lower())
     except (ValueError, OSError, RecursionError):
         sys.exit("Invalid count summary or digest mismatch")
-    print(f"PASS · {claims} claims · structure, counts and supplied digest only")
+    scope = "bands only, exact counts withheld" if claims is None else f"{claims} claims"
+    print(f"PASS · {scope} · structure and supplied digest only. No anonymity or authenticity guarantee.")

@@ -83,7 +83,7 @@ class Study(unittest.TestCase):
         with patch.object(Ledger, "verify", side_effect=Problem("integrity_error")):
             with self.assertRaisesRegex(Problem, "integrity_error"):
                 self.query("summary", consent=True)
-        result = self.query("summary", consent=True, readonly=True)
+        result = self.query("summary", consent=True, readonly=True, mode="exact")
         self.assertEqual(self.path.read_bytes(), before)
         self.assertEqual(result["summary"]["counts"]["conflict"]["reviewed"], 1)
         raw = canonical(result)
@@ -100,6 +100,61 @@ class Study(unittest.TestCase):
         for bad in (raw+b"x", b'{"summary":null,'+raw[1:], b" "*4097):
             with self.assertRaises(ValueError):
                 checker(bad, result["sha256"])
+
+    def test_small_groups_hide_unique_combinations_and_metadata(self):
+        import runpy
+        from verid.service import review_summary
+        check = runpy.run_path(str(Path(__file__).resolve().parents[1]/"tools/check-summary.py"))["check"]
+        self.edit("review", claim=self.claim, reason="Synthetic reviewer test", review="reviewed")
+        default = self.query("summary", consent=True)
+        exact = self.query("summary", consent=True, mode="exact")
+        self.assertEqual(exact["summary"]["counts"]["conflict"]["reviewed"], 1)
+        self.assertEqual(default["summary"]["bands"], dict(match="0-4", conflict="0-4", unresolved="0-4"))
+        self.assertIsNone(check(canonical(default), default["sha256"]))
+        self.assertEqual(default, review_summary(dict(claims=[], requirements=[])))
+        for mode in (None, "raw", True, []):
+            with self.assertRaisesRegex(Problem, "invalid_summary_mode"):
+                self.query("summary", consent=True, mode=mode)
+        metadata = dict(path="/example/unique.png", author="Synthetic Sentinel", EXIF={"GPS": "0000"})
+        self.state["files"][0].update(metadata)
+        self.state["claims"][0].update(metadata)
+        self.state["study"].update(metadata)
+        self.assertEqual(default, review_summary(self.state))
+        self.assertEqual(exact, review_summary(self.state, "exact"))
+        for n, expected in [(0, "0-4"), (4, "0-4"), (5, "5-9"), (9, "5-9"), (10, "10-19"),
+                            (19, "10-19"), (20, "20+"), (250, "20+")]:
+            item = dict(status="unit_conflict", review="reviewed")
+            result = review_summary(dict(claims=[item]*n, requirements=[]))
+            self.assertEqual(result["summary"]["bands"]["unresolved"], expected)
+            self.assertIsNone(check(canonical(result), result["sha256"]))
+        bands = default["summary"]["bands"]
+        for extra in (metadata, dict(total=5), dict(bands={**bands, "conflict": "1"}),
+                      dict(bands={**bands, "open": "5-9"})):
+            forged = {**default["summary"], **extra}
+            digest = sha(canonical(forged))
+            with self.assertRaises(ValueError):
+                check(canonical(dict(summary=forged, sha256=digest)), digest)
+
+    def test_summary_does_not_copy_png_metadata(self):
+        import struct
+        import zlib
+        original = self.docs["figure.png"]
+        def chunk(kind, body):
+            return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        marker = b"Author\x00Sentinel-8827 /example/unique.png"
+        tagged = original[:33] + chunk(b"tEXt", marker) + original[33:]
+        expected = {m: self.query("summary", consent=True, mode=m) for m in ("bands", "exact")}
+        self.edit("import", files=[upload("annotated.png", tagged)])
+        file_id = next(f["id"] for f in self.state["files"] if f["name"] == "annotated.png")
+        self.assertEqual(self.query("raw", file=file_id), tagged)
+        head = self.query("check")
+        for m in expected:
+            self.assertEqual(self.query("summary", consent=True, mode=m), expected[m])
+        forbidden = original[:33] + chunk(b"eXIf", b"GPS-Sentinel-8827") + original[33:]
+        with self.assertRaisesRegex(Problem, "document_rejected"):
+            self.edit("import", files=[upload("unsupported.png", forbidden)])
+        self.assertEqual(self.query("check"), head)
+        self.assertEqual(self.query("raw", file=file_id), tagged)
 
     def test_demo_creation_is_atomic_and_never_executes(self):
         path = self.root/"blank-demo.db"

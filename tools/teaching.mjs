@@ -1,11 +1,11 @@
 // Start with an empty database. Only bundled synthetic material is loaded.
 import {run} from './browser.mjs';
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 process.env.VERID_EMPTY='1';
-await run(async({find,until,click,press,type,text,expression,downloads,folder,screenshot,python,flags,restart,viewport})=>{
+await run(async({find,until,click,press,type,text,expression,downloads,folder,screenshot,python,flags,restart,viewport,apiCount,data})=>{
   const act=(a,scope='')=>click(scope+' [data-action="'+a+'"]');
   const gone=()=>until(()=>expression('!document.querySelector("dialog[open]")'),'closed dialog');
   const confirm=async()=>{await click('#confirm');await gone();};
@@ -32,20 +32,44 @@ await run(async({find,until,click,press,type,text,expression,downloads,folder,sc
     await click('.node-list [data-id^="c"]');await find('.trace-guide');
   }
   await act('openclaim','.section-head');await act('lang');
-  await act('export','.headline');await act('summary','dialog');await cancel();
-  await act('export','.headline');await act('summary','dialog');
-  await click('.agree input');await click('#confirm');await find('#summary-hash');
-  const digest=await text('#summary-hash');await screenshot('summary-preview');await confirm();
-  const path=join(downloads,'verid-review.json');
-  const raw=await until(()=>readFile(path,'utf8').catch(()=>null),'summary download');
-  assert.doesNotMatch(raw,/Sentinel|analysis.py|csv|docx|TechABJ|http|@|Two-group/i);
-  const doc=JSON.parse(raw);
-  assert.equal(doc.summary.counts.conflict.open,3);assert.equal(doc.summary.counts.match.open,2);
-  assert.equal(doc.summary.missing_requirements,1);
-  const verify=p=>execFileSync(python,[...flags,'-I','-S','-B','-X','utf8','tools/check-summary.py',p,'--expect-sha256',digest],{windowsHide:true,stdio:'pipe'});
-  assert.match(verify(path).toString(),/PASS/);
-  const broken=join(folder,'modified.json');doc.summary.claims=6;await writeFile(broken,JSON.stringify(doc));
-  assert.throws(()=>verify(broken));await restart(true);await find('.mean');
+  await find('.dotplot');await act('note');await click('[name=review]');await press('End',35);await press('Enter',13);
+  await type('[name=reason]','Synthetic author Sentinel-8827, EXIF-GPS-0000, /example/unique.png');await confirm();
+  await find('.latest-note .reviewed');await find('.dotplot');
+  const db=join(data,'verid.sqlite3'),baseline=await readFile(db);
+  const preview=async exact=>{
+    await act('export','.headline');await act('summary','dialog');
+    assert.equal(await expression('document.querySelector("[name=mode]").value'),'bands');
+    if(exact){await click('[name=mode]');await press('End',35);await press('Enter',13);}
+    await click('.agree input');await click('#confirm');await find('#summary-hash');
+    assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+  };
+  await preview(false);await click('#confirm');await find('#summary-hash');await cancel();
+  assert.deepEqual(await readdir(downloads),[]);
+  for(const exact of [false,true]){
+    await preview(exact);
+    const digest=await text('#summary-hash'),calls=apiCount();
+    await screenshot(exact?'summary-exact':'summary-ranges');
+    await click('[name=approve]');await confirm();
+    const path=join(downloads,exact?'verid-review.json':'verid-ranges.json');
+    const raw=await until(()=>readFile(path,'utf8').catch(()=>null),'summary download');
+    assert.equal(apiCount(),calls);
+    assert.doesNotMatch(raw,/Sentinel|EXIF|unique|author|analysis.py|csv|docx|TechABJ|http|@|Two-group/i);
+    const doc=JSON.parse(raw);
+    if(exact){
+      assert.equal(doc.summary.counts.conflict.reviewed,1);assert.equal(doc.summary.counts.conflict.open,2);
+      assert.equal(doc.summary.missing_requirements,1);
+    }else{
+      assert.deepEqual(doc.summary,{format:'verid-bands/1',bands:{match:'0-4',conflict:'0-4',unresolved:'0-4'}});
+    }
+    const verify=p=>execFileSync(python,[...flags,'-I','-S','-B','-X','utf8','tools/check-summary.py',p,'--expect-sha256',digest],{windowsHide:true,stdio:'pipe'});
+    assert.match(verify(path).toString(),/PASS.*No anonymity/);
+    const broken=join(folder,'modified.json');
+    if(exact)doc.summary.claims=6;else doc.summary.bands.conflict='5-9';
+    await writeFile(broken,JSON.stringify(doc));assert.throws(()=>verify(broken));
+    await writeFile(broken,'{"summary":null,'+raw.slice(1));assert.throws(()=>verify(broken));
+  }
+  assert.ok((await readFile(db)).equals(baseline));
+  await restart(true);await find('.mean');
   assert.match(await text('.latest-note'),/Sentinel-8827/);
   console.log('PASS empty workspace, one-click study, human-only, cancel, recompute, six dependencies, summary, rejection and recovery');
 });

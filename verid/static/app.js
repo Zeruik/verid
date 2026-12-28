@@ -262,6 +262,7 @@ async function inspectReceipt(form){
     <ol>${steps.map(s=>`<li>${label(s)} · ${s.ms} ms · ${h(s.status)}</li>`).join('')}</ol>`);
 }
 
+const approvedPreviews=new WeakMap();
 async function submit(form){
   if(ui.busy||!form.getAttribute('data-op'))return;
   const op=form.getAttribute('data-op'),button=$('#confirm'),text=button.textContent;
@@ -280,21 +281,37 @@ async function submit(form){
       return;
     }
     if(op==='summary'){
-      const result=await api('summary',{consent:data.consent==='on'});
-      const columns=["open","contested","reviewed"];
-      const rows=Object.entries(result.summary.counts).filter(([,counts])=>columns.some(k=>counts[k]));
+      const result=await api('summary',{consent:data.consent==='on',mode:data.mode});
+      const summary=result.summary,bands=summary.format==='verid-bands/1';
       const raw=JSON.stringify(result,null,2)+'\n';
-      show(t('预览脱敏摘要','Preview count summary'),`<p>${t('仅含汇总计数。请另行保存并传递下方摘要值。','Counts only. Keep and transmit this digest separately.')}</p>
-        <p>${t('声明','Claims')} · ${result.summary.claims} &nbsp; ${t('缺失材料','Missing requirements')} · ${result.summary.missing_requirements}</p>
-        <div class="table-wrap"><table><thead><tr><th>${t('核验结果','Check')}</th>${columns.map(k=>`<th>${statusLabel(k)}</th>`).join('')}</tr></thead>
-        <tbody>${rows.map(([k,counts])=>`<tr><th>${statusLabel(k)}</th>${columns.map(c=>`<td>${counts[c]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      let table;
+      if(bands){
+        const labels={match:t('数值相符','Numeric matches'),conflict:t('数值冲突','Numeric conflicts'),unresolved:t('其余（含单位问题）','Other, including unit issues')};
+        table=`<p>${t('区间隐藏了精确数量、人审、总数及缺失材料。0–4 不代表零。','Exact counts, reviews, totals and missing requirements are withheld. 0–4 does not mean zero.')}</p>
+          <table><tbody>${Object.entries(labels).map(([k,label])=>`<tr><th>${label}</th><td>${h(summary.bands[k])}</td></tr>`).join('')}</tbody></table>`;
+      }else{
+        const columns=['open','contested','reviewed'];
+        const rows=Object.entries(summary.counts).filter(([,counts])=>columns.some(k=>counts[k]));
+        table=`<p class="warning">${t('精确交叉计数可能暴露少量或唯一记录。','Exact counts may reveal small or unique groups.')}</p>
+          <p>${t('声明','Claims')} · ${summary.claims} &nbsp; ${t('缺失材料','Missing requirements')} · ${summary.missing_requirements}</p>
+          <table><thead><tr><th>${t('核验结果','Check')}</th>${columns.map(k=>`<th>${statusLabel(k)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map(([k,counts])=>`<tr><th>${statusLabel(k)}</th>${columns.map(c=>`<td>${counts[c]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      }
+      show(bands?t('预览合并区间','Preview grouped ranges'):t('预览精确计数','Preview exact counts'),`
+        <div class="table-wrap">${table}</div>
+        <p>${t('请另存摘要值。完整性校验无法保证匿名或研究真实。','Keep the digest separately. Integrity checks cannot guarantee anonymity or research validity.')}</p>
         <div class="hash">SHA-256<code id="summary-hash">${h(result.sha256)}</code></div>
-        <details><summary>${t("检查全部字段","Inspect all fields")}</summary><pre id="summary-json">${h(raw)}</pre></details>`,'save-summary',t('下载 JSON','Download JSON'),true);
+        <details><summary>${t("检查全部字段","Inspect all fields")}</summary><pre id="summary-json">${h(raw)}</pre></details>
+        <label class="agree"><input type="checkbox" name="approve" required><span>${t('我已检查预览，同意仅保存到本机','I reviewed this preview and approve saving locally')}</span></label>`,
+        'save-summary',t('下载 JSON','Download JSON'),true);
+      approvedPreviews.set($('#dialog-form'),{raw,bands});
       return;
     }
     if(op==='save-summary'){
-      download(new Blob([$('#summary-json').textContent],{type:'application/json'}),'verid-review.json');
-      close();return;
+      const preview=approvedPreviews.get(form);
+      if(data.approve!=='on'||!preview||preview.raw!==$('#summary-json').textContent)fail('consent_required');
+      download(new Blob([preview.raw],{type:'application/json'}),preview.bands?'verid-ranges.json':'verid-review.json');
+      approvedPreviews.delete(form);close();return;
     }
     if(op==='export'){
       const at_revision=data.at_revision?Number(data.at_revision):ui.state.revision;
