@@ -211,7 +211,7 @@ def _verify(raw, replay, compatible, trace):
     manifest = json.loads(parts["manifest.json"])
     # Rebuild the exact old footer and crate, never import a renderer from the ZIP.
     producer = manifest["version"]
-    expect(manifest["format"] == FORMAT and producer in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", __version__), "bundle_version")
+    expect(manifest["format"] == FORMAT and producer in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", __version__), "bundle_version")
     expect(set(manifest["files"]) == set(parts) - {"manifest.json"})
     objects = {}
     for name, info in manifest["files"].items():

@@ -311,6 +311,13 @@ async function inspectReceipt(form){
 }
 
 const approvedPreviews=new WeakMap();
+// A change also invalidates any preview still in flight, even if consent is renewed.
+document.addEventListener('input',event=>{
+  const el=event.target,form=el.closest('form[data-op="column"]');
+  if(!form)return;
+  approvedPreviews.delete(form);
+  if(el.name!=='consent')form.elements.consent.checked=false;
+});
 async function submit(form){
   if(ui.busy||!form.getAttribute('data-op'))return;
   const op=form.getAttribute('data-op'),button=$('#confirm'),text=button.textContent;
@@ -324,8 +331,10 @@ async function submit(form){
   form.setAttribute('aria-busy','true');
   try{
     if(op==='column'){
+      const request={};
+      approvedPreviews.set(form,request);
       const result=await api(op,{file:data.file,column:Number(data.column),unit:data.unit,claimed:data.claimed,consent:data.consent==='on'});
-      if(!form.isConnected)return;
+      if(!form.isConnected||approvedPreviews.get(form)!==request||!form.elements.consent.checked)return;
       const {projection:p,claim:c,result:r}=JSON.parse(result.raw);
       show(t('确认列均值包','Review mean disclosure'),`
         <h3>${h(c.stated)} → ${h(r.mean)} ${h(p.scope.unit)} · ${h(c.status)}</h3>

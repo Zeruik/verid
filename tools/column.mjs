@@ -21,31 +21,32 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await restart(true);
     const before=await readFile(db);
     await click('nav [data-tab=audit]');
-    for(let i=0;i<4;i+=2){
+    for(let i=0;i<incoming.length;i+=2){
       await act(i?'compare-column':'open-column');
       await attach([incoming[i]],'[name=sliceFile]');
       await type('[name=digest]',incoming[i+1]);await click('#confirm');
       await find('#column-result');
       const result=await text('#column-result');
-      assert.match(result,i?/相同输入，不同声明/:/4 → 5 .*数值冲突/);
-      const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8','launch.py'];
+      assert.match(result,i===4?/来源或列不同/:i?/相同输入，不同声明/:/4 → 5 .*数值冲突/);
+      const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
       const args=['check-mean',incoming[i],'--expect-sha256',incoming[i+1]];
       const r=JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true}));
       assert.equal(r.source_checked,false);assert.ok(!('values' in r));
-      assert.equal(r.result.mean,'5');assert.equal(r.claim.status,i?'match':'conflict');
+      assert.equal(r.result.mean,i===4?'20':'5');assert.equal(r.claim.status,i?'match':'conflict');
     }
     await screenshot('compare-means');await close();
     assert.deepEqual(await readFile(db),before);
     console.log('PASS receiver read-only UI, overlap and CLI');return;
   }
   const source=join(folder,'sentinel-lab.csv');
-  const raw='station,reading,private_note\nA,2.5,Sentinel-A\nB,4.5,Sentinel-B\nC,8,Sentinel-C\n';
+  const raw='station,reading,private_note,temperature\nA,2.5,Sentinel-A,18\nB,4.5,Sentinel-B,20\nC,8,Sentinel-C,22\n';
   await writeFile(source,raw);
   await click('.headline [data-action=import]');await attach([source]);
   await click('.agree input');await click('#confirm');await find('#preview table');
   await restart(true);await click('nav [data-tab=files]');await find('#preview table');
   const before=await readFile(db);
-  for(const value of ['cancel','4','5']){
+  for(const value of ['cancel','4','5','20']){
+    const column=value==='20'?4:2;
     await act('column');
     const focus=async name=>{
       for(let i=0;i<8;i++){
@@ -67,23 +68,37 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       await until(()=>expression('!document.querySelector("#confirm")?.disabled && (!!document.querySelector("#column-json") || !!document.querySelector("#dialog-error")?.textContent)'),'preview or rejection');
       return text('#dialog-error');
     };
-    await select('column',value==='cancel'?1:2);
+    await select('column',value==='cancel'?1:column);
     await select('unit',1);
     const claim=value==='cancel'?'4':value;
     await type('[name=claimed]',claim);await click('[name=consent]');
     if(value==='cancel'){
       assert.match(await submit('1',claim),/所选列/);
+      const renew=async()=>{
+        assert.ok(await expression('document.querySelector("[name=consent]").validity.valueMissing'));
+        await click('[name=consent]');
+      };
       await select('column',2);
-      await type('[name=claimed]','bad');
+      await renew();
+      await select('unit',2);await renew();
+      await select('unit',1);await renew();
+      await type('[name=claimed]','bad');await renew();
       assert.match(await submit('2','bad'),/声明值/);
-      await type('[name=claimed]',claim);
+      await type('[name=claimed]',claim);await renew();
     }
-    assert.equal(await submit('2',claim),'');
+    assert.equal(await submit(String(column),claim),'');
     await find('#column-json');
     const preview=await text('#column-json'),hash=await text('#slice-hash');
-    assert.doesNotMatch(preview,/sentinel|private_note|station|reading|csv|\\|@/i);
-    assert.deepEqual(JSON.parse(preview).projection.values,['2.5','4.5','8']);
+    assert.doesNotMatch(preview,/sentinel|private_note|station|reading|temperature|csv|\\|@/i);
+    const projection=JSON.parse(preview).projection;
+    assert.equal(projection.scope.column,column);
+    assert.deepEqual(projection.values,column===4?['18','20','22']:['2.5','4.5','8']);
+    assert.ok(await expression('document.querySelector("[name=approve]").validity.valueMissing'));
     if(value==='cancel'){
+      const count=apiCount();
+      await click('[name=approve]');await click('[name=approve]');await click('#confirm');
+      assert.ok(await expression('document.querySelector("[name=approve]").validity.valueMissing'));
+      assert.equal(apiCount(),count);
       await close();assert.deepEqual(await readdir(downloads),[]);continue;
     }
     const count=apiCount();
@@ -94,9 +109,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     sent.push(path,hash);
   }
   assert.equal(await readFile(source,'utf8'),raw);assert.deepEqual(await readFile(db),before);
-  console.log('PASS sender consent, cancellation, no unselected fields, original DB intact');
+  console.log('PASS sender columns 2 and 4, wrong column and claim recovery, consent reset, withdrawal, no unselected fields, original DB intact');
 });
 if(sent.length){
-  for(let i=0;i<4;i+=2)assert.equal(createHash('sha256').update(await readFile(sent[i])).digest('hex'),sent[i+1]);
+  for(let i=0;i<sent.length;i+=2)assert.equal(createHash('sha256').update(await readFile(sent[i])).digest('hex'),sent[i+1]);
   execFileSync(process.execPath,[fileURLToPath(import.meta.url),...sent],{stdio:'inherit'});
 }

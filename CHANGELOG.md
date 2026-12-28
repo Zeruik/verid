@@ -1,6 +1,11 @@
 # Verid · Changes / 版本记录
 
-## 0.1.4
+## 0.1.5
+
+- Review one numeric column from a synthetic CSV or single-sheet XLSX, then compare or recompute its mean offline. Editing the column, unit or claim revokes preview consent. Column and claim errors have distinct recovery messages.
+- 选择合成 CSV 或单表 XLSX 的数值列，预览后可离线复算均值和对照声明。改列、改单位或改声明会撤销预览许可。错列和错误声明分别提示，可在原窗口修正。
+
+## 0.1.4 · Failed X11 acceptance, no binaries / X11 验收失败，未发包
 
 - Preview and transfer one synthetic CSV or XLSX measurement column, compare claims without merging, and optionally verify the original locally. 在本机预览并选择性导出合成表格的一列，跨库只读复算和对照声明，可独立核对原件。
 

@@ -37,3 +37,7 @@ The first command verifies the packet and computes the exact mean. The second re
 The canonical JSON profile verid-column-mean/1 links the complete ordered projection to arithmetic-mean/exact-1 by SHA-256, then links the claim to that result. Byte comparison rejects duplicate keys, unrecognized fields and inconsistent dependencies. The outer digest identifies the snapshot. Source version and units are sender assertions. A coherent replacement with a new digest can pass a packet-only check. It cannot demonstrate the original measurements, authorship, permission or validity of a conclusion.
 
 包内含精确值、原件摘要、版本、位置和单位。列投影、精确均值和声明由摘要串联。原件文件、路径、名称、表头、其他列和批注不随包导出。数值可能本身就是身份编号，原件摘要可关联同一文件，区间摘要也不保证匿名。版本和单位由发送方声明。重新制作的自洽包可以通过包内检查，因此需要独立摘要，必要时另行核对原件。没有自动发送、外部模型、跨库编辑或合并。
+
+Changing the column, unit or stated value clears consent, including during a pending preview. Review again before saving. Uncheck approval or cancel to leave without a download.
+
+更改列、单位或声明值会撤销预览授权，已发出的预览响应也会失效。请重新核对，取消勾选保存许可或关闭预览即可放弃下载。
