@@ -38,7 +38,10 @@ def html_report(state, *, producer=__version__):
         @media print{body{background:white}table{min-width:0}.scroll-hint{display:none}article,svg,tr{break-inside:avoid}th{color:black}}
         </style></head><body><main><header><p>VERID &nbsp; / &nbsp; EVIDENCE REVIEW · 证据审查</p>""",
         f'<h1>{name}</h1></header>',
-        f'<p>Revision {state["revision"]} · {len(state["claims"])} claims · {len(active)} current analyses</p>',
+        (f'<p>Revision {state["revision"]} · {len(state["claims"])} document claims · '
+         f'{len(state["statistics"])} column records including withdrawals · {len(active)} two-group analyses</p>'
+         if state.get("statistics") else
+         f'<p>Revision {state["revision"]} · {len(state["claims"])} claims · {len(active)} current analyses</p>'),
         '<p>Matches concern recorded numbers only. Source labels and transcriptions require human checks. '
         'A reviewed item can still conflict. 数值相符不证明原件真实。图中数字为人工或样例标注，未使用 OCR。</p>',
         '<h2>01 &nbsp; Claims · 声明与依据</h2>',
@@ -94,7 +97,23 @@ def html_report(state, *, producer=__version__):
     for p in state["mirrors"]:
         out.append(f'<p>{_t(p["left"])} ↔ {_t(p["right"])} · {_t(p["status"])} (parsed table)</p>')
     out.append('<h2>03 &nbsp; Reproduction · 复算与反证</h2>')
-    if not state["runs"]:
+    for stat in state.get("statistics", []):
+        packet = stat["packet"]
+        scope, r, c = packet["projection"]["scope"], packet["result"], packet["claim"]
+        unit = scope["unit"]
+        if "variance" in r:
+            unit = {"1": "1", "%": "pp²"}.get(unit, unit + "²")
+        out.append(f'<article><strong>Z{stat["id"]} · {_t(stat["status"])} · '
+                   f'<a href="#f{stat["file"]}">F{stat["file"]} v{scope["version"]}</a></strong>'
+                   f'<p>Column {scope["column"]} · rows {scope["first_row"]}–{scope["last_row"]} · '
+                   f'{_t(r["recipe"])} · {_t(c["stated"])} → {_t(r.get("variance", r.get("mean")))} '
+                   f'{_t(unit)} · {_t(c["status"])} on recorded version only / 仅核对记录版本</p>')
+        if "variance" in r:
+            out.append(f'<p>n = {r["n"]} · mean = {_t(r["center"])} {_t(scope["unit"])} · '
+                       f'Σ(x − mean)² = {_t(r["sum_squares"])} · divisor = {r["divisor"]}</p>')
+        out.append(f'<code>Projection {_t(r["input_sha256"])}<br>Result {_t(c["result_sha256"])}'
+                   f'<br>Packet {_t(stat["packet_sha256"])}</code></article>')
+    if not state["runs"] and not state.get("statistics"):
         out.append('<p>No successful run. No numeric claims verified. 尚无成功运行记录。</p>')
     for r in reversed(state["runs"]):
         result, rid = r["result"], r["id"]

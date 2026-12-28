@@ -211,7 +211,7 @@ def _verify(raw, replay, compatible, trace):
     manifest = json.loads(parts["manifest.json"])
     # Rebuild the exact old footer and crate, never import a renderer from the ZIP.
     producer = manifest["version"]
-    expect(manifest["format"] == FORMAT and producer in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", __version__), "bundle_version")
+    expect(manifest["format"] == FORMAT and producer in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6", __version__), "bundle_version")
     expect(set(manifest["files"]) == set(parts) - {"manifest.json"})
     objects = {}
     for name, info in manifest["files"].items():
@@ -265,6 +265,13 @@ def _verify(raw, replay, compatible, trace):
         if parsed["table"]:
             expect(sha(canonical(parsed["table"])) == f["table_sha256"], "input_mismatch")
             tables[f["id"]] = parsed["table"]
+    if state.get("statistics"):
+        from .stat_records import check_table
+        expect(producer not in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6"), "bundle_version")
+        for stat in state["statistics"]:
+            trace.mark("numeric", stat["id"])
+            expect(stat["file"] not in historical_parsers, "parser_unavailable")
+            check_table(stat, tables[stat["file"]])
     replayed, skipped, approved = [], [], []
     for r in state["runs"]:
         trace.mark("numeric", r["id"])
@@ -299,6 +306,8 @@ def _verify(raw, replay, compatible, trace):
         replayed.append(rid)
     gaps = {group: sum(x["status"] == "missing" for x in state[group])
             for group in ("claims", "requirements", "mirrors")}
+    if state.get("statistics"):
+        gaps["statistics"] = sum(s["status"] == "missing" for s in state["statistics"])
     trace.finish()
     return dict(archive_sha256=trace.archive, members=len(parts), objects=len(objects),
                 originals=len(state["files"]), claims=len(state["claims"]),
@@ -306,6 +315,8 @@ def _verify(raw, replay, compatible, trace):
                 unit_conflicts=sum(c["status"] == "unit_conflict" for c in state["claims"]),
                 within_source_checks=len(state["consistency"]),
                 missing=sum(gaps.values()), gaps=gaps, historical_parser_files=historical_parsers,
+                statistics_checked=len(state.get("statistics", [])),
+                statistic_conflicts=sum(s["status"] == "conflict" for s in state.get("statistics", [])),
                 numeric_runs=len(state["runs"]), sensitivity_runs=len(state["runs"]),
                 replayed=len(replayed), replayed_ids=replayed, incompatible_ids=skipped,
                 graph_edges=len(state["graph"]["links"]), report_rebuilt=True)

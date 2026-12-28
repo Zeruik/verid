@@ -154,6 +154,15 @@ def _check_evidence(parts, state):
                 and nodes[key]["status"] == item["status"], "requirement_citation")
         if item["file"] is not None:
             require((key, "located", f"f{item['file']}") in edges, "requirement_file")
+    for stat in state.get("statistics", []):
+        i, packet = stat["id"], stat["packet"]
+        relation = "agrees_with" if packet["claim"]["status"] == "match" else "contradicted_by"
+        require({(f"x{i}", "derived_from", f"f{stat['file']}"), (f"y{i}", "derived_from", f"x{i}"),
+                 (f"z{i}", relation, f"y{i}")} <= edges, "stat_edges")
+        require(nodes[f"z{i}"]["sha256"] == digest(canonical(packet)) == stat["packet_sha256"]
+                and nodes[f"x{i}"]["sha256"] == digest(canonical(packet["projection"])) == packet["result"]["input_sha256"]
+                and nodes[f"y{i}"]["sha256"] == digest(canonical(packet["result"])) == packet["claim"]["result_sha256"],
+                "stat_binding")
     return len(nodes), len(edges)
 
 
@@ -260,6 +269,14 @@ def _check_crate(parts, state):
         require(_ref(item["citation"]) == files[req["source_id"]]
                 and item.get("about", {}).get("@id") == files.get(req["file"])
                 and item["name"] == req["name"], "crate_requirement")
+    for stat in state.get("statistics", []):
+        i, packet = stat["id"], stat["packet"]
+        parent = files[stat["file"]]
+        for prefix, value in (("x", packet["result"]["input_sha256"]), ("y", packet["claim"]["result_sha256"]),
+                              ("z", stat["packet_sha256"])):
+            key = f"#{prefix}{i}"
+            require(_ref(nodes[key]["isBasedOn"]) == parent and nodes[key]["identifier"] == value, "crate_stat")
+            parent = key
     return len(nodes), len(names), snapshot
 
 
@@ -327,6 +344,13 @@ def _check_prov(parts, state, snapshot):
             node = f"k{claim['revision']}"
             expected[node] = ("entity", None)
             links.update({("wasDerivedFrom", node, last), ("wasDerivedFrom", node, f"o{claim['run_id']}")})
+    for stat in state.get("statistics", []):
+        i, packet = stat["id"], stat["packet"]
+        expected[f"x{i}"] = ("entity", packet["result"]["input_sha256"])
+        expected[f"y{i}"] = ("entity", packet["claim"]["result_sha256"])
+        expected[f"z{i}"] = ("entity", stat["packet_sha256"])
+        links.update({("wasDerivedFrom", f"x{i}", f"f{stat['file']}"), ("wasDerivedFrom", f"y{i}", f"x{i}"),
+                      ("wasDerivedFrom", f"z{i}", f"y{i}")})
     require(nodes == expected and relations == links, "prov_mapping")
     return len(nodes), len(relations)
 
@@ -453,6 +477,7 @@ def inspect_archive(raw: bytes):
         return dict(archive_sha256=digest(raw), members=len(parts), graph_nodes=nodes, graph_edges=edges,
                     crate_nodes=crate_nodes, crate_files=crate_files, prov_nodes=prov_nodes,
                     prov_relations=prov_links, report_links=html_links, claims=rows, runs=len(state["runs"]),
+                    statistical_records=len(state.get("statistics", [])),
                     claim_revisions=sum(len(c["history"]) for c in state["claims"]),
                     snapshot=snapshot, checked="verid-interchange-subset-1")
     except InterchangeError:

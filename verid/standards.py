@@ -146,6 +146,18 @@ def crate(state, paths, *, producer=__version__):
             })
         graph.append(subject)
         mentions.append(_ref(subject["@id"]))
+    for stat in state.get("statistics", []):
+        i = stat["id"]
+        packet = stat["packet"]
+        scope, result = packet["projection"]["scope"], packet["result"]
+        source = original(files[stat["file"]])
+        for key, parent, name, digest in (
+                (f"#x{i}", source, f'Column {scope["column"]} rows 2–{scope["last_row"]}', result["input_sha256"]),
+                (f"#y{i}", f"#x{i}", result["recipe"], packet["claim"]["result_sha256"]),
+                (f"#z{i}", f"#y{i}", f'Statistical check Z{i} · {stat["status"]}', stat["packet_sha256"])):
+            graph.append({"@id": key, "@type": "CreativeWork", "name": name, "identifier": digest,
+                          "isBasedOn": _ref(parent), "subjectOf": _ref("evidence.json")})
+        mentions.append(_ref(f"#z{i}"))
     for req in state["requirements"]:
         requirement = {
             "@id": f"#requirement{req['id']}", "@type": "CreativeWork", "name": req["name"],
@@ -200,5 +212,14 @@ def prov(state) -> bytes:
             current = _number(last)
             lines.extend([f"  entity(v:k{current})", f"  wasDerivedFrom(v:k{current}, v:c{current})",
                           f"  wasDerivedFrom(v:k{current}, v:o{_number(c['run_id'])})"])
+    for stat in state.get("statistics", []):
+        i = _number(stat["id"])
+        packet = stat["packet"]
+        entity(f"x{i}", packet["result"]["input_sha256"])
+        entity(f"y{i}", packet["claim"]["result_sha256"])
+        # z identifies the local comparison packet, not the author's assertion in isolation.
+        entity(f"z{i}", stat["packet_sha256"])
+        lines.extend([f'  wasDerivedFrom(v:x{i}, v:f{_number(stat["file"])})',
+                      f'  wasDerivedFrom(v:y{i}, v:x{i})', f'  wasDerivedFrom(v:z{i}, v:y{i})'])
     lines.append("endDocument")
     return ("\n".join(lines) + "\n").encode()

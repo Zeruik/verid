@@ -66,7 +66,16 @@ export function review(){
   const list=s.claims.filter(c=>ui.filter==='all'||(ui.filter==='open'?c.review==='open':ui.filter==='conflict'?conflict(c):c.status===ui.filter));
   if(!list.some(c=>c.id===ui.claim))ui.claim=list[0]?.id??null;
   const c=item(s.claims,ui.claim);
-  const queue=`<div class="queue"><section class="panel">
+  const records=s.statistics?.length?`<section class="panel">
+    <div class="panel-heading"><h2>${t('列统计声明','Column assertions')} · ${s.statistics.length}</h2></div>
+    <div class="node-list">${s.statistics.slice().reverse().map(x=>{
+      const {projection:p,result:r,claim:c}=x.packet;
+      const name=r.variance===undefined?t('均值','Mean'):r.divisor===r.n?t('总体方差','Population variance'):t('样本方差','Sample variance');
+      return `<button class="node-item" data-action="node" data-id="z${x.id}">
+        ${icon('graph')}<span><small>Z${x.id} · F${x.file} v${p.scope.version} · ${name}</small>
+        <strong>${h(c.stated)} → ${h(r.variance??r.mean)}</strong></span>${badge(x.status)}</button>`;
+    }).join('')}</div></section>`:'';
+  const queue=`<div class="queue">${s.claims.length?records:''}<section class="panel">
     <div class="panel-heading"><h2>${t('声明清单','Claims')}</h2>
       ${btn('claim',t('新增声明','New claim'),'plus','quiet compact',active().length?noWrite():'disabled')}</div>
     <div class="filters" role="group" aria-label="${t('筛选声明','Filter claims')}">
@@ -75,6 +84,7 @@ export function review(){
   </section>${gaps()}</div>`;
   let content='';
   if(c)content=inspector(c);
+  else if(records&&!s.claims.length)content=records;
   else if(!s.claims.length)content=`<section class="panel empty">${icon('stack',40)}<h2>${t('开始一项审查','Start a review')}</h2>
       <p>${t('导入获许可的原件，选择一个来源和待核验的数字，再指定用于复算的表格。','Import permitted originals, cite a number and choose a table to check it against.')}</p>
       <div class="actions">${btn('demo',t('一键导入合成案例','Load synthetic study'),'folder','outline',noWrite())}${active().length?btn('claim',t('新增声明','New claim'),'plus','primary',noWrite()):btn('import',t('导入材料','Import sources'),'upload','primary',noWrite())}</div></section>`;

@@ -117,6 +117,35 @@ async function operate(action,el){
     }finally{ui.busy=false;if(el.isConnected){el.disabled=false;el.textContent=original;}}
     return;
   }
+  if(action==='record-stat'){
+    const preview=approvedPreviews.get($('#dialog-form'));
+    if(!preview?.request||preview.raw!==$('#column-json').textContent||preview.digest!==$('#slice-hash').textContent)fail('consent_required');
+    const {projection:p,result:r,claim:c}=JSON.parse(preview.raw);
+    show(t('记录到本地证据图','Record in local graph'),`
+      <h3>${statLine(r,c,p.scope.unit)}</h3>${statTrace(r,p.scope.unit)}
+      <p>F${preview.request.file} · v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row}</p>
+      <div class="hash">SHA-256<code id="record-hash">${h(preview.digest)}</code></div>
+      <p class="warning">${t('追加所选数值与声明，撤销仍保留历史，完整研究导出包含这些记录。旧版无法读取新事件，0.1.6 可能提示 study_corrupt。请先备份，回退时恢复到新目录。','Values and claim remain in history and full exports after withdrawal. Older releases cannot read new events. 0.1.6 may report study_corrupt. Back up first and restore into a new folder for rollback.')}</p>
+      <label class="agree"><input required type="checkbox" name="persist">${t('授权核对本地原件并记录此声明，不下载','Authorize local source verification and recording without downloading')}</label>`,
+      'save-stat',t('确认记录','Record'));
+    approvedPreviews.set($('#dialog-form'),preview);return;
+  }
+  if(action==='toggle-stat'){
+    const stat=item(ui.state.statistics,id);
+    show(stat.enabled?t('撤销声明','Withdraw claim'):t('恢复声明','Restore claim'),`
+      <p>Z${id} · ${t('保留原始版本和所有操作。','The original version and all actions remain in history.')}</p>
+      <input type="hidden" name="stat" value="${id}">
+      <label>${t('理由','Reason')}<input name="reason" required maxlength="300"></label>`,
+      'toggle-stat',t('确认','Confirm'));return;
+  }
+  if(action==='recheck-stat'){
+    const stat=item(ui.state.statistics,id);
+    show(t('复算记录版本','Recompute recorded version'),`
+      <p>Z${id} · F${stat.file} · v${stat.packet.projection.scope.version}</p>
+      <input type="hidden" name="stat" value="${id}">
+      <label class="agree"><input required type="checkbox" name="consent">${t('允许读取此合成原件，隔离解析并复算。','Allow isolated parsing and recomputation of this synthetic original.')}</label>`,
+      'recheck-stat',t('只读复算','Recompute read-only'));return;
+  }
   if(action==='column'){
     const f=item(ui.state.files,id),revision=ui.state.revision;
     const {header,total}=await read(id);
@@ -340,7 +369,7 @@ function statTrace(r,unit){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  const el=event.target,form=el.closest('form[data-op="column"]');
+  const el=event.target,form=el.closest('form[data-op="column"],form[data-op="recheck-stat"]');
   if(!form)return;
   approvedPreviews.delete(form);
   if(el.name!=='consent')form.elements.consent.checked=false;
@@ -364,23 +393,41 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(op==='column'){
+    if(op==='save-stat'){
+      const preview=approvedPreviews.get(form);
+      if(!preview?.request||preview.digest!==$('#record-hash').textContent||data.persist!=='on')fail('consent_required');
+      const saved=await api(op,{...preview.request,digest:preview.digest,persist:true});
+      ui.state=saved.state;ui.node='z'+saved.outcome.stat;ui.tab='graph';
+      close();render({top:true});notify(t('已记录统计声明','Statistical claim recorded'));return;
+    }
+    if(op==='toggle-stat'){
+      data.stat=Number(data.stat);data.enabled=!item(ui.state.statistics,data.stat).enabled;
+    }
+    if(op==='column'||op==='recheck-stat'){
       const request={};
       approvedPreviews.set(form,request);
-      const result=await api(op,{file:data.file,column:Number(data.column),unit:data.unit,recipe:data.recipe,claimed:data.claimed,consent:data.consent==='on'});
+      const recording=op==='column';
+      const payload=recording?{file:data.file,column:Number(data.column),unit:data.unit,recipe:data.recipe,claimed:data.claimed,consent:data.consent==='on'}:
+        {stat:Number(data.stat),consent:data.consent==='on'};
+      const result=await api(op,payload);
       if(!form.isConnected||approvedPreviews.get(form)!==request||!form.elements.consent.checked)return;
       const {projection:p,claim:c,result:r}=JSON.parse(result.raw);
-      show(t('确认统计包','Review statistic disclosure'),`
+      const canDownload=recording||['match','conflict'].includes(result.status);
+      show(recording?t('确认统计包','Review statistic disclosure'):t('原件与记录逐行一致','Original matches every recorded row'),`
+        ${recording?'':`<p>${statusLabel(result.status)} · ${t('复算仅针对锁定版本，不能证明研究真实。','Only the recorded version was checked. Scientific validity remains unproven.')}</p>`}
         <h3>${statLine(r,c,p.scope.unit)}</h3>
         ${statTrace(r,p.scope.unit)}
         <p>${t('精确值、列号、版本、原件摘要可关联。无文件名、表头和其他列。不能保证匿名。','Exact values, column position, version and source digest can be linked. No filename, headings or other columns. No anonymity guarantee.')}</p>
-        <p>${t('以下是完整下载内容','Complete download contents')}</p>
+        ${recording&&!ui.state.readonly?btn('record-stat',t('记录到本地证据图…','Record in local graph…'),'link','outline'):''}
+        <p>${canDownload?t('以下是完整下载内容','Complete download contents'):t('历史记录只读，不单独导出','Historical record. Separate download unavailable.')}</p>
         <p>v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row} · n = ${p.values.length}</p>
         <pre id="column-json">${h(result.raw)}</pre>
         <div class="hash">SHA-256<code id="slice-hash">${h(result.digest)}</code></div>
-        <label class="agree"><input required type="checkbox" name="approve">${t('已逐项核对，同意本地保存','I reviewed the fields and approve local saving')}</label>`,
-        'save-column',t('本地下载','Save locally'),true);
-      approvedPreviews.set($('#dialog-form'),{...result,filename:r.variance===undefined?'verid-mean.json':'verid-variance.json'});return;
+        ${canDownload?`<label class="agree"><input required type="checkbox" name="approve">${t('已逐项核对，同意本地下载','I reviewed the fields and approve local download')}</label>`:''}`,
+        canDownload?'save-column':'',canDownload?t('本地下载','Save locally'):'',true);
+      if(canDownload)approvedPreviews.set($('#dialog-form'),{...result,request:recording?payload:null,
+        filename:r.variance===undefined?'verid-mean.json':'verid-variance.json'});
+      return;
     }
     if(op==='save-slice'||op==='save-column'){
       const result=approvedPreviews.get(form);

@@ -313,11 +313,26 @@ class Ledger:
             try:
                 events = list(self.events(sid))
                 validate_history(events)
-                graph = project(events, ZERO)["graph"]
+                state = project(events, ZERO)
+                graph = state["graph"]
+                if state.get("statistics"):
+                    from .stat_records import check_table
+                    from .previews import verified_preview
+                    from itertools import groupby
+                    files = {f["id"]: f for f in state["files"]}
+                    ordered = sorted(state["statistics"], key=lambda row: row["file"])
+                    for fid, records in groupby(ordered, key=lambda row: row["file"]):
+                        table = verified_preview(self, files[fid])["table"]
+                        for stat in records:
+                            check_table(stat, table)
                 ids = {node["id"] for node in graph["nodes"]}
                 if len(ids) != len(graph["nodes"]) or any(
                         e["source"] not in ids or e["target"] not in ids for e in graph["links"]):
                     raise Problem("broken_link", 409)
+            except Problem as exc:
+                if exc.code in ("projection_mismatch", "source_mismatch", "output_mismatch"):
+                    raise
+                raise Problem("study_corrupt", 409) from exc
             except (KeyError, TypeError, ValueError, IndexError) as exc:
                 raise Problem("study_corrupt", 409) from exc
 

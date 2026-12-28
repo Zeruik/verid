@@ -21,17 +21,17 @@ def summary(state):
     return dict(revision=state["revision"], event_digest=state["audit"][-1]["digest"],
                 at=state["audit"][-1]["at"], events=len(state["audit"]),
                 files=len(state["files"]), active=sum(f["active"] for f in state["files"]),
-                claims=len(state["claims"]), runs=len(state["runs"]), failures=len(state["failures"]),
+                statistics=len(state.get("statistics", [])), claims=len(state["claims"]), runs=len(state["runs"]), failures=len(state["failures"]),
                 reviewed=sum(c["review"] == "reviewed" for c in state["claims"]),
-                conflicts=sum(c["status"] in ("conflict", "unit_conflict") for c in state["claims"]),
-                missing=sum(row["status"] == "missing" for section in ("claims", "requirements", "mirrors")
-                            for row in state[section]),
+                conflicts=sum(c["status"] in ("conflict", "unit_conflict") for c in state["claims"] + state.get("statistics", [])),
+                missing=sum(row["status"] == "missing" for section in ("claims", "requirements", "mirrors", "statistics")
+                            for row in state.get(section, [])),
                 graph_sha256=sha(canonical(state["graph"])))
 
 
 def _rows(state, field, fields, *, active_only=False):
     return {row["name"].casefold() if active_only else row["id"]: {k: row[k] for k in fields}
-            for row in state[field] if not active_only or row["active"]}
+            for row in state.get(field, []) if not active_only or row["active"]}
 
 
 def _changes(left, right):
@@ -57,6 +57,8 @@ def compare(before, after):
     events = after["audit"][len(before["audit"]):]
     return dict(before=summary(before), after=summary(after), changes=dict(Counter(e["kind"] for e in events)),
                 files=_changes(*files),
+                statistics=_changes(*(_rows(s, "statistics", ("id", "file", "status", "revision", "packet_sha256"))
+                                      for s in states)),
                 claims=_changes(*(_rows(s, "claims", claims) for s in states)),
                 requirements=_changes(*(_rows(s, "requirements", ("id", "name", "source_id", "file", "status"))
                                          for s in states)),

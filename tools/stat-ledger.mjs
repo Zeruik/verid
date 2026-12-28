@@ -1,0 +1,125 @@
+import {run} from './browser.mjs';
+import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
+import {join} from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+
+process.env.VERID_EMPTY='1';
+const incoming=process.argv.slice(2),out=[];
+await run(async({completedDownload,folder,find,until,click,press,type,attach,text,expression,
+                 downloads,screenshot,data,restart,python,flags})=>{
+  const act=name=>click('[data-action="'+name+'"]');
+  const tab=name=>click('nav [data-tab="'+name+'"]');
+  const db=join(data,'verid.sqlite3');
+  const confirm=()=>click('#confirm');
+  const close=async()=>{
+    await press('Escape',27);
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
+  };
+  await find('[data-action=demo]');
+  if(incoming.length){
+    await restart(true);
+    const before=await readFile(db);
+    await tab('audit');await act('open-column');
+    await attach([incoming[0]],'[name=sliceFile]');
+    await type('[name=digest]',incoming[1]);await confirm();
+    await find('#column-result');
+    assert.match(await text('#column-result'),/4 → 8\/3 cm² · 数值冲突/);
+    await click('#column-result summary');
+    assert.match(await text('#column-result'),/4 · 22/);
+    await close();
+    assert.deepEqual(await readFile(db),before);
+    console.log('PASS independent receiving workspace with no study edits');return;
+  }
+  const source=join(folder,'draw.csv'),other=join(folder,'second');
+  const raw='site,length,notes\nA,18,omit-A\nB,20,omit-B\nC,22,omit-C\n';
+  await writeFile(source,raw);await mkdir(other);
+  await writeFile(join(other,'draw.csv'),'site,length,notes\nA,18,omit-A\n');
+  const upload=async path=>{
+    await click('.headline [data-action=import]');await attach([path]);
+    await click('.agree input');await confirm();await find('#preview table');
+  };
+  const select=async(name,i)=>{
+    for(let j=0;j<9;j++){
+      if(await expression('document.activeElement.name')===name)break;
+      await press('Tab',9);
+    }
+    assert.equal(await expression('document.activeElement.name'),name);
+    await press('Home',36);
+    for(let k=0;k<i;k++)await press('ArrowDown',40);
+    assert.equal(await expression('document.activeElement.selectedIndex'),i);
+  };
+  const record=async(claim,cancel=false)=>{
+    await act('column');await select('column',2);await select('unit',6);await select('recipe',2);
+    await type('[name=claimed]',claim);await click('[name=consent]');await confirm();
+    await find('#column-json');
+    const hash=await text('#slice-hash');
+    await act('record-stat');await find('#record-hash');
+    assert.equal(await text('#record-hash'),hash);
+    await click('[name=persist]');
+    if(cancel){await close();return;}
+    await confirm();await find('#recorded-stat');
+    assert.deepEqual(await readdir(downloads),[]);
+    return hash;
+  };
+  const inspect=async id=>{
+    await tab('graph');await click('.node-list [data-id="z'+id+'"]');await find('#recorded-stat');
+  };
+  const toggle=async reason=>{
+    await act('toggle-stat');await type('[name=reason]',reason);await confirm();
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'transition');
+  };
+  await upload(source);
+  const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
+  const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000}));
+  const backup=join(folder,'before.db');
+  const before=command('check','--data-dir',data);
+  command('backup',backup,'--data-dir',data);
+  const imported=await readFile(db);
+  await record('4',true);assert.deepEqual(await readFile(db),imported);
+  const digest=await record('4');
+  assert.match(await text('#recorded-stat'),/4 → 8\/3 cm²/);
+  await tab('files');await find('#preview table');await record('8/3');
+  assert.match(await text('.relations'),/声明矛盾/);
+  await toggle('withdraw for review');await find('#recorded-stat .withdrawn');
+  assert.doesNotMatch(await text('.relations'),/声明矛盾/);
+  await toggle('retain counterexample');await find('#recorded-stat .match');
+  await until(()=>expression('!document.querySelector("#notice.visible")'),'notification dismissed');
+  await screenshot('retained-statistics');
+  await tab('files');await upload(join(other,'draw.csv'));
+  await inspect(3);await find('#recorded-stat .missing');
+  await act('recheck-stat');await click('[name=consent]');await confirm();await find('#column-json');
+  assert.equal(await text('#slice-hash'),digest);
+  assert.equal(await expression('document.querySelector("[name=approve]")===null'),true);
+  await close();await tab('files');await click('.pick-file[data-id="2"]');await act('select');
+  await type('[name=reason]','restore v1');await confirm();
+  await until(()=>expression('!document.querySelector("dialog[open]")'),'restore');
+  await restart(true);
+  await find('#inspector [data-id="z3"]');
+  const frozen=await readFile(db);
+  const restored=join(folder,'restored');
+  command('restore',backup,'--data-dir',restored);
+  assert.equal(command('check','--data-dir',restored).head,before.head);
+  assert.notEqual(command('check','--data-dir',data).head,before.head);
+  const full=join(folder,'study.zip');
+  command('export',full,'--study','1','--include-originals','--data-dir',data);
+  const report=command('verify',full);
+  assert.equal(report.statistics_checked,2);assert.equal(report.statistic_conflicts,1);
+  console.log('PASS snapshot recovery and complete graph export');
+  await inspect(3);await find('#recorded-stat .conflict');
+  assert.ok(await expression('document.querySelector("[data-action=toggle-stat]").disabled'));
+  await act('recheck-stat');await click('[name=consent]');await confirm();await find('#column-json');
+  const preview=await text('#column-json');
+  assert.equal(await text('#slice-hash'),digest);assert.doesNotMatch(preview,/omit|draw|site|notes|length/);
+  await click('[name=approve]');await confirm();await completedDownload('verid-variance.json');
+  const p=join(downloads,'verid-variance.json');
+  assert.equal(await readFile(p,'utf8'),preview);assert.equal(await readFile(source,'utf8'),raw);
+  assert.deepEqual(await readFile(db),frozen);out.push(p,digest);
+  console.log('PASS preview cancel, persistent conflicts, withdraw/restore, missing rows, pinned source, read-only restart');
+});
+if(out.length){
+  assert.equal(createHash('sha256').update(await readFile(out[0])).digest('hex'),out[1]);
+  execFileSync(process.execPath,[fileURLToPath(import.meta.url),...out],{stdio:'inherit'});
+}

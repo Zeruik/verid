@@ -61,6 +61,7 @@ jobs:
           launcher=$(find "$XDG_DATA_HOME/verid" -name launch.py -type f)
           test -f "$launcher"
           VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/column.mjs
+          VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           python -I -B "$XDG_DATA_HOME/verid/install.py" uninstall
 
   linux-arm64:

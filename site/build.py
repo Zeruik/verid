@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PROJECT = "https://github.com/Zeruik/verid"
 LOCALES = (("zh-CN", "index.html", "review.png"), ("en", "en.html", "review-en.png"))
-VERSION = "0.1.6"
+VERSION = "0.1.7"
 
 
 def checked(relative: str) -> Path:

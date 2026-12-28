@@ -281,6 +281,10 @@ def change(db, state, op, data, uploads=None):
             raise Problem("already_active", 409)
         return dict(event=db.add(sid, "file.selected", dict(file=item["id"], name=item["name"],
                     reason=label(data.get("reason"), 300))))
+    if op == "toggle-stat":
+        from .stat_records import toggle
+        db.verify()
+        return toggle(db, state, data)
     if op == "claim":
         if len(state["claims"]) >= MAX_CLAIMS:
             raise Problem("claim_limit", 413)
@@ -356,6 +360,11 @@ def review_summary(state, mode='bands'):
              "unit_conflict", "match", "conflict")}
     for claim in state["claims"]:
         rows[claim["status"]][claim["review"]] += 1
+    total = len(state["claims"])
+    for stat in state.get("statistics", []):
+        if stat["enabled"]:
+            rows[stat["status"]]["open"] += 1
+            total += 1
     if mode == "bands":
         # Include zero in the smallest bucket. Do not publish totals, margins,
         # a digest of the original table, or any study-specific identifiers.
@@ -366,9 +375,9 @@ def review_summary(state, mode='bands'):
         conflict = sum(rows["conflict"].values())
         payload = dict(format="verid-bands/1", bands=dict(
             match=band(match), conflict=band(conflict),
-            unresolved=band(len(state["claims"]) - match - conflict)))
+            unresolved=band(total - match - conflict)))
     elif mode == "exact":
-        payload = dict(format="verid-review/1", counts=rows, claims=len(state["claims"]),
+        payload = dict(format="verid-review/1", counts=rows, claims=total,
                        missing_requirements=sum(r["status"] == "missing" for r in state["requirements"]))
     else:
         raise Problem("invalid_summary_mode")
@@ -404,7 +413,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return db.verify()
         if type(sid) is not int and op != "create":
             raise Problem("no_study", 404)
-        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice", "column"):
+        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice", "column", "recheck-stat"):
             with db.transaction():
                 if op == "chart":
                     return db.run_chart(sid, data.get("run"))
@@ -430,6 +439,10 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     return compare(before, state)
                 if data.get("consent") is not True:
                     raise Problem("consent_required", 403)
+                if op == "recheck-stat":
+                    from .stat_records import recheck
+                    db.verify()
+                    return recheck(db, state, data.get("stat"))
                 if op == "column":
                     from .column import preview_column
                     db.verify()
@@ -462,7 +475,17 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
             with db.transaction():
                 db.check_revision(sid, data.get("revision"))
                 state = projection(db, sid)
-            if op == "run":
+            if op == "save-stat":
+                from .stat_records import prepare_record
+                with db.transaction():
+                    db.check_revision(sid, data.get("revision"))
+                    db.verify()
+                    record = prepare_record(db, state, data)
+                with db.transaction(write=True):
+                    db.check_revision(sid, data.get("revision"))
+                    outcome = dict(stat=db.add(sid, "stat.saved", record))
+                    check_capacity(db, sid)
+            elif op == "run":
                 outcome = record_run(db, state, data)
             else:
                 uploads = upload_items(data.get("files")) if op == "import" else None

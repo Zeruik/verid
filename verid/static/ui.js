@@ -90,7 +90,7 @@ export function statusLabel(k){
     ambiguous:t('多条待核','Ambiguous'),unknown:t('单位未明','Unknown unit'),incompatible:t('量纲不符','Incompatible'),
     unit_unknown:t('单位未明','Unknown unit'),unit_conflict:t('单位冲突','Unit conflict'),
     conflict:t('冲突','Conflict'), match:t('相符','Match'), stale:t('待重算','Outdated'),
-    source_changed:t('来源已变','Changed source'), missing:t('缺失','Missing'),
+    withdrawn:t('已撤销','Withdrawn'), source_changed:t('来源已变','Changed source'), missing:t('缺失','Missing'),
     unverified:t('未核实','Unchecked'), present:t('已找到','Located'),
     contested:t('存疑','Contested'), reviewed:t('已复核','Reviewed'),open:t('待复核','Open'),
     synthetic:t('合成','Synthetic'),public:t('公开许可','Open license')
@@ -103,6 +103,9 @@ export function errorMessage(code){
   return ({
     unauthorized:t('链接已失效。请从本次启动窗口重新打开专用链接。','Session expired. Open the private link from this launch.'),
     revision_changed:t('其他窗口已修改本项目。请刷新后再操作。','This study changed in another tab. Refresh before continuing.'),
+    stat_duplicate:t('已保存此声明，请在证据图查看或恢复。','Already recorded. Inspect or restore it in the graph.'),
+    stat_limit:t('每个研究最多保存 64 条列统计声明。','A study can hold 64 column assertions.'),
+    projection_mismatch:t('列数值或行序与记录原件不符。','Values or row order differ from the recorded original.'),
     read_only:t('当前为只读会话。','This session is read-only.'),
     parser_timeout:t('解析超时，整批未保存。可稍后重试。','Parser timed out. Nothing saved. Retry later.'),
     parser_start_failed:t('无法启动隔离解析器，整批未保存。','Could not start isolated parser. Nothing saved.'),
@@ -146,7 +149,9 @@ export function errorMessage(code){
   })[code]||t('操作未完成 · ','Operation failed · ')+String(code);
 }
 
-export const eventLabels={'study.created':['建立项目','Study created'],'file.added':['保存原件','Original added'],
+export const eventLabels={
+    'stat.saved':['记录列统计','Statistic recorded'],'stat.withdrawn':['撤销列统计','Statistic withdrawn'],
+    'stat.restored':['恢复列统计','Statistic restored'],'study.created':['建立项目','Study created'],'file.added':['保存原件','Original added'],
     'file.selected':['切换版本','Version selected'],'claim.added':['新增声明','Claim added'],
     'claim.revised':['修订声明','Claim revised'],'run.completed':['复算完成','Run completed'],
     'run.failed':['复算失败','Run failed'],'requirement.added':['登记所需材料','Dependency added'],

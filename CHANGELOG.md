@@ -1,5 +1,10 @@
 # Verid · Changes / 版本记录
 
+## 0.1.7
+
+- Record synthetic column assertions against a specific original, recompute after restart, compare conflicting statements, withdraw or restore with a reason. Full exports include the ordered projection, calculation and check in the evidence graph, RO-Crate metadata and PROV-N.
+- 在本地证据图中按原件版本保存合成列声明。支持重开复算、矛盾对照、带理由的撤销和恢复。完整导出含有序列、计算及核对关系。旧版回退须恢复写入前备份。
+
 ## 0.1.6
 
 - Recompute exact sample and population variance. Trace each row, unit, divisor and result digest. Distinguish method changes, equivalent fractions and competing claims.

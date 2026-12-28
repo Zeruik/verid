@@ -1,5 +1,31 @@
 # Column statistics · 列统计复验
 
+## Record and reopen · 记录与重开
+
+Before writing the first statistical event, back up the workspace. Older applications cannot read the new events. For a portable checkout use the commands below. Replace DATA with the workspace directory, BEFORE.db with a new backup filename and RECOVERED with a new, empty directory. Keep backups private. They contain **all** studies in that workspace. Restoring a snapshot does not include later work.
+
+写入首条统计事件前请备份整个工作区。下列便携版命令中 DATA 是工作区目录，BEFORE.db 是新备份文件，RECOVERED 是另一个空目录。备份含工作区内所有研究，妥善保管。恢复旧快照不含后续写入。
+
+```sh
+python3 -I -B launch.py backup BEFORE.db --data-dir DATA
+python3 -I -B launch.py restore BEFORE.db --data-dir RECOVERED
+python3 -I -B launch.py check --data-dir RECOVERED
+```
+
+On Windows substitute `py -3.12` for `python3` or use the installed Verid.exe directly with absolute paths. If 0.1.6 reports `study_corrupt` after rollback, leave the file intact. Verify with 0.1.7 before diagnosing damage. Roll back only against the restored pre-recording copy. Switching program versions alone does not revert events.
+
+Windows 可用 py -3.12 或直接调用安装版 Verid.exe，指定绝对路径。回退后 0.1.6 可能报告 study_corrupt。保留原库，用 0.1.7 复查，不能仅凭旧版提示判定损坏。旧版只打开从记录前备份恢复的副本。切换程序版本不会撤销历史事件。
+
+1. Import the synthetic example below, select **Check mean or variance**, and approve the preview. Choose **Record in local graph** and explicitly approve rereading the original. Downloading a packet is a separate action. 导入下方合成案例，核对均值或方差，预览后选择**记录到本地证据图**，另行批准原件核对。下载和入库相互独立。
+2. Open a Z record on the review page or graph. F identifies an original version, X its ordered column, Y the calculation and Z the checked claim. The stored packet preserves all selected values. Recompute reads the pinned original through the isolated parser. 从审查台或证据图打开 Z 记录，按 F 原件、X 有序列、Y 运算、Z 声明追溯。重算使用锁定版本的原件。
+3. Record 4 and 8/3 as two population variance claims on the same file and column. The graph shows their contradiction. Withdraw with a reason, then restore. Equivalent values and different methods are not contradictions. 同一总体方差分别声明 4 与 8/3，查看矛盾关系。填写理由撤销并恢复。相同数值的不同写法或不同算法不判为矛盾。
+4. Import a shorter version under the same filename. Missing rows or columns are flagged. Other replacements show a source change. Historical checks never rebind to a replacement. Restore the previous version to make it current again. 同名换版后，缺少原行或列标记缺失，其他替换标记来源变化。恢复旧版才能重新激活对应声明。
+5. In read-only mode choose **Recompute from original** and separately approve the packet download. Inspect in another workspace using the independently obtained digest. The packet omits filenames, other columns, review reasons and withdrawal history. It is a snapshot and cannot report later withdrawals. 已撤销或过期的声明不能单独下载。已下载的包不会自动撤回。完整研究导出仍含原件、已撤销记录和操作理由。
+
+Up to 64 saved records per study, including withdrawals. Non-withdrawn column records enter the review summary as open. RO-Crate and PROV-N are checked as Verid subsets. Internal consistency does not authenticate data, permissions, scientific design or conclusions.
+
+每项研究最多 64 条，含撤销记录。未撤销的列声明在摘要中计入待复核。RO-Crate 与 PROV-N 仅核对 Verid 使用的子集。数值核对无法证明来源、授权、研究设计或结论真实。
+
 ## Scope · 适用范围
 
 Use only an authorized synthetic table. This profile accepts an active CSV or a supported single-sheet XLSX with a unique header row. Pick one column and a known unit. Every data row is included (1–256). Cells and mean claims must be plain decimal numbers with at most ten integer digits and nine fractional digits. No blank cells, formulas, exponent notation, implicit rounding, row filters, OCR or extraction from prose. Other columns may contain text within the existing import limits.
@@ -45,7 +71,7 @@ The exact mean is 20 cm. The squared deviations are 4, 0 and 4 cm². Choose the 
 
 The profile `verid-column-variance/1` records `sample-variance/exact-1` or `population-variance/exact-1`, n, the exact center, sum of squared deviations, divisor, squared unit and variance. Only these fixed recipes run. Each result binds the ordered column projection and each claim binds its result. A method change stays separate. Equivalent fractions are identified using exact arithmetic. Variance claims accept a decimal or fraction with up to 44 integer digits, 18 decimal places or 24 positive denominator digits. No rounded tolerance is applied.
 
-新版方差包记录算法版本、行数、精确均值、离均差平方和、分母、单位幂和方差。只运行内置算法。原件摘要、版本、列、行、单位与有序数值绑定运算结果，声明引用结果摘要。不同方法分开比较，相同方法用精确分数识别等价写法。方差声明可用十进制或分数，整数部分或分子最多 44 位，小数部分最多 18 位，正整数分母最多 24 位。无舍入容差。可携带包只读，不写入研究图或审查历史。
+新版方差包记录算法版本、行数、精确均值、离均差平方和、分母、单位幂和方差。只运行内置算法。原件摘要、版本、列、行、单位与有序数值绑定运算结果，声明引用结果摘要。不同方法分开比较，相同方法用精确分数识别等价写法。方差声明可用十进制或分数，整数部分或分子最多 44 位，小数部分最多 18 位，正整数分母最多 24 位。无舍入容差。外部包只读。只有从本地已导入的原件创建声明并单独批准，才会写入研究图和审查历史。
 
 ```sh
 python3 -I -B launch.py check-stat verid-variance.json --expect-sha256 DIGEST --source-table length.csv

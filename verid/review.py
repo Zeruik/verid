@@ -133,11 +133,16 @@ def project(events, recipe_sha):
     study = entry(events[0])
     files, active, claims, runs, requirements, pairs, failures = {}, {}, {}, [], [], [], []
     audit = []
+    stats = {}
     for event in events:
         item, kind = entry(event), event["kind"]
         seq = item["id"]
         if kind in ("file.added", "file.selected"):
             apply_file(files, active, kind, item)
+        elif kind == "stat.saved":
+            stats[seq] = dict(**item, enabled=True, revision=seq)
+        elif kind in ("stat.withdrawn", "stat.restored"):
+            stats[item["stat"]].update(enabled=kind == "stat.restored", revision=seq)
         elif kind == "claim.added":
             item.setdefault("unit", unit_name("1" if item["actor"] == "fixture" else "unknown", item["metric"]))
             claims[seq] = {**item, "history": [item], "notes": [], "undo_stack": []}
@@ -170,7 +175,7 @@ def project(events, recipe_sha):
         audit.append(dict(id=seq, at=item["at"], actor=item["actor"], kind=kind,
                           digest=event["digest"], prev=event["prev"],
                           summary=item.get("name") or item.get("title") or item.get("reason", ""),
-                          related=item.get("claim") or item.get("file") or item.get("source_id")))
+                          related=item.get("stat") or item.get("claim") or item.get("file") or item.get("source_id")))
     for file in files.values():
         file["active"] = active[file["name"].casefold()] == file["id"]
     last_runs = {}
@@ -234,6 +239,9 @@ def project(events, recipe_sha):
                  claims=list(claims.values()), runs=runs, requirements=requirements,
                  mirrors=pairs, failures=failures, audit=audit, recipe_sha256=recipe_sha,
                  consistency=consistency(list(claims.values())))
+    if stats:
+        from .stat_records import project_stats
+        state["statistics"] = project_stats(stats, files, active)
     state["graph"] = make_graph(state)
     return state
 
@@ -294,4 +302,7 @@ def make_graph(state):
         node(key, "statistic", "Δ = treatment − control", status=test["status"])
         for cid in test["claim_ids"]:
             link(key, "checks", f"c{cid}")
+    if state.get("statistics"):
+        from .stat_records import graph_stats
+        graph_stats(state["statistics"], node, link)
     return dict(nodes=nodes, links=links)

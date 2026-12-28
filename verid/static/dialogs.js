@@ -82,6 +82,7 @@ T01,treatment,10,A</pre></details>`,'run',t('授权并复算','Approve and run')
       ${agree(t('我确认有权使用这些材料，且其中不含隐私或密钥。','I have permission to use these files and they contain no private data or secrets.'))}`,'import',t('校验并导入','Check and import'));
   }else if(action==='summary'){
     show(t('选择摘要粒度','Choose summary detail'),`
+      ${s.statistics?.length?`<p>${t('未撤销的列统计计入待复核。','Non-withdrawn column assertions count as open.')}</p>`:''}
       ${select('mode',t('导出范围','What to include'),option('bands',t('合并区间（默认）','Grouped ranges (default)'),'bands')+option('exact',t('精确交叉计数（更易关联）','Exact counts (higher risk)'),'bands'))}
       <p>${t('区间模式合并人审状态，不含总数和缺失材料数。0–4 同时表示零和少量，无法判断是否有冲突。','Ranges omit reviews, totals and missing requirements. A range of 0–4 cannot distinguish zero from a few conflicts.')}</p>
       <p class="warning">${t('精确计数可能暴露唯一组合。与其他版本或已知数据比对时，两种模式都可能关联研究。','Exact counts may reveal unique combinations. Comparing versions or known data can identify a study in either mode.')}</p>
@@ -89,6 +90,7 @@ T01,treatment,10,A</pre></details>`,'run',t('授权并复算','Approve and run')
   }else if(action==='export'){
     show(t('导出证据包','Export evidence'),`<p><strong>${studyName(s.study)}</strong></p>
       ${btn('summary',t('仅导出脱敏摘要（无原件）','Counts only · no originals'),'shield','outline')}
+      ${s.statistics?.length?`<p>${s.statistics.length} ${t('条列统计，含撤销记录、数值及操作理由。','column records including withdrawn claims, values and reasons.')}</p>`:''}
       <p>${s.files.length} ${t('份原件版本','file versions')} · ${s.claims.length} ${t('条声明','claims')} · ${s.runs.length} ${t('次成功复算','completed runs')}</p>
       <p>${t('ZIP 包含此研究的所有原始版本、批注、代码、环境和可离线阅读的报告。其他研究的正文不包含在内。','ZIP includes every version, annotation, code snapshot, environment and a readable offline report for this study only.')}</p>
       <p class="warning">${t('下载不会自动公开。分享前请检查文件内容、元数据、来源、批注和许可。','The download stays local. Check file contents, metadata, notes, sources and licenses before sharing.')}</p>
@@ -172,7 +174,7 @@ export function reviewChanges(diff){
   const events=ui.state.audit.slice(Math.max(a.events,b.events-40),b.events);
   const aligned=ui.state.audit[a.events-1]?.digest===a.event_digest &&
     ui.state.audit[b.events-1]?.digest===b.event_digest;
-  const labels={events:t('事件','Events'),files:t('原件版本','File versions'),claims:t('声明','Claims'),
+  const labels={events:t('事件','Events'),files:t('原件版本','File versions'),claims:t('常规声明','Other claims'),statistics:t('列统计','Column assertions'),
     runs:t('成功复算','Runs'),failures:t('失败','Failed'),conflicts:t('冲突','Conflicts'),
     missing:t('缺失','Missing'),reviewed:t('人工复核','Reviewed')};
   const changed=(group,name,render)=>diff[group].length?`<h3>${name} · ${diff[group].length}</h3>
@@ -194,6 +196,7 @@ export function reviewChanges(diff){
         ${e.related?' · #'+h(e.related):''}<p>${h(e.summary)}</p></li>`).join('')}</ol>`:''}
     ${changed('files',t('当前原件','Active originals'),x=>`F${x.id} · v${x.version} · ${unitLabel(x.unit)} · ${h(x.license)} · ${short(x.sha256)}`)}
     ${changed('claims',t('声明与复核','Claims and reviews'),claim)}
+    ${changed('statistics',t('列统计声明','Column assertions'),x=>'Z'+x.id+' · F'+x.file+' · '+short(x.packet_sha256)+' '+badge(x.status))}
     ${changed('requirements',t('所需材料','Requirements'),x=>badge(x.status))}
     ${changed('mirrors',t('关联副本','Linked tables'),x=>h(x.right)+' '+badge(x.status))}
     ${changed('consistency',t('统计关系','Statistical identity'),x=>x.claim_ids.map(i=>'C'+i).join(', ')+' '+badge(x.status))}

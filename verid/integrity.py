@@ -122,6 +122,7 @@ def _validate(events):
     require(1 <= len(events) <= MAX_EVENTS)
     sid = integer(events[0]["seq"])
     seen, files, active, counts, claims, runs = set(), {}, {}, Counter(), {}, {}
+    saved, packets = {}, set()
     previous = 0
 
     def current(fid):
@@ -159,6 +160,22 @@ def _validate(events):
             require(active[b["name"].casefold()] != fid)
             active[b["name"].casefold()] = fid
             text(b["reason"], 300)
+        elif kind == "stat.saved":
+            from .stat_records import LIMIT, validate_packet
+            fields(b, "file packet packet_sha256")
+            file = current(b["file"])
+            key = (b["file"], digest(b["packet_sha256"]))
+            require(len(saved) < LIMIT and key not in packets)
+            validate_packet(file, b)
+            packets.add(key)
+            saved[seq] = True
+        elif kind in ("stat.withdrawn", "stat.restored"):
+            fields(b, "stat reason")
+            target = integer(b["stat"])
+            enabled = kind == "stat.restored"
+            require(saved[target] != enabled)
+            text(b["reason"], 300)
+            saved[target] = enabled
         elif kind == "claim.added":
             fields(b, "dataset locator method metric source_id title tolerance value", "unit")
             require(b["metric"] in METRICS and b["method"] == ("fixture" if actor == "fixture" else "manual"))
