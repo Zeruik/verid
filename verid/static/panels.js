@@ -143,6 +143,7 @@ export function audit(){
   const entries=s.audit.slice(Math.max(0,s.audit.length-start-60),s.audit.length-start).reverse();
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
+    ${btn('receipt',t('查看核验回执','Open receipt'),'','outline')}
     ${btn('check',t('检查本地库','Check ledger'),'shield','outline')}</div></div>
     ${ui.anchor?`<p class="muted">${t('本次会话上次全库核验','Last full check in this session')} · #${ui.anchor.after} · ${short(ui.anchor.head)}</p>`:''}
     <p class="muted">${t('顺序号在本地库内连续。这里仅显示本项目事件，编号可有间隔。摘要用于发现损坏，不等同于数字签名。','Sequence numbers span the local database. This study may have gaps. Digests detect damage, and are not signatures.')}</p>

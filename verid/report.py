@@ -12,7 +12,7 @@ def _t(x):
     return escape(str(x), quote=True)
 
 
-def html_report(state):
+def html_report(state, *, producer=__version__):
     name = _t(state["study"]["name"])
     files = {f["id"]: f for f in state["files"]}
     active = [r for r in state["runs"] if r["latest"]]
@@ -124,7 +124,7 @@ def html_report(state):
                    f'· {_t(f["license"])} · {_t(f["source"])} · unit {_t(f["unit"])}<br>'
                    f'<a href="previews/{f["id"]}.json">Preview JSON</a> · '
                    f'<code>{original(f)} · {f["objects"]["original"]}</code></p>')
-    out.append(f'<footer>Verid {__version__} · TechABJ · zeruik@qq.com · '
+    out.append(f'<footer>Verid {_t(producer)} · TechABJ · zeruik@qq.com · '
                '<a href="evidence.json">Evidence JSON</a> · <a href="events.json">Study events</a> · '
                '<a href="ro-crate-metadata.json">RO-Crate</a> · <a href="provenance.provn">PROV-N</a> · '
                '<a href="manifest.json">Checksums</a></footer></main></body></html>')

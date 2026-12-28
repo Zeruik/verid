@@ -21,7 +21,7 @@ const messages=[];
 let edge,server,socket,session,serverURL,origin;
 const timeout=45000;
 const requests=new Map();
-let sequence=0;
+let sequence=0,apiRequests=0;
 
 async function until(test,description='browser ready',ms=timeout){
   const deadline=Date.now()+ms;
@@ -84,6 +84,7 @@ async function connect(){
       messages.push('Browser security: '+event.params.entry.text.replaceAll(serverURL,'[local]'));
     }else if(event.method==='Network.requestWillBeSent'){
       const url=event.params.request.url;
+      if(url.startsWith(origin+'/api/'))apiRequests++;
       if(/^https?:/.test(url)&&new URL(url).origin!==origin)messages.push('Non-local request from app');
     }
   };
@@ -137,9 +138,9 @@ async function type(s,string){
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',modifiers:2,windowsVirtualKeyCode:65});
   await send('Input.insertText',{text:string});
 }
-async function attach(files){
+async function attach(files,selector='input[type=file]'){
   const doc=await send('DOM.getDocument');
-  const {nodeId}=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector:'input[type=file]'});
+  const {nodeId}=await send('DOM.querySelector',{nodeId:doc.root.nodeId,selector});
   await send('DOM.setFileInputFiles',{nodeId,files});
 }
 async function screenshot(name,full=false){
@@ -191,7 +192,7 @@ export async function run(test){
     const version=await send('Browser.getVersion',{},false);
     console.log('Browser',version.product);
     await test({until,find,click,press,type,attach,screenshot,viewport,text,expression,
-      folder,downloads,data,messages,restart,send,wait,origin:()=>origin,navigate});
+      folder,downloads,data,messages,restart,send,wait,python,flags,apiCount:()=>apiRequests,origin:()=>origin,navigate});
     if(messages.length)throw new Error(messages.join(', '));
     console.log('PASS. No page exceptions, CSP violations or non-local page requests observed.');
   }catch(e){

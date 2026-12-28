@@ -278,3 +278,19 @@ class Integrity(unittest.TestCase):
                     with self.assertRaisesRegex(Problem, "report_mismatch"):
                         verify_bundle(self.raw, replay=True, receipt=trace)
                     self.assertEqual(trace.steps[-1]["phase"], "render")
+
+    def test_archived_producer_is_bounded_and_rebuilt(self):
+        from verid.bundle import _payload, Receipt
+        objects = {sha(value): value for value in self.parts.values()}
+        state = json.loads(self.parts["evidence.json"])
+        old = _payload(state, self.events, objects.__getitem__, producer="0.1.0")
+        with patch("verid.bundle.__version__", "0.1.1"), patch("verid.analysis.run_analysis", side_effect=AssertionError):
+            self.assertTrue(verify_bundle(pack(old))["report_rebuilt"])
+            manifest = json.loads(old["manifest.json"])
+            for version, expected in (("0.1.1", "report_mismatch"), ("9.9.9", "bundle_version")):
+                manifest["version"] = version
+                modified = pack({**old, "manifest.json": canonical(manifest)})
+                trace = Receipt()
+                with self.assertRaisesRegex(Problem, expected):
+                    verify_bundle(modified, receipt=trace)
+                self.assertEqual(trace.summary()["status"], expected)

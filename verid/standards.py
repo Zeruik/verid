@@ -73,7 +73,7 @@ def _file(path, parts):
     return item
 
 
-def crate(state, paths):
+def crate(state, paths, *, producer=__version__):
     """RO-Crate 1.2 mapping. Keep citations distinct from downstream checks."""
     files = {f["id"]: f for f in state["files"]}
     names = sorted((set(paths) | {"manifest.json"}) - {"ro-crate-metadata.json"})
@@ -95,7 +95,7 @@ def crate(state, paths):
         {"@id": "#snapshot", "@type": "PropertyValue", "name": "Verid review snapshot",
          "value": _snapshot(state)},
         {"@id": "#verid", "@type": "SoftwareApplication", "name": "Verid",
-         "softwareVersion": __version__,
+         "softwareVersion": producer,
          "description": "Exporting application. Each result links to the exact source used in its run."},
         *items.values(),
     ]

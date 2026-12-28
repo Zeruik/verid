@@ -1,11 +1,12 @@
 // Local user journey with real pointer, keyboard, download and file input events.
+import {execFileSync} from 'node:child_process';
 import {run} from './browser.mjs';
 import {readFile,readdir,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
 
 await run(async({until,find,click,press,type,attach,screenshot,viewport,text,expression:evalPage,
-                 folder,downloads,restart,wait,messages,send})=>{
+                 folder,downloads,restart,wait,messages,send,python,flags,apiCount,data})=>{
   const visible=sel=>evalPage('!!document.querySelector('+JSON.stringify(sel)+')');
   const gone=sel=>until(async()=>!(await visible(sel)),'closed '+sel);
   const modal='dialog[open]';
@@ -98,6 +99,30 @@ await run(async({until,find,click,press,type,attach,screenshot,viewport,text,exp
   await screenshot('compare-revisions');await click('.agree input');await confirm();
   const prior=await downloaded('-r14.zip');
   assert.equal(prior.includes(Buffer.from('Calibration is still missing.')),false);
+  const fixture=join(folder,'receipt-study.zip'),db=join(data,'verid.sqlite3');
+  await writeFile(fixture,prior);
+  const baseline=await readFile(db),count=apiCount();
+  assert.ok(count>0,'Network instrumentation must observe the initial API calls');
+  execFileSync(python,[...flags,'-I','-B','-X','utf8','tools/receipt-cases.py',folder],{windowsHide:true,timeout:60000});
+  await act('receipt');await attach([join(folder,'cancelled.json')]);await press('Escape',27);await gone(modal);
+  await act('receipt');
+  for(const [code,stage] of [['archive_resource_limit','Read file'],['archive_identity_mismatch','Archive digest'],
+    ['bundle_invalid','ZIP structure'],['cancelled','Isolated parsing · #2'],
+    ['parser_unavailable','Isolated parsing · #2'],['parser_timeout','Isolated parsing · #2']]){
+    await attach([join(folder,code+'.json')]);
+    await attach([fixture],'input[name=archiveFile]');await click('#confirm');await find('dialog [role=status]');
+    const status=await text('dialog [role=status]');
+    assert.ok(status.includes(stage)&&status.includes(code),status);
+    if(code==='bundle_invalid')assert.match(await text(modal),/Archive digest mismatch/);
+    if(code==='parser_timeout'){
+      assert.match(await text(modal),/Archive digest matches/);await screenshot('receipt-timeout');
+    }
+    await act('receipt',modal);
+  }
+  await act('close',modal);
+  assert.equal(apiCount(),count);assert.ok((await readFile(db)).equals(baseline));
+  assert.ok((await readFile(fixture)).equals(prior));
+  console.log('Receipt phases, cancellation, retry without API calls, unchanged archive and database');
   await act('about');await act('check-update',modal);
   assert.equal(await evalPage('document.querySelector(".agree input").checked'),false);
   await press('Escape',27);await gone(modal);

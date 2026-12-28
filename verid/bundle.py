@@ -67,7 +67,7 @@ def expect(ok, code="bundle_invalid"):
         raise Problem(code, 409)
 
 
-def _payload(state, events, get):
+def _payload(state, events, get, *, producer=__version__):
     parts = {}
     size = 0
 
@@ -95,7 +95,7 @@ def _payload(state, events, get):
 
     add("START.txt", START.encode())
     add("NOTICE.txt", NOTICE.encode())
-    add("report.html", html_report(state))
+    add("report.html", html_report(state, producer=producer))
     add("events.json", canonical(events))
     add("evidence.json", canonical(state))
     add("provenance.provn", prov(state))
@@ -109,8 +109,8 @@ def _payload(state, events, get):
         for file, k in (("metrics.json", "output"), ("means.svg", "chart"), ("environment.json", "environment")):
             add(f"runs/{rid}/{file}", get(objs[k]))
         sources(objs, "source/", run["result"]["code_sha256"])
-    add("ro-crate-metadata.json", canonical(crate(state, parts)))
-    manifest = dict(format=FORMAT, version=__version__,
+    add("ro-crate-metadata.json", canonical(crate(state, parts, producer=producer)))
+    manifest = dict(format=FORMAT, version=producer,
                     files={name: dict(sha256=sha(raw), size=len(raw)) for name, raw in parts.items()})
     add("manifest.json", canonical(manifest))
     return parts
@@ -209,7 +209,9 @@ def _verify(raw, replay, compatible, trace):
     parts = _members(raw)
     trace.mark("manifest")
     manifest = json.loads(parts["manifest.json"])
-    expect(manifest["format"] == FORMAT and manifest["version"] == __version__, "bundle_version")
+    # Rebuild the exact old footer and crate, never import a renderer from the ZIP.
+    producer = manifest["version"]
+    expect(manifest["format"] == FORMAT and producer in ("0.1.0", __version__), "bundle_version")
     expect(set(manifest["files"]) == set(parts) - {"manifest.json"})
     objects = {}
     for name, info in manifest["files"].items():
@@ -282,7 +284,7 @@ def _verify(raw, replay, compatible, trace):
     # Reject any inconsistency in the entire snapshot before running even a trusted
     # local recipe. A strict multi-run replay is all-or-nothing for compatibility.
     trace.mark("render")
-    expect(parts == _payload(rebuilt, events, objects.__getitem__), "report_mismatch")
+    expect(parts == _payload(rebuilt, events, objects.__getitem__, producer=producer), "report_mismatch")
     trace.mark("compatibility")
     if skipped and not compatible:
         raise Problem("code_mismatch", 409)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import os
 from pathlib import Path
@@ -107,6 +108,8 @@ def execute(args):
         except PermissionError as exc:
             raise Problem("archive_access_denied") from exc
         except OSError as exc:
+            if exc.errno in (errno.ENOSPC, errno.ENOMEM, errno.EMFILE, errno.ENFILE):
+                raise Problem("archive_resource_limit") from exc
             raise Problem("archive_read_failed") from exc
         result = verify_bundle(raw, replay=args.replay or args.replay_compatible,
                                compatible=args.replay_compatible, receipt=trace,
@@ -185,6 +188,14 @@ def main(argv=None):
         if result is not None:
             print(json.dumps(result, ensure_ascii=True, sort_keys=True, indent=2))
         return 0
+    except KeyboardInterrupt:
+        if getattr(args, "command", None) != "verify":
+            raise
+        if getattr(args, "receipt", False) and hasattr(args, "trace"):
+            print(json.dumps(args.trace.summary("cancelled"), sort_keys=True), file=sys.stderr)
+        else:
+            print("Verid · cancelled", file=sys.stderr)
+        return 130
     except (Problem, OSError, sqlite3.Error, ValueError, webbrowser.Error) as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
         if getattr(args, "receipt", False) and hasattr(args, "trace"):

@@ -107,6 +107,12 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='receipt'){
+    show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 输出。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON output from verify --receipt. Local viewing only. No upload, database writes or replay.')}</p>
+      <label>${t('回执','Receipt')} · JSON<input type="file" name="receiptFile" required></label>
+      <label>${t('可选：核对证据包摘要','Optional archive for digest comparison')} · ZIP<input type="file" name="archiveFile"></label>`,
+      'receipt',t('查看','Inspect'));return;
+  }
   if(action==='switch'){
     const state=await api(ui.state.readonly?'state':'focus',{study:id});close();selectStudy(state);render({top:true});return;
   }
@@ -208,6 +214,44 @@ function outcome(op,r){
     claim:t('声明已添加','Claim added'),select:t('当前版本已切换','Active version changed')
   })[op]||t('已保存','Saved');
 }
+async function inspectReceipt(form){
+  const phases=new Map([
+    ['read',t('读取文件','Read file')],['identity',t('包摘要','Archive digest')],
+    ['container',t('归档结构','ZIP structure')],['manifest',t('清单','Manifest')],
+    ['ledger',t('审计链','Ledger')],['graph',t('证据图','Evidence graph')],
+    ['original',t('原件','Original')],['parse',t('隔离解析','Isolated parsing')],
+    ['numeric',t('数值','Numbers')],['chart',t('图表','Chart')],
+    ['render',t('报告重建','Report rebuild')],['compatibility',t('配方兼容性','Recipe compatibility')],
+    ['replay',t('隔离复算','Isolated replay')]
+  ]);
+  const file=form.elements.receiptFile.files[0],archive=form.elements.archiveFile.files[0];
+  if(!file||file.size>512*1024||archive?.size>66*1024*1024)throw Error('limit');
+  const doc=JSON.parse(await file.text()),r=doc.receipt??doc,steps=r.steps;
+  if(r.format!=='verid-check/1'||!Array.isArray(steps)||!steps.length||steps.length>1024||
+     typeof r.status!=='string'||!/^[a-z][a-z0-9_]{0,63}$/.test(r.status)||
+     !(r.archive_sha256===null||(typeof r.archive_sha256==='string'&&/^[0-9a-f]{64}$/.test(r.archive_sha256)))||
+     steps.some((s,i)=>!phases.has(s.phase)||!Number.isSafeInteger(s.ms)||s.ms<0||
+       ('id' in s&&(!Number.isSafeInteger(s.id)||s.id<1))||s.status!==(i===steps.length-1?r.status:'ok')))throw Error('invalid');
+  const last=steps.at(-1),label=s=>phases.get(s.phase)+(s.id?' · #'+s.id:'');
+  let match='';
+  if(archive){
+    if(!r.archive_sha256)match=t('回执无摘要，无法比对。','No recorded digest to compare.');
+    else{
+      const hash=await crypto.subtle.digest('SHA-256',await archive.arrayBuffer());
+      const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+      match=hex===r.archive_sha256?t('原包摘要相同','Archive digest matches'):t('原包摘要不符，请重新选择。','Archive digest mismatch. Check your selection.');
+    }
+  }
+  const title=r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
+    r.status==='cancelled'?t('已取消','Cancelled'):t('核验失败','Verification failed');
+  show(title,`<p role="status"><strong>${label(last)}</strong> · <code>${h(r.status)}</code></p>
+    <p class="warning">${t('外部回执未经认证。仅显示记录的步骤，不能证明研究真实。','Unverified receipt. Only recorded steps are shown. Research validity is not established.')}</p>
+    ${match?`<p class="warning">${match}</p>`:''}
+    <div class="hash">SHA-256<code>${h(r.archive_sha256||'—')}</code></div>
+    ${btn('receipt',t('重新选择文件','Choose files again'),'','outline')}
+    <ol>${steps.map(s=>`<li>${label(s)} · ${s.ms} ms · ${h(s.status)}</li>`).join('')}</ol>`);
+}
+
 async function submit(form){
   if(ui.busy||!form.getAttribute('data-op'))return;
   const op=form.getAttribute('data-op'),button=$('#confirm'),text=button.textContent;
@@ -220,6 +264,11 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(op==='receipt'){
+      try{await inspectReceipt(form);}
+      catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON ≤ 512 KiB, ZIP ≤ 66 MiB).');}
+      return;
+    }
     if(op==='export'){
       const at_revision=data.at_revision?Number(data.at_revision):ui.state.revision;
       const blob=await api(op,{consent:data.consent==='on',at_revision},true);

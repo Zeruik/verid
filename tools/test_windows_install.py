@@ -8,12 +8,14 @@ from pathlib import Path
 import queue
 import re
 import subprocess
+import sys
 import threading
 from urllib.parse import urlsplit
 import uuid
 import zipfile
 
-from build import ROOT, SETUP, WIN_ZIP, compile_windows, digest
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build import VERSION, ROOT, SETUP, WIN_ZIP, compile_windows, digest
 
 
 def call(*args, ok=True):
@@ -75,6 +77,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--release", default="dist", type=Path)
     p.add_argument("--previous", type=Path)
+    p.add_argument("--upgrade-from", choices=["0.1.0"], help="Require the pinned, distinct release")
     args = p.parse_args()
     dist = args.release.resolve()
     if not dist.is_relative_to(ROOT):
@@ -82,6 +85,14 @@ def main():
     old = args.previous.resolve() if args.previous else dist
     if not old.is_relative_to(ROOT):
         raise ValueError("Use a previous payload from this project")
+    previous = args.upgrade_from or VERSION
+    old_setup = old / f"Verid-Setup-{previous}-x64.exe"
+    if args.upgrade_from:
+        if not args.previous or old == dist or tuple(map(int, VERSION.split("."))) <= (0, 1, 0):
+            p.error("A newer candidate and separate previous release are required")
+        if (not old_setup.resolve().is_relative_to(old) or
+                digest(old_setup.read_bytes()) != "b8d03aac5930a9c584c000bd594009242414d2972a516f8529d560ab015631aa"):
+            p.error("Previous release digest mismatch")
     folder = ROOT/".work"/"windows"/("qa-"+uuid.uuid4().hex[:10])
     folder.mkdir(parents=True)
     print("Private test folder", folder.name, flush=True)
@@ -122,8 +133,8 @@ def main():
     moved = folder/"工作区 02"
     exe = app/"Verid.exe"
     backup = folder/"study.zip"
-    print(call(old/SETUP, "--install", app, data), flush=True)
-    assert "Verid" in call(exe, "--version")
+    print(call(old_setup, "--install", app, data), flush=True)
+    assert call(exe, "--version") == "Verid " + previous
     assert json.loads(call(exe, "sample", backup, "--approve"))["conflicts"] == 3
     assert json.loads(call(exe, "verify", backup, "--replay"))["replayed"] == 1
     first = serve(exe, data)
@@ -134,6 +145,7 @@ def main():
     marker.write_text("retained")
     before = json.loads((app/"verid-install.json").read_bytes())
     call(setup, "--install", app, moved)
+    assert call(exe, "--version") == "Verid " + VERSION
     after = json.loads((app/"verid-install.json").read_bytes())
     assert after["Previous"]["Folder"] == before["Current"]["Folder"]
     assert first["claims"] == serve(exe, moved, readonly=True)["claims"]
@@ -148,11 +160,11 @@ def main():
     checked = json.loads(call(exe, "verify", backup, "--receipt", "--expect-sha256", digest(backup.read_bytes()), "--replay"))
     assert checked["receipt"]["status"] == "ok" and checked["replayed"] == 1
     print("PASS installed receipt, rejected identity on stderr, strict replay after migration", flush=True)
-    print("PASS same-version upgrade, copy migration, saved audit digest and read-only restart", flush=True)
-    call(setup, "--rollback", app)
-    assert json.loads(call(exe, "check"))["head"] == head
-    call(setup, "--rollback", app)
-    assert json.loads(call(exe, "check"))["head"] == head
+    print(f"PASS {previous} to {VERSION}, copy migration, saved audit digest and read-only restart", flush=True)
+    for expected in (previous, VERSION):
+        call(setup, "--rollback", app)
+        assert call(exe, "--version") == "Verid " + expected
+        assert json.loads(call(exe, "check"))["head"] == head
     print("PASS rollback and forward activation", flush=True)
     other = folder/("Long local path " + "y"*60)
     call(setup, "--install", other, folder/"second workspace")
