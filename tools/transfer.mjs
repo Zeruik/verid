@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {run} from './browser.mjs';
 import {readFile,readdir} from 'node:fs/promises';
 import {join} from 'node:path';
@@ -7,17 +8,26 @@ import assert from 'node:assert/strict';
 process.env.VERID_EMPTY='1';
 const [, ,incoming,digest]=process.argv;
 let transfer;
-await run(async({find,until,click,press,type,attach,text,expression,downloads,screenshot,data})=>{
+await run(async({completedDownload,folder,apiCount,find,until,click,press,type,attach,text,expression,downloads,screenshot,data})=>{
   const act=(a,scope='')=>click(scope+' [data-action="'+a+'"]');
   const db=join(data,'verid.sqlite3');
   await find('[data-action=demo]');
   if(incoming){
     const before=await readFile(db);
     await click('nav [data-tab=audit]');await act('open-slice');
+    const calls=apiCount();
+    await attach([join(folder,'absent.json')],'[name=sliceFile]');
+    await type('[name=digest]',digest);await click('#confirm');
+    await until(()=>expression('document.querySelector("#dialog-error").textContent.includes("下载完成")'),'missing file');
+    await press('Escape',27);
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'escape after missing file');
+    await act('open-slice');
     await attach([incoming],'[name=sliceFile]');
     await type('[name=digest]','0'.repeat(64));await click('#confirm');
     await until(()=>expression('document.querySelector("#dialog-error").textContent.length>0'),'reject wrong digest');
     await until(()=>expression('!document.querySelector("#confirm").disabled'),'ready after rejection');
+    assert.match(await text('#dialog-error'),/摘要不符/);
+    assert.equal(apiCount(),calls);
     await click('dialog [data-action=close]');
     await until(()=>expression('!document.querySelector("dialog[open]")'),'close failed check');
     await act('open-slice');await find('dialog[open] [name=sliceFile]');
@@ -26,7 +36,7 @@ await run(async({find,until,click,press,type,attach,text,expression,downloads,sc
     await type('[name=digest]',digest);
     assert.equal(await expression('document.querySelector("[name=digest]").value'),digest);
     await click('#confirm');await find('#slice-result');
-    assert.match(await text('#slice-result'),/3 → 2 · conflict/);
+    assert.match(await text('#slice-result'),/3 → 2 · .*conflict/);
     await screenshot('claim-readback');
     assert.deepEqual(await readFile(db),before);return;
   }
@@ -39,10 +49,15 @@ await run(async({find,until,click,press,type,attach,text,expression,downloads,sc
   await act('slice');await find('#slice-hash');
   const hash=await text('#slice-hash');
   await screenshot('claim-consent');await click('[name=approve]');await click('#confirm');
+  await completedDownload('verid-claim.json');
   const path=join(downloads,'verid-claim.json');
   const raw=await until(()=>readFile(path,'utf8').catch(()=>null),'claim download');
   assert.deepEqual(Object.keys(JSON.parse(raw).files),['observations.csv','report.docx']);
   assert.deepEqual(await readFile(db),before);
   transfer=[path,hash];
 });
+if(transfer){
+  assert.equal(createHash('sha256').update(await readFile(transfer[0])).digest('hex'),transfer[1]);
+  console.log('PASS browser completion and persisted digest after browser exit');
+}
 if(transfer)execFileSync(process.execPath,[fileURLToPath(import.meta.url),...transfer],{stdio:'inherit'});

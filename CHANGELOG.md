@@ -1,5 +1,10 @@
 # Verid · Changes / 版本记录
 
+## 0.1.3
+
+- Select a built-in synthetic claim and verify its dependencies and arithmetic in another workspace. 选择一条内置合成声明，跨工作区只读核对依赖和数值。
+- Separate missing downloads, digest failures and dependency errors. 区分下载不完整、摘要不符和依赖错误。仅支持未改写的内置声明，原环境和输出保留摘要引用。
+
 ## 0.1.2
 
 - Import a synthetic study in one click and trace a conflict through data, script, figure and claim. 一键导入合成案例，沿原数据、脚本、图表和结论追查冲突。

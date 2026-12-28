@@ -1,6 +1,6 @@
 # Single-claim check · 单条声明复验
 
-Development branch only. 本功能尚未随正式版本发行。
+Available from 0.1.3. 自 0.1.3 起提供。
 
 1. Start an empty study and load the built-in synthetic example. Approve the fixed calculation. Open the evidence graph on one original claim. 从空白研究导入内置合成案例，批准复算，在证据图选择一条未改写的原始声明。
 2. Choose **Export this synthetic claim and dependencies**. Inspect the two filenames, values and digest. Approve the local download. Send the digest separately over a trusted channel if sharing. 选择**导出此合成声明及依赖**，核对两份原件、数值与摘要。批准后本地保存。如需分享，通过另一可信渠道提供摘要。

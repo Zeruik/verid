@@ -32,6 +32,14 @@ def prepare(name, raw, info):
     try:
         parsed = parse_document(name, raw)
     except DocumentError as exc:
+        import subprocess
+        from .formats import _ISOLATION
+        if isinstance(exc.__context__, subprocess.TimeoutExpired):
+            raise Problem("parser_timeout", 503) from exc
+        if isinstance(exc.__context__, OSError):
+            raise Problem("parser_start_failed", 503) from exc
+        if str(exc) == _ISOLATION:
+            raise Problem("parser_unavailable", 503) from exc
         raise Problem("document_rejected") from exc
     sources = parser_sources()
     table = parsed["table"]

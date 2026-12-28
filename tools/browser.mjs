@@ -22,6 +22,14 @@ let edge,server,socket,session,serverURL,origin;
 const timeout=45000;
 const requests=new Map();
 let sequence=0,apiRequests=0;
+const transfers=new Map();
+function completedDownload(name){
+  return until(()=>{
+    const record=[...transfers.values()].find(x=>x.name===name);
+    if(record?.state==='canceled')throw new Error('Browser canceled download');
+    return record?.state==='completed';
+  },'download completion: '+name);
+}
 
 async function until(test,description='browser ready',ms=timeout){
   const deadline=Date.now()+ms;
@@ -79,6 +87,11 @@ async function connect(){
       clearTimeout(pair.timer);
       if(event.error)pair.reject(new Error(event.error.message));
       else pair.resolve(event.result);
+    }else if(event.method==='Browser.downloadWillBegin'){
+      transfers.set(event.params.guid,{name:event.params.suggestedFilename});
+    }else if(event.method==='Browser.downloadProgress'){
+      const record=transfers.get(event.params.guid);
+      if(record)record.state=event.params.state;
     }else if(event.method==='Runtime.exceptionThrown'){
       messages.push('JS exception: '+event.params.exceptionDetails.text);
     }else if(event.method==='Log.entryAdded'&&event.params.entry.source==='security'){
@@ -91,7 +104,7 @@ async function connect(){
   };
   const {targetId}=await send('Target.createTarget',{url:'about:blank'},false);
   session=(await send('Target.attachToTarget',{targetId,flatten:true},false)).sessionId;
-  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads},false);
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:downloads,eventsEnabled:true},false);
   for(const name of ['Page','Runtime','Network','Log','DOM'])await send(name+'.enable');
   await send('Emulation.setTimezoneOverride',{timezoneId:'UTC'});
   await viewport(1440,1000);
@@ -192,7 +205,7 @@ export async function run(test){
     await launchServer();await connect();await navigate(serverURL);await ready();
     const version=await send('Browser.getVersion',{},false);
     console.log('Browser',version.product);
-    await test({until,find,click,press,type,attach,screenshot,viewport,text,expression,
+    await test({completedDownload,until,find,click,press,type,attach,screenshot,viewport,text,expression,
       folder,downloads,data,messages,restart,send,wait,python,flags,apiCount:()=>apiRequests,origin:()=>origin,navigate});
     if(messages.length)throw new Error(messages.join(', '));
     console.log('PASS. No page exceptions, CSP violations or non-local page requests observed.');

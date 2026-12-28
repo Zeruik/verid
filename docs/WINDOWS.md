@@ -1,21 +1,21 @@
-# Verid 0.1.2 · Windows x64
+# Verid 0.1.3 · Windows x64
 
 TechABJ · zeruik@qq.com
 
 ## 安装及启动
 
-下载 `Verid-Setup-0.1.2-x64.exe`，同时取得可信的 SHA256SUMS。在 PowerShell 用下方命令核对完整安装器，再核对嵌入的 ZIP 摘要是否与独立发行清单的 Windows ZIP 项相同。Verid 自身未签名，摘要无法证明发行者身份。不要忽略系统安全警告。
+下载 `Verid-Setup-0.1.3-x64.exe`，同时取得可信的 SHA256SUMS。在 PowerShell 用下方命令核对完整安装器，再核对嵌入的 ZIP 摘要是否与独立发行清单的 Windows ZIP 项相同。Verid 自身未签名，摘要无法证明发行者身份。不要忽略系统安全警告。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 .\Verid-Setup-0.1.2-x64.exe
-.\Verid-Setup-0.1.2-x64.exe --verify-setup
+Get-FileHash -Algorithm SHA256 .\Verid-Setup-0.1.3-x64.exe
+.\Verid-Setup-0.1.3-x64.exe --verify-setup
 ```
 
 使用普通账户启动安装程序，选择空的程序目录和独立的研究目录，可选择本地非系统盘。目录不能互相嵌套，拒绝重解析点、共享路径、盘根目录和超过 176 字符的选择。需本机 .NET Framework、受支持的 Windows x64 环境和浏览器。桌面、开始菜单、登录启动与 .verid 关联分别选择，首次均默认关闭。关联仅触发离线核验。不要运行来源不明的包内代码。双击程序目录中的 Verid.exe 后使用本机入口，退出前停止服务。个人链接请勿分享。
 
 保留安装包。关闭程序并备份工作区后，选择同一程序路径即可升级、回退或卸载。更换工作区时复制和验证当前数据库，保留原库。回退切换到上一程序包并继续使用当前工作区，不会恢复旧数据。卸载默认保留研究和未知文件。仅在图形界面另选删除且再次确认后才会尝试移除已验证数据库。程序文件经过修改时可能保留残留文件或拒绝操作。
 
-便携版使用 `Verid-0.1.2-windows-x64.zip`。校验后完整解压到新的可写目录，启动 Verid.exe。默认工作区为旁边的 data 目录。不要直接删除含工作区的便携目录。
+便携版使用 `Verid-0.1.3-windows-x64.zip`。校验后完整解压到新的可写目录，启动 Verid.exe。默认工作区为旁边的 data 目录。不要直接删除含工作区的便携目录。
 
 ## Install, maintain and recover
 
@@ -28,11 +28,11 @@ Keep the installer to update, roll back or uninstall. Back up first. Selecting a
 Use your own local paths in place of these examples. CLI setup preserves existing shell choices on upgrade and offers no option to erase research data. The following operations are separate alternatives. Do not run them in sequence.
 
 ```powershell
-.\Verid-Setup-0.1.2-x64.exe --install "D:\Apps\Verid" "D:\Research\Verid"
+.\Verid-Setup-0.1.3-x64.exe --install "D:\Apps\Verid" "D:\Research\Verid"
 & "D:\Apps\Verid\Verid.exe" check
 & "D:\Apps\Verid\Verid.exe" backup "D:\Research\snapshot.sqlite3"
-.\Verid-Setup-0.1.2-x64.exe --rollback "D:\Apps\Verid"
-.\Verid-Setup-0.1.2-x64.exe --uninstall "D:\Apps\Verid"
+.\Verid-Setup-0.1.3-x64.exe --rollback "D:\Apps\Verid"
+.\Verid-Setup-0.1.3-x64.exe --uninstall "D:\Apps\Verid"
 ```
 
 ### 中断恢复 / Interrupted activation

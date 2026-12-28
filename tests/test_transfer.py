@@ -9,6 +9,18 @@ from verid.service import initialize, perform
 
 
 class ClaimTransfer(unittest.TestCase):
+    def test_import_diagnostics(self):
+        import subprocess
+        from unittest.mock import patch
+        from verid.service import prepare, DEMO_LICENSE
+
+        for fault, code in ((subprocess.TimeoutExpired("parser", 10), "parser_timeout"),
+                            (OSError(), "parser_start_failed"),
+                            (None, "parser_unavailable")):
+            with patch("verid.formats.subprocess.run", side_effect=fault,
+                       return_value=subprocess.CompletedProcess([], 1)), self.assertRaisesRegex(Problem, code):
+                prepare("data.csv", b"a,b\n1,2\n", DEMO_LICENSE)
+
     def test_scope_and_rejection(self):
         root = Path(__file__).resolve().parents[1] / ".work"
         self.assertFalse(is_link(root))

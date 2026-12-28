@@ -303,24 +303,28 @@ async function submit(form){
       approvedPreviews.delete(form);close();return;
     }
     if(op==='inspect-slice'){
+      let reason=t('无法读取文件，请确认下载完成后重新选择。','Cannot read the file. Finish downloading and choose it again.');
       try{
         const file=data.sliceFile,digest=data.digest.toLowerCase();
-        if(file.size>65536)fail('invalid_slice');
+        if(!file.size||file.size>16384)fail('invalid_slice');
         const bytes=await file.arrayBuffer();
         const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        reason=t('摘要不符，请核对文件和单独取得的 SHA-256。','Digest mismatch. Check the file and the separately obtained SHA-256.');
         if(hash!==digest||!form.isConnected)fail('invalid_slice');
+        reason=t('依赖或配方不匹配，请检查声明包版本与原件。','Check the claim format, original files and installed recipe.');
         const doc=await api(op,{raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),digest});
         if(!form.isConnected)return;
         const o=doc.origin;
         show(t('只读复算完成','Read-only calculation complete'),`
-          <div id="slice-result"><p>S${o.study} · v${o.revision} · C${o.claim}@${o.version} · R${o.run}</p>
-          <h3>${h(doc.metric)} · ${h(doc.value)} → ${h(doc.computed)} · ${h(doc.status)}</h3>
+          <div id="slice-result"><p>verid-synthetic-claim/1 · S${o.study} · v${o.revision} · C${o.claim}@${o.version} · R${o.run}</p>
+          <h3>${h(doc.metric)} · ${h(doc.value)} → ${h(doc.computed)} · ${doc.status==='conflict'?t('数值冲突 · conflict','Numeric conflict'):t('相符 · match','Numeric match')}</h3>
           <p>F${o.source} · ${h(doc.citation)} → C${o.claim}</p>
           <p>F${o.input} · observations.csv → R${o.run} → ${t('结果和图表','Result and chart')}</p>
           <p>${t('根据本机合成原件重算均值并核对图表。运行环境和原输出仅保留摘要，未重放历史进程。结果不能证明研究真实性。','Means recomputed and chart checked with local fixtures. Environment and original output are digest references only. No historical process replay or proof of scientific validity.')}</p>
           <details><summary>SHA-256</summary><pre>${h(JSON.stringify(doc,null,2))}</pre></details></div>`);
-      }catch{
-        if(form.isConnected)$('#dialog-error').textContent=t('复验失败。请检查摘要、文件完整性和本机配方版本。','Check failed. Verify the digest, complete file and installed recipe version.');
+      }catch(e){
+        if(form.isConnected)$('#dialog-error').textContent=e.message==='invalid_slice'?reason:(
+          e.name==='Error'?message(e):reason);
       }
       return;
     }

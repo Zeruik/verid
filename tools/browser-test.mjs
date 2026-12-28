@@ -34,7 +34,13 @@ await run(async({until,find,click,press,type,attach,screenshot,viewport,text,exp
   await writeFile(changed,sample.replace('T06,treatment,14','T06,treatment,20'));
   await writeFile(invalid,'sample_id,group,value,batch\nC1,control,3,A\nC1,treatment,5,B\n');
   const imported=async file=>{
-    await act('import','.headline');await attach([file]);await click('.agree input');await confirm();await find('#preview table');
+    await act('import','.headline');await attach([file]);await click('.agree input');await click('#confirm');
+    await until(async()=>{
+      if(!await visible(modal))return true;
+      const error=await evalPage('document.querySelector("#dialog-error")?.textContent');
+      if(error)throw new Error('Synthetic import failed: '+error);
+      return false;
+    },'import outcome');await find('#preview table');
   };
 
   await find('.dotplot');

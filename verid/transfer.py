@@ -72,7 +72,7 @@ def export_slice(state, claim):
 
 
 def inspect_slice(raw, expected):
-    require(isinstance(raw, str) and len(raw) <= 65536 and raw.isascii()
+    require(isinstance(raw, str) and len(raw) <= 16384 and raw.isascii()
             and sha(raw.encode()) == expected)
     try:
         doc = json.loads(raw)
