@@ -90,8 +90,11 @@ await run(async({until,find,click,press,type,attach,screenshot,viewport,text,exp
   await click('details[data-event="14"] summary');await click('details[data-event="14"] button');
   await find('#confirm');assert.match(await text(modal),/Compare study revisions/);
   const reasons=await text('.revision-events');
-  assert.match(reasons,/#15 .*Claim revised[\s\S]*Checked rows 2 to 13[\s\S]*#16 .*Review recorded[\s\S]*Calibration is still missing[\s\S]*#17 .*Demonstrate an auditable undo/);
-  assert.doesNotMatch(reasons,/#14 /);
+  assert.deepEqual(reasons.split(/\n+/).map(line=>line.trim()).filter(Boolean),[
+    '#15 · Claim revised · #7','Checked rows 2 to 13 with the fixed recipe.',
+    '#16 · Review recorded · #7','Checked numeric trace. Calibration is still missing.',
+    '#17 · Claim revised · #7','Demonstrate an auditable undo.'
+  ]);
   await screenshot('compare-revisions');await click('.agree input');await confirm();
   const prior=await downloaded('-r14.zip');
   assert.equal(prior.includes(Buffer.from('Calibration is still missing.')),false);
