@@ -125,7 +125,7 @@ async function operate(action,el){
     show(t('核对一列的平均值','Review a column mean'),`
       <p>${h(f.name)} · v${f.version} · ${total} ${t('行，全部参与计算，不跳过缺失值。','rows. Every row is used. Missing values are rejected.')}</p>
       <input type="hidden" name="file" value="${id}">
-      <label>${t('数值列','Measurement column')}<select required name="column"><option value="">—</option>
+      <label>${t('数值列','Measurement column')}<select autofocus required name="column"><option value="">—</option>
       ${header.map((v,i)=>`<option value="${i+1}">${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <label>${t('单位','Unit')}<select required name="unit">${units.length>1?'<option value="">—</option>':''}
       ${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>

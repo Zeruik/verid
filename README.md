@@ -4,6 +4,8 @@
 
 # Verid 0.1.4
 
+> Development preview. The 0.1.4 tag failed a browser acceptance step and has no release binaries. The column workflow requires this branch. Stable downloads remain at 0.1.3.
+
 [Check the exact mean of a selected synthetic CSV or XLSX column](docs/COLUMN.md). Review every disclosed value before saving. Optional original-file verification is available in the CLI.
 
 [Check one synthetic claim in another workspace](docs/CLAIM-TRANSFER.md). Includes two complete synthetic files. No merge or anonymity guarantee.
@@ -12,7 +14,7 @@
 
 [Verification receipts](docs/DIAGNOSTICS.md) · Run `python -I -B launch.py verify study.zip --receipt`. Open the resulting JSON in Event history to inspect timings and failures locally. Add `--replay` only to approve isolated replay. The viewer never runs attachments. A receipt is unsigned.
 
-[Download v0.1.4](https://github.com/Zeruik/verid/releases/tag/v0.1.4) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
+[Download v0.1.3](https://github.com/Zeruik/verid/releases/tag/v0.1.3) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
 
 A local workbench for tracing a research claim to its source, input table, code, environment and computed output. Each approved run has an ID, exact fractions and hashes. Revisions preserve original files and previous judgments. **A numerical match cannot establish the authenticity of a study.**
 
@@ -60,7 +62,7 @@ Only restore a trusted local backup. Existing databases are never replaced. Back
 
 ## Downloads and launchers
 
-[Version 0.1.4](https://github.com/Zeruik/verid/releases/tag/v0.1.4) includes a synthetic `verid-0.1.4-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
+[Version 0.1.3](https://github.com/Zeruik/verid/releases/tag/v0.1.3) includes a synthetic `verid-0.1.3-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
 
 - `verid-0.1.4-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
 - `Verid-0.1.4-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.

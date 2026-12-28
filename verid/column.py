@@ -30,13 +30,17 @@ def construct(source, version, column, unit, values, claimed):
     require(unit in UNITS and unit != "unknown")
     require(type(values) is list and 1 <= len(values) <= 256)
     mean = sum(map(decimal, values), Fraction()) / len(values)
+    try:
+        stated = decimal(claimed)
+    except Problem as exc:
+        raise Problem("column_claim") from exc
     scope = dict(source_sha256=source, version=version, column=column,
                  first_row=2, last_row=len(values)+1, unit=unit)
     projection = dict(scope=scope, values=values)
     dependency = sha(canonical(projection))
     result = dict(input_sha256=dependency, recipe="arithmetic-mean/exact-1", mean=str(mean))
     claim = dict(result_sha256=sha(canonical(result)), stated=claimed,
-                 status="match" if decimal(claimed) == mean else "conflict")
+                 status="match" if stated == mean else "conflict")
     return dict(format=FORMAT, projection=projection, result=result, claim=claim)
 
 

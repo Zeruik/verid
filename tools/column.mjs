@@ -46,11 +46,40 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   await restart(true);await click('nav [data-tab=files]');await find('#preview table');
   const before=await readFile(db);
   for(const value of ['cancel','4','5']){
-    await act('column');await click('[name=column]');await press('Home',36);
-    await press('ArrowDown',40);await press('ArrowDown',40);await press('Enter',13);
-    await click('[name=unit]');await press('Home',36);await press('ArrowDown',40);await press('Enter',13);
-    await type('[name=claimed]',value==='cancel'?'4':value);
-    await click('[name=consent]');await click('#confirm');await find('#column-json');
+    await act('column');
+    const focus=async name=>{
+      for(let i=0;i<8;i++){
+        if(await expression('document.activeElement.name')===name)return;
+        await press('Tab',9);
+      }
+      assert.fail('Keyboard focus missing: '+name);
+    };
+    const select=async(name,index)=>{
+      await focus(name);
+      await press('Home',36);
+      for(let i=0;i<index;i++)await press('ArrowDown',40);
+      assert.equal(await expression('document.querySelector("[name='+name+']").selectedIndex'),index,name);
+    };
+    const submit=async(column,claim)=>{
+      const fields=await expression('Array.from(["column","unit","claimed"],n=>document.querySelector("[name="+n+"]").value)');
+      assert.deepEqual(fields,[column,'1',claim]);
+      await click('#confirm');
+      await until(()=>expression('!document.querySelector("#confirm")?.disabled && (!!document.querySelector("#column-json") || !!document.querySelector("#dialog-error")?.textContent)'),'preview or rejection');
+      return text('#dialog-error');
+    };
+    await select('column',value==='cancel'?1:2);
+    await select('unit',1);
+    const claim=value==='cancel'?'4':value;
+    await type('[name=claimed]',claim);await click('[name=consent]');
+    if(value==='cancel'){
+      assert.match(await submit('1',claim),/所选列/);
+      await select('column',2);
+      await type('[name=claimed]','bad');
+      assert.match(await submit('2','bad'),/声明值/);
+      await type('[name=claimed]',claim);
+    }
+    assert.equal(await submit('2',claim),'');
+    await find('#column-json');
     const preview=await text('#column-json'),hash=await text('#slice-hash');
     assert.doesNotMatch(preview,/sentinel|private_note|station|reading|csv|\\|@/i);
     assert.deepEqual(JSON.parse(preview).projection.values,['2.5','4.5','8']);

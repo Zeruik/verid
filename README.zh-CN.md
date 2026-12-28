@@ -4,6 +4,8 @@
 
 # Verid 0.1.4
 
+> 开发预览。0.1.4 标签浏览器验收失败，未发布二进制包。列均值复验需使用本分支，稳定版下载仍为 0.1.3。
+
 [跨工作区复验自选合成 CSV 或 XLSX 列的精确均值](docs/COLUMN.md)。保存前核对全部披露值，命令行可另行核对获准原件。
 
 [跨工作区只读复验一条合成声明](docs/CLAIM-TRANSFER.md)。包含两份完整合成原件，不合并数据库，不保证匿名。
@@ -12,7 +14,7 @@
 
 [核验回执](docs/DIAGNOSTICS.md) · 运行 `python -I -B launch.py verify study.zip --receipt`，在审计历史中打开输出的 JSON 查看耗时与失败位置。只有明确同意隔离复算时才添加 `--replay`。查看回执不会运行附件，回执未签名。
 
-[下载 v0.1.4](https://github.com/Zeruik/verid/releases/tag/v0.1.4) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
+[下载 v0.1.3](https://github.com/Zeruik/verid/releases/tag/v0.1.3) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
 
 在本机从研究声明追溯到原件、数据行、计算代码、环境和运行结果。每次获授权的复算都有编号、精确分数及摘要。修订保留原件和旧意见。**数字相符不能证明研究真实。**
 
@@ -60,7 +62,7 @@ py -3.12 -I -B -X utf8 launch.py serve --data-dir restored
 
 ## 下载与安装入口
 
-[0.1.4 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.4)提供合成研究包 `verid-0.1.4-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
+[0.1.3 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.3)提供合成研究包 `verid-0.1.3-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
 
 - 通用包 `verid-0.1.4-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
 - Windows 便携包 `Verid-0.1.4-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
