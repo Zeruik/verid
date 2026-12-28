@@ -31,6 +31,7 @@ def parser():
         ("restore", "Restore a trusted Verid backup to a new database only."),
         ("export", "Export a study up to a chosen revision, with all its originals and notes."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-mean", "Check a synthetic column claim offline with a separate digest."),
         ("verify", "Verify an evidence ZIP. Archived code is never executed."),
         ("sample", "Create a fresh synthetic database and run the fixed recipe once."),
     ):
@@ -38,6 +39,11 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-mean":
+            sub.add_argument("source", type=Path)
+            sub.add_argument("--expect-sha256", required=True)
+            sub.add_argument("--source-table", type=Path, help="Also check a separately authorized synthetic CSV or XLSX")
+            continue
         if name not in ("verify", "updates"):
             sub.add_argument("--data-dir", type=Path, default=Path(".local") / "verid",
                              help="Chosen private data directory, default .local/verid")
@@ -80,37 +86,52 @@ def write_new(path, content):
         stream.write(content)
 
 
+def read_regular(source, limit):
+    try:
+        info = source.lstat()
+        if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400):
+            raise Problem("archive_not_regular")
+        if info.st_size > limit:
+            raise Problem("bundle_too_large")
+        with source.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if not os.path.samestat(info, opened):
+                raise Problem("archive_changed")
+            raw = stream.read(limit + 1)
+            after = os.fstat(stream.fileno())
+        if (len(raw) != info.st_size or after.st_size != len(raw)
+                or info.st_mtime_ns != after.st_mtime_ns or not os.path.samestat(after, source.lstat())):
+            raise Problem("archive_changed")
+    except FileNotFoundError as exc:
+        raise Problem("archive_missing") from exc
+    except PermissionError as exc:
+        raise Problem("archive_access_denied") from exc
+    except OSError as exc:
+        if exc.errno in (errno.ENOSPC, errno.ENOMEM, errno.EMFILE, errno.ENFILE):
+            raise Problem("archive_resource_limit") from exc
+        raise Problem("archive_read_failed") from exc
+    return raw
+
+
 def execute(args):
     if args.command == "updates":
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)
-    if args.command == "verify":
+    if args.command in ("verify", "check-mean"):
         trace = args.trace = Receipt()
         trace.mark("read")
-        limit = MAX_EXPORT + 2 * 1024 * 1024
-        try:
-            info = args.source.lstat()
-            if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400):
-                raise Problem("archive_not_regular")
-            if info.st_size > limit:
-                raise Problem("bundle_too_large")
-            with args.source.open("rb") as stream:
-                opened = os.fstat(stream.fileno())
-                if not os.path.samestat(info, opened):
-                    raise Problem("archive_changed")
-                raw = stream.read(limit + 1)
-                after = os.fstat(stream.fileno())
-            if (len(raw) != info.st_size or after.st_size != len(raw)
-                    or info.st_mtime_ns != after.st_mtime_ns or not os.path.samestat(after, args.source.lstat())):
-                raise Problem("archive_changed")
-        except FileNotFoundError as exc:
-            raise Problem("archive_missing") from exc
-        except PermissionError as exc:
-            raise Problem("archive_access_denied") from exc
-        except OSError as exc:
-            if exc.errno in (errno.ENOSPC, errno.ENOMEM, errno.EMFILE, errno.ENFILE):
-                raise Problem("archive_resource_limit") from exc
-            raise Problem("archive_read_failed") from exc
+        from .column import LIMIT, inspect_column
+        limit = LIMIT if args.command == "check-mean" else MAX_EXPORT + 2 * 1024 * 1024
+        raw = read_regular(args.source, limit)
+        if args.command == "check-mean":
+            result = inspect_column(raw.decode("ascii"), args.expect_sha256.lower())
+            result["source_checked"] = False
+            if args.source_table is not None:
+                from .column import check_original
+                from .formats import MAX_BYTES
+                check_original(result, args.source_table.suffix.lower(), read_regular(args.source_table, MAX_BYTES))
+                result["source_checked"] = True
+            return result
         result = verify_bundle(raw, replay=args.replay or args.replay_compatible,
                                compatible=args.replay_compatible, receipt=trace,
                                expected_sha256=args.expect_sha256)

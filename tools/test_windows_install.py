@@ -77,7 +77,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--release", default="dist", type=Path)
     p.add_argument("--previous", type=Path)
-    pins = {"0.1.2": "8cdc1c374064f9cdcbfab29956706d672aeb2eac9265255b2f843b7761d463c7",
+    pins = {"0.1.3": "30e16115869201f6f50791baa20ac3b4a412940c2613cbb489c166c2e9e48bc5",
+            "0.1.2": "8cdc1c374064f9cdcbfab29956706d672aeb2eac9265255b2f843b7761d463c7",
             "0.1.0": "b8d03aac5930a9c584c000bd594009242414d2972a516f8529d560ab015631aa",
             "0.1.1": "b1c06a74a4b7338ee4ff21fbe17871e5f1904a9087c1b574b5ae2f11d4dd8f99"}
     p.add_argument("--upgrade-from", choices=sorted(pins), help="Require the pinned, distinct release")

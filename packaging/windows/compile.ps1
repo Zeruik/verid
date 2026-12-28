@@ -42,7 +42,7 @@ $Options=$Options.WithDeterministic($true).WithConcurrentBuild($false).WithOptim
 if ($Target -eq 'Probe') { $Options=$Options.WithMainTypeName('VeridDesktop.Probe') }
 $Program=[Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create($BuildName,$Trees,$References,$Options)
 $Icon=[IO.File]::OpenRead((Join-Path $Root 'verid/static/brand/favicon.ico'))
-$ManifestText=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'app.manifest')).Replace('0.1.3.0',"$Version.0")
+$ManifestText=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'app.manifest')).Replace('0.1.4.0',"$Version.0")
 $Manifest=[IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes($ManifestText))
 $Binary=[IO.MemoryStream]::new()
 try{

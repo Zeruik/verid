@@ -117,6 +117,33 @@ async function operate(action,el){
     }finally{ui.busy=false;if(el.isConnected){el.disabled=false;el.textContent=original;}}
     return;
   }
+  if(action==='column'){
+    const f=item(ui.state.files,id),revision=ui.state.revision;
+    const {header,total}=await read(id);
+    if(!el.isConnected||ui.state.revision!==revision||$('#modal').open)return;
+    const units=f.unit==='unknown'?['1','%','ms','s','mm','cm','m','g','kg','count']:[f.unit];
+    show(t('核对一列的平均值','Review a column mean'),`
+      <p>${h(f.name)} · v${f.version} · ${total} ${t('行，全部参与计算，不跳过缺失值。','rows. Every row is used. Missing values are rejected.')}</p>
+      <input type="hidden" name="file" value="${id}">
+      <label>${t('数值列','Measurement column')}<select required name="column"><option value="">—</option>
+      ${header.map((v,i)=>`<option value="${i+1}">${i+1} · ${h(v)}</option>`).join('')}</select></label>
+      <label>${t('单位','Unit')}<select required name="unit">${units.length>1?'<option value="">—</option>':''}
+      ${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>
+      <label>${t('声明的平均值（十进制）','Claimed mean (decimal)')}<input required name="claimed" maxlength="21"></label>
+      <p>${t('最多 256 行。请勿选择身份编号。只在本机预览，不写入研究。','Up to 256 rows. Avoid identifiers. Local preview only. No study writes.')}</p>
+      <label class="agree"><input type="checkbox" required name="consent">${t('我有权使用这列合成数据','I have permission to use this synthetic column')}</label>`,
+      'column',t('预览披露范围','Preview disclosure'));return;
+  }
+  if(action==='open-column'||action==='compare-column'){
+    const previous=action==='compare-column'?approvedPreviews.get($('#dialog-form')):null;
+    show(t('复验列均值','Check column mean'),`
+      <p>${t('请另行取得可信摘要。只在本机复算，不导入或合并。','Obtain the digest separately. Local calculation only. No import or merge.')}</p>
+      <label>JSON<input type="file" name="sliceFile" required></label>
+      <label>SHA-256<input name="digest" required pattern="[a-fA-F0-9]{64}" maxlength="64"></label>`,
+      'inspect-column',t('只读复验','Verify read-only'));
+    if(previous)approvedPreviews.set($('#dialog-form'),previous);
+    return;
+  }
   if(action==='open-slice'){
     show(t('复验单条合成声明','Check one synthetic claim'),`
       <p>${t('仅限内置案例。请从另一可信渠道取得摘要。匹配后交给本机服务只读复算，不写入当前研究。','Built-in examples only. Obtain the digest separately. Matching files go to the local service for a read-only calculation. No merge.')}</p>
@@ -296,17 +323,33 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(op==='save-slice'){
+    if(op==='column'){
+      const result=await api(op,{file:data.file,column:Number(data.column),unit:data.unit,claimed:data.claimed,consent:data.consent==='on'});
+      if(!form.isConnected)return;
+      const {projection:p,claim:c,result:r}=JSON.parse(result.raw);
+      show(t('确认列均值包','Review mean disclosure'),`
+        <h3>${h(c.stated)} → ${h(r.mean)} ${h(p.scope.unit)} · ${h(c.status)}</h3>
+        <p>${t('精确值、列号、版本、原件摘要可关联。无文件名、表头和其他列。不能保证匿名。','Exact values, column position, version and source digest can be linked. No filename, headings or other columns. No anonymity guarantee.')}</p>
+        <p>${t('以下是完整下载内容','Complete download contents')}</p>
+        <p>v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row} · n = ${p.values.length}</p>
+        <pre id="column-json">${h(result.raw)}</pre>
+        <div class="hash">SHA-256<code id="slice-hash">${h(result.digest)}</code></div>
+        <label class="agree"><input required type="checkbox" name="approve">${t('已逐项核对，同意本地保存','I reviewed the fields and approve local saving')}</label>`,
+        'save-column',t('本地下载','Save locally'),true);
+      approvedPreviews.set($('#dialog-form'),result);return;
+    }
+    if(op==='save-slice'||op==='save-column'){
       const result=approvedPreviews.get(form);
       if(!result||data.approve!=='on'||result.digest!==$('#slice-hash').textContent)fail('consent_required');
-      download(new Blob([result.raw],{type:'application/json'}),'verid-claim.json');
+      if(op==='save-column'&&result.raw!==$('#column-json').textContent)fail('consent_required');
+      download(new Blob([result.raw],{type:'application/json'}),op==='save-column'?'verid-mean.json':'verid-claim.json');
       approvedPreviews.delete(form);close();return;
     }
-    if(op==='inspect-slice'){
+    if(op==='inspect-slice'||op==='inspect-column'){
       let reason=t('无法读取文件，请确认下载完成后重新选择。','Cannot read the file. Finish downloading and choose it again.');
       try{
         const file=data.sliceFile,digest=data.digest.toLowerCase();
-        if(!file.size||file.size>16384)fail('invalid_slice');
+        if(!file.size||file.size>(op==='inspect-column'?8192:16384))fail('invalid_slice');
         const bytes=await file.arrayBuffer();
         const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
         reason=t('摘要不符，请核对文件和单独取得的 SHA-256。','Digest mismatch. Check the file and the separately obtained SHA-256.');
@@ -314,6 +357,26 @@ async function submit(form){
         reason=t('依赖或配方不匹配，请检查声明包版本与原件。','Check the claim format, original files and installed recipe.');
         const doc=await api(op,{raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),digest});
         if(!form.isConnected)return;
+        if(op==='inspect-column'){
+          const prior=approvedPreviews.get(form),s=doc.scope;
+          const identical=prior?.digest===digest;
+          const overlap=prior&&prior.scope.source_sha256===s.source_sha256&&prior.scope.column===s.column;
+          const comparison=!prior?'':identical?t('同一快照','Identical snapshot'):!overlap?
+            t('来源或列不同，分开核对','Different source or column. Keep separate.'):
+            prior.result.input_sha256!==doc.result.input_sha256?t('来源重叠，但版本、单位或数值不同','Overlapping source with different version, unit or values'):
+            t('相同输入，不同声明，保留各自结果','Same input, different claims. Results remain separate.');
+          show(t('只读均值复验','Read-only mean check'),`
+            <div id="column-result"><p>${h(doc.format)} · v${s.version} · ${t('列','Column')} ${s.column} · ${s.first_row}–${s.last_row}</p>
+            <h3>${h(doc.claim.stated)} → ${h(doc.result.mean)} ${h(s.unit)} · ${doc.claim.status==='conflict'?t('数值冲突','Conflict'):t('相符','Match')}</h3>
+            <p>${t('使用包内精确数值复算。未检查完整原件，无法证明来源、单位或科学结论。','Calculated from the disclosed values. The full source was not checked. Origin, units and conclusions remain unverified.')}</p>
+            <div class="hash">SHA-256<code>${h(digest)}</code></div>
+            <details><summary>${t('检查所选数值及来源摘要','Inspect values and source digest')}</summary>
+              <div class="hash">SHA-256<code>${h(s.source_sha256)}</code></div>
+              <pre>${h(doc.values.join(', '))}</pre></details>
+            ${prior?`<p>${h(comparison)}</p><div class="hash">${t('前一份','Previous')} · ${h(prior.claim.stated)} → ${h(prior.result.mean)} ${h(prior.scope.unit)}<code>${h(prior.digest)}</code></div>`:''}
+            ${btn('compare-column',t('比较另一份','Compare another'),'','outline')}</div>`);
+          approvedPreviews.set($('#dialog-form'),doc);return;
+        }
         const o=doc.origin;
         show(t('只读复算完成','Read-only calculation complete'),`
           <div id="slice-result"><p>verid-synthetic-claim/1 · S${o.study} · v${o.revision} · C${o.claim}@${o.version} · R${o.run}</p>

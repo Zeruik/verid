@@ -26,6 +26,7 @@ export function files(){
       ${prev?btn('diff',t('比较版本','Compare versions'),'compare','outline compact','data-left="'+prev.id+'" data-right="'+selected.id+'"'):''}
       ${!selected.active?btn('select',t('恢复为当前版本','Make current'),'undo','outline compact',idAttr(selected.id)+noWrite()):''}
       ${selected.active?btn('claim',t('引用此版本','Cite version'),'link','outline compact',idAttr(selected.id)+noWrite()):''}
+      ${selected.active&&selected.table_sha256&&selected.origin==='synthetic'?btn('column',t('核对列均值','Check column mean'),'','outline compact',idAttr(selected.id)):''}
       ${selected.active&&selected.table_sha256&&selected.origin==='synthetic'?btn('run',t('复算此表','Run table'),'run','primary compact',idAttr(selected.id)+noWrite()):''}
       </div><div id="preview" class="preview" aria-live="polite">${t('读取预览…','Loading preview…')}</div>
       <details><summary>${t('解析信息与关联','Metadata and references')}</summary>
@@ -165,6 +166,7 @@ export function audit(){
   const entries=s.audit.slice(Math.max(0,s.audit.length-start-60),s.audit.length-start).reverse();
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
+    ${btn('open-column',t('复验列均值','Verify column mean'),'','outline')}
     ${btn('open-slice',t('复验合成声明','Check synthetic claim'),'','outline')}
     ${btn('receipt',t('查看核验回执','Open receipt'),'','outline')}
     ${btn('check',t('检查本地库','Check ledger'),'shield','outline')}</div></div>

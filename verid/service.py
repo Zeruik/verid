@@ -379,6 +379,9 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     """UI and CLI share the same permissions, optimistic revision checks and writes."""
     if not isinstance(data, dict):
         raise Problem("bad_request")
+    if op == "inspect-column":
+        from .column import inspect_column
+        return inspect_column(data.get("raw"), data.get("digest"), show_values=True)
     if op == "inspect-slice":
         from .transfer import inspect_slice
         return inspect_slice(data.get("raw"), data.get("digest"))
@@ -401,7 +404,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return db.verify()
         if type(sid) is not int and op != "create":
             raise Problem("no_study", 404)
-        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice"):
+        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice", "column"):
             with db.transaction():
                 if op == "chart":
                     return db.run_chart(sid, data.get("run"))
@@ -427,6 +430,10 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     return compare(before, state)
                 if data.get("consent") is not True:
                     raise Problem("consent_required", 403)
+                if op == "column":
+                    from .column import preview_column
+                    db.verify()
+                    return preview_column(db, state, data)
                 if op == "slice":
                     from .transfer import export_slice
                     db.verify()

@@ -66,7 +66,7 @@ def fixture(folder):
         data = src.read_bytes()
         dest.write_bytes(data)
         files[rel.as_posix()] = sha(data)
-    doc = {"product": "Verid", "version": "0.1.3", "files": files}
+    doc = {"product": "Verid", "version": "0.1.4", "files": files}
     return doc
 
 
@@ -182,7 +182,7 @@ class Trial:
             files[name] = sha(data)
             self.manifest.write_text(json.dumps(dict(self.doc, files=files)), encoding="utf8")
             self.invoke("verify", error="unsafe_member")
-        self.manifest.write_bytes(b'{"version":"0.1.3",' + self.first[1:])
+        self.manifest.write_bytes(b'{"version":"0.1.4",' + self.first[1:])
         self.invoke("verify", error="duplicate_json_key")
         self.manifest.write_bytes(self.first)
         self.invoke("install", error="unsafe_path", env=dict(self.env, XDG_DATA_HOME="relative"))

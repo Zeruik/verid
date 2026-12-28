@@ -19,7 +19,7 @@ from build_backend import ROOT, VERSION, application, archive, build_wheel, read
 RUNTIME = "python-3.14.11-embed-amd64.zip"
 PYTHON_SHA = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
 UPSTREAM_SBOM = "7183fc1df472e219e802993ea8d0bd71349e9abda58e4af4cee200f8d4c5b40a"
-COMMON = ("launch.py", "tools/check-summary.py", "docs/SUMMARY.md", "docs/CLAIM-TRANSFER.md", "README.md", "README.zh-CN.md", "NOTICE", "LICENSE", "SBOM.json",
+COMMON = ("launch.py", "tools/check-summary.py", "docs/SUMMARY.md", "docs/CLAIM-TRANSFER.md", "docs/COLUMN.md", "README.md", "README.zh-CN.md", "NOTICE", "LICENSE", "SBOM.json",
           "CHANGELOG.md", "docs/BUILD.md", "docs/LINUX.md", "docs/WINDOWS.md",
           "docs/UPDATES.md", "docs/PERFORMANCE.md", "docs/BRAND.md",
           "docs/images/setup-zh.png", "docs/images/setup-en.png",

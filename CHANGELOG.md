@@ -1,5 +1,9 @@
 # Verid · Changes / 版本记录
 
+## 0.1.4
+
+- Preview and transfer one synthetic CSV or XLSX measurement column, compare claims without merging, and optionally verify the original locally. 在本机预览并选择性导出合成表格的一列，跨库只读复算和对照声明，可独立核对原件。
+
 ## 0.1.3
 
 - Select a built-in synthetic claim and verify its dependencies and arithmetic in another workspace. 选择一条内置合成声明，跨工作区只读核对依赖和数值。

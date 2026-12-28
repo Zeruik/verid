@@ -27,7 +27,9 @@ function completedDownload(name){
   return until(()=>{
     const record=[...transfers.values()].find(x=>x.name===name);
     if(record?.state==='canceled')throw new Error('Browser canceled download');
-    return record?.state==='completed';
+    if(record?.state!=='completed')return false;
+    for(const [guid,entry] of transfers)if(entry===record)transfers.delete(guid);
+    return true;
   },'download completion: '+name);
 }
 

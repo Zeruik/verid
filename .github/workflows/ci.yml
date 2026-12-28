@@ -51,6 +51,7 @@ jobs:
           xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/browser-test.mjs
           xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/teaching.mjs
           xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/transfer.mjs
+          xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/column.mjs
 
   linux-arm64:
     name: Ubuntu 24.04 ARM64 core and installed entry

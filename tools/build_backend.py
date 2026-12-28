@@ -14,7 +14,7 @@ PACKAGE = "verid_evidence-" + VERSION
 DIST = PACKAGE + ".dist-info/"
 WHEEL = PACKAGE + "-py3-none-any.whl"
 MODULES = (
-    "__init__", "__main__", "analysis", "bundle", "calculation", "fixtures", "formats", "history", "integrity", "ledger", "previews",
+    "__init__", "__main__", "analysis", "bundle", "calculation", "column", "fixtures", "formats", "history", "integrity", "ledger", "previews",
     "report", "review", "server", "service", "standards", "transfer", "units", "updates", "worker", "isolation/__init__"
 )
 STATIC = ("app.js", "dialogs.js", "index.html", "panels.js", "style.css", "ui.js", "workbench.js")
