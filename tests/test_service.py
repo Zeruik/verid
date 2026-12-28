@@ -70,6 +70,50 @@ class Study(unittest.TestCase):
         assert_closed(self, self.state["graph"])
         return answer["outcome"]
 
+    def test_count_summary_consent_scope_and_rollback(self):
+        import runpy
+        checker = runpy.run_path(str(Path(__file__).resolve().parents[1]/"tools/check-summary.py"))["check"]
+        for bad in (False, 1, "on"):
+            with self.assertRaisesRegex(Problem, "consent_required"):
+                self.query("summary", consent=bad)
+        with self.assertRaises(Problem):
+            self.query("summary", consent=True, revision=0)
+        self.edit("review", claim=self.claim, reason="Private synthetic sentinel", review="reviewed")
+        before = self.path.read_bytes()
+        with patch.object(Ledger, "verify", side_effect=Problem("integrity_error")):
+            with self.assertRaisesRegex(Problem, "integrity_error"):
+                self.query("summary", consent=True)
+        result = self.query("summary", consent=True, readonly=True)
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(result["summary"]["counts"]["conflict"]["reviewed"], 1)
+        raw = canonical(result)
+        for word in (b"sentinel", b"csv", b"docx", b"TechABJ", b"source_id", b"run_id", b"actor"):
+            self.assertNotIn(word, raw)
+        self.assertEqual(checker(raw, result["sha256"]), 5)
+        with self.assertRaises(ValueError):
+            checker(raw, "0"*64)
+        for bad in (dict(actor="sentinel"), dict(claims=True), dict(claims=4)):
+            altered = {**result["summary"], **bad}
+            digest = sha(canonical(altered))
+            with self.assertRaises(ValueError):
+                checker(canonical(dict(summary=altered, sha256=digest)), digest)
+        for bad in (raw+b"x", b'{"summary":null,'+raw[1:], b" "*4097):
+            with self.assertRaises(ValueError):
+                checker(bad, result["sha256"])
+
+    def test_demo_creation_is_atomic_and_never_executes(self):
+        path = self.root/"blank-demo.db"
+        initial = initialize(path, empty=True)
+        with patch("verid.service.store_file", side_effect=Problem("demo_failed")):
+            with self.assertRaisesRegex(Problem, "demo_failed"):
+                perform(path, "create", dict(name="Synthetic", demo=True))
+        empty = perform(path, "state", {})
+        self.assertEqual((empty["study"]["id"], len(empty["studies"]), empty["files"]), (initial, 1, []))
+        with patch("verid.analysis.run_analysis", side_effect=AssertionError):
+            state = perform(path, "create", dict(name="Synthetic", demo=True))["state"]
+        self.assertEqual((len(state["files"]), len(state["claims"]), state["runs"]), (5, 5, []))
+        self.assertEqual(perform(path, "state", dict(study=initial))["files"], [])
+
     def test_sample_exact_scope_and_graph(self):
         self.assertEqual([c["status"] for c in self.first["claims"]], ["unverified"]*5)
         state = self.state

@@ -77,7 +77,7 @@ export function review(){
   if(c)content=inspector(c);
   else if(!s.claims.length)content=`<section class="panel empty">${icon('stack',40)}<h2>${t('开始一项审查','Start a review')}</h2>
       <p>${t('导入获许可的原件，选择一个来源和待核验的数字，再指定用于复算的表格。','Import permitted originals, cite a number and choose a table to check it against.')}</p>
-      <div class="actions">${btn('studies',t('打开合成案例','Open demo'),'folder','outline')}${active().length?btn('claim',t('新增声明','New claim'),'plus','primary',noWrite()):btn('import',t('导入材料','Import sources'),'upload','primary',noWrite())}</div></section>`;
+      <div class="actions">${btn('demo',t('一键导入合成案例','Load synthetic study'),'folder','outline',noWrite())}${active().length?btn('claim',t('新增声明','New claim'),'plus','primary',noWrite()):btn('import',t('导入材料','Import sources'),'upload','primary',noWrite())}</div></section>`;
   else content=`<section class="panel empty">${icon('review',40)}<h2>${t('没有符合条件的声明','No claims here')}</h2>
     ${btn('filter',t('查看全部','Show all'),'refresh','outline','data-filter="all"')}</section>`;
   return `<div class="review-grid">${queue}<div id="inspector">${content}</div></div>`;
@@ -97,6 +97,11 @@ function inspector(c){
     ${revised?' · '+t('已修订','Revised'):''}</div>
     <h2 id="chosen">${title(c)} ${badge(c.status)}</h2></div>
     ${tool('trace',t('追溯证据','Trace evidence'),'graph',idAttr(c.id))}</div>
+    <p class="evidence-basis"><strong>${c.run_id?
+      (checked?t('已复算','Recomputed'):t('已运行，量纲待核','Run recorded, units unresolved')):
+      c.review==='reviewed'?t('仅人审，尚未复算','Human review only, no current run'):
+      t('尚未证明','Not established')}</strong> · ${badge(c.review)}
+      ${c.run_id?' · R'+c.run_id:''}</p>
     <section class="citation">
       <div class="source-line">${icon(fileIcon(file),16)}
       ${btn('source',h(file.name)+' · '+h(c.locator),'','text',idAttr(file.id))} ${icon('external',14)}
@@ -118,7 +123,7 @@ function inspector(c){
     <section class="observations"><div class="source-line">${icon('table',17)}
       ${data?btn('source',h(data.name)+' · v'+data.version,'','text',idAttr(data.id)):h(c.dataset)}
       <small>${data?unitLabel(data.unit)+' · '+data.rows+' '+t('条记录','records'):t('缺失','Missing')}</small></div>
-      <div id="distribution" class="plot"></div>
+      <div id="distribution" class="plot${data?' awaiting-table':''}"></div>
       ${run?sensitivity(run):`<div class="pending"><span>${icon('lock',16)}${!c.source_current?t('请先核对引用版本。','Review the cited version first.'):c.status==='stale'?t('数据或代码已变，需要重新授权计算。','Data or code changed. Approve a new run.'):t('未复算。授权后才会生成结果。','Unchecked. Approve a run to compute results.')}</span>
       ${c.source_current&&data?.origin==='synthetic'?btn('run',t('授权复算','Review run'),'run','quiet compact',idAttr(data.id)+noWrite()):''}</div>`}
     </section>

@@ -98,8 +98,9 @@ export function graph(){
   const action=focus.kind==='claim'?'openclaim':focus.kind==='file'?'source':
     ['run','code','result','chart','environment'].includes(focus.kind)?'showrun':focus.kind==='requirement'?'requirement':'';
   const trace=focus.kind==='claim'?item(s.claims,id):null;
-  const sequence=trace&&trace.run_id ? ['f'+trace.data_id,'r'+trace.run_id,'o'+trace.run_id,focus.id] : [];
+  const sequence=trace&&trace.run_id ? ['f'+trace.data_id,'a'+trace.run_id,'e'+trace.run_id,'r'+trace.run_id,'o'+trace.run_id,'p'+trace.run_id,focus.id] : [];
   const traceNodes=sequence.map(k=>nodes.get(k));
+  const traceButton=n=>`<button data-action="node" data-id="${h(n.id)}" title="${nodeName(n)}">${icon(icons[n.kind],24)}<small>${n.id.toUpperCase()} · ${t(...kinds[n.kind])}</small><strong>${nodeName(n)}</strong></button>`;
   return `<div class="split"><aside class="panel side"><div class="panel-heading"><h2>${t('证据节点','Nodes')} <small>${nodes.size}</small></h2>
     <small>${g.links.length} ${t('条关系','links')}</small></div>
     <div class="node-list">${g.nodes.map(n=>nodeButton(n)).join('')}</div></aside>
@@ -107,7 +108,13 @@ export function graph(){
       <h2>${nodeName(focus)} ${focus.status?badge(focus.status):''}</h2></div>
       ${action?btn(action,t('查看','Inspect'),'external','outline compact',idAttr(id)):''}</div>
       ${focus.sha256?`<div class="hash">SHA-256 <code>${h(focus.sha256)}</code></div>`:''}
-      ${sequence.length?`<div class="tracer">${traceNodes.map((n,i)=>`${i?icon(i===3?'link':'arrow'):''}<button data-action="node" data-id="${h(n.id)}" title="${nodeName(n)}">${icon(icons[n.kind],24)}<small>${n.id.toUpperCase()}</small>${t(...kinds[n.kind])}</button>`).join('')}</div>`:''}
+      ${sequence.length?`<div class="trace-guide">
+        <p>${t('本次复算使用的原件、脚本、环境和运行记录','Input, script, environment and run')}</p>
+        <div class="tracer">${traceNodes.slice(0,4).map(traceButton).join('')}</div>
+        <p>${t('结果生成图表，声明按结果核对。原文声明并非由该图生成。','The result feeds the chart and checks the claim. The chart did not generate the original claim.')}</p>
+        <div class="tracer">${traceNodes.slice(4).map(traceButton).join('')}</div>
+        <p>${h(trace.source_name)} · ${h(trace.locator)} · ${t('声明','Claim')} ${h(trace.value)} · ${t('复算','Computed')} ${num(trace.observed)} ${badge(trace.status)}</p>
+      </div>`:''}
       <h3>${t('直接证据关系','Direct relationships')}</h3>
       <p class="muted">${t('箭头从关系的主体指向对象。点击任一节点继续追溯。','Arrows run from subject to object. Follow either node to continue.')}</p>
       <div class="relations">${near.map(e=>`<div class="edge">${nodeButton(nodes.get(e.source))}

@@ -309,3 +309,10 @@ input[type=file]::file-selector-button{cursor:pointer;border:0;background:var(--
   .inspector-actions .btn>.ic{display:none}.source-line small{display:block;width:100%;text-align:left}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+.trace-guide .tracer{margin-top:6px;flex-wrap:wrap}
+.trace-guide .tracer button{flex:1 1 86px;overflow-wrap:anywhere}
+.trace-guide p,.evidence-basis{font-size:14px;line-height:1.6;margin:14px 0 6px}
+#summary-json{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#summary-hash{overflow-wrap:anywhere}
+.awaiting-table:empty::before{content:"";display:block;aspect-ratio:604/152;max-height:174px;margin-top:6px}

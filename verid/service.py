@@ -341,6 +341,18 @@ def change(db, state, op, data, uploads=None):
     raise Problem("unknown_action", 404)
 
 
+def review_summary(state):
+    """Fixed vocabulary and counts only. Never serialize a study field or object hash."""
+    rows = {status: dict(open=0, contested=0, reviewed=0) for status in
+            ("missing", "source_changed", "stale", "unverified", "unit_unknown",
+             "unit_conflict", "match", "conflict")}
+    for claim in state["claims"]:
+        rows[claim["status"]][claim["review"]] += 1
+    payload = dict(format="verid-review/1", counts=rows, claims=len(state["claims"]),
+                   missing_requirements=sum(r["status"] == "missing" for r in state["requirements"]))
+    return dict(summary=payload, sha256=sha(canonical(payload)))
+
+
 def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=None):
     """UI and CLI share the same permissions, optimistic revision checks and writes."""
     if not isinstance(data, dict):
@@ -364,7 +376,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return db.verify()
         if type(sid) is not int and op != "create":
             raise Problem("no_study", 404)
-        if op in ("preview", "compare", "image", "raw", "chart", "history", "export"):
+        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary"):
             with db.transaction():
                 if op == "chart":
                     return db.run_chart(sid, data.get("run"))
@@ -390,6 +402,9 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     return compare(before, state)
                 if data.get("consent") is not True:
                     raise Problem("consent_required", 403)
+                if op == "summary":
+                    db.verify()
+                    return review_summary(state)
                 if "at_revision" in data and (type(data["at_revision"]) is not int
                                              or data["at_revision"] != state["revision"]):
                     state = at_revision(db, sid, data["at_revision"], state["recipe_sha256"])

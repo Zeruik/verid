@@ -80,8 +80,13 @@ T01,treatment,10,A</pre></details>`,'run',t('授权并复算','Approve and run')
         <label>${t('公开来源网址，不含参数','Public URL without query parameters')}<input name="source" type="url" maxlength="240" placeholder="https://example.org/data"></label></div>
       <p class="muted">${t('同名新内容会产生新版本，重复内容不重复保存。原始字节留存在本机并随包导出。','Changed contents create a version. Identical reimports are skipped. Original bytes stay local and are included in exports.')}</p>
       ${agree(t('我确认有权使用这些材料，且其中不含隐私或密钥。','I have permission to use these files and they contain no private data or secrets.'))}`,'import',t('校验并导入','Check and import'));
+  }else if(action==='summary'){
+    show(t('仅导出脱敏摘要','Export counts only'),`<p>${t('只包含各核验状态与人审状态的交叉计数、声明总数和缺失材料数。无原件、名称、路径、身份、备注、时间或测量值。','Only claim counts by check and review status, total claims and missing requirements. No originals, names, paths, identities, notes, dates or measurements.')}</p>
+      <p class="warning">${t('小样本计数仍可能关联到具体研究。摘要校验不证明结论真实。','Small counts may still identify a study. Integrity does not establish validity.')}</p>
+      ${agree(t('允许生成计数摘要','Allow a count summary'))}`,'summary',t('预览','Preview'));
   }else if(action==='export'){
     show(t('导出证据包','Export evidence'),`<p><strong>${studyName(s.study)}</strong></p>
+      ${btn('summary',t('仅导出脱敏摘要（无原件）','Counts only · no originals'),'shield','outline')}
       <p>${s.files.length} ${t('份原件版本','file versions')} · ${s.claims.length} ${t('条声明','claims')} · ${s.runs.length} ${t('次成功复算','completed runs')}</p>
       <p>${t('ZIP 包含此研究的所有原始版本、批注、代码、环境和可离线阅读的报告。其他研究的正文不包含在内。','ZIP includes every version, annotation, code snapshot, environment and a readable offline report for this study only.')}</p>
       <p class="warning">${t('下载不会自动公开。分享前请检查文件内容、元数据、来源、批注和许可。','The download stays local. Check file contents, metadata, notes, sources and licenses before sharing.')}</p>

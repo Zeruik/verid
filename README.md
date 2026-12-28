@@ -4,6 +4,8 @@
 
 # Verid 0.1.1
 
+Development preview · [Start from an empty study and export counts only](docs/SUMMARY.md).
+
 [Verification receipts](docs/DIAGNOSTICS.md) · Run `python -I -B launch.py verify study.zip --receipt`. Open the resulting JSON in Event history to inspect timings and failures locally. Add `--replay` only to approve isolated replay. The viewer never runs attachments. A receipt is unsigned.
 
 [Download v0.1.1](https://github.com/Zeruik/verid/releases/tag/v0.1.1) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)

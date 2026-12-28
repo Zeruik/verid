@@ -1,4 +1,4 @@
-import {$,ui,h,t,num,item,picked,btn,icon,errorMessage} from './ui.js';
+import {$,ui,h,t,num,item,picked,btn,icon,errorMessage,statusLabel} from './ui.js';
 import {shell,review,distribution,citation} from './workbench.js';
 import {files,previewContent,graph,runs,audit} from './panels.js';
 import {show,close,openDialog,difference,runMeta,reviewChanges,updateInfo} from './dialogs.js';
@@ -107,6 +107,16 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='demo'){
+    ui.busy=true;el.disabled=true;const original=el.textContent;
+    el.textContent=t('正在导入…','Loading…');
+    try{
+      const result=await api('create',{demo:true,name:'Two-group measurements'});
+      selectStudy(result.state);render({top:true});
+      notify(t('已新建合成案例。请先检查声明，再授权复算。','New synthetic study. Inspect claims before approving a run.'));
+    }finally{ui.busy=false;if(el.isConnected){el.disabled=false;el.textContent=original;}}
+    return;
+  }
   if(action==='receipt'){
     show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 输出。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON output from verify --receipt. Local viewing only. No upload, database writes or replay.')}</p>
       <label>${t('回执','Receipt')} · JSON<input type="file" name="receiptFile" required></label>
@@ -268,6 +278,23 @@ async function submit(form){
       try{await inspectReceipt(form);}
       catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON ≤ 512 KiB, ZIP ≤ 66 MiB).');}
       return;
+    }
+    if(op==='summary'){
+      const result=await api('summary',{consent:data.consent==='on'});
+      const columns=["open","contested","reviewed"];
+      const rows=Object.entries(result.summary.counts).filter(([,counts])=>columns.some(k=>counts[k]));
+      const raw=JSON.stringify(result,null,2)+'\n';
+      show(t('预览脱敏摘要','Preview count summary'),`<p>${t('仅含汇总计数。请另行保存并传递下方摘要值。','Counts only. Keep and transmit this digest separately.')}</p>
+        <p>${t('声明','Claims')} · ${result.summary.claims} &nbsp; ${t('缺失材料','Missing requirements')} · ${result.summary.missing_requirements}</p>
+        <div class="table-wrap"><table><thead><tr><th>${t('核验结果','Check')}</th>${columns.map(k=>`<th>${statusLabel(k)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(([k,counts])=>`<tr><th>${statusLabel(k)}</th>${columns.map(c=>`<td>${counts[c]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div class="hash">SHA-256<code id="summary-hash">${h(result.sha256)}</code></div>
+        <details><summary>${t("检查全部字段","Inspect all fields")}</summary><pre id="summary-json">${h(raw)}</pre></details>`,'save-summary',t('下载 JSON','Download JSON'),true);
+      return;
+    }
+    if(op==='save-summary'){
+      download(new Blob([$('#summary-json').textContent],{type:'application/json'}),'verid-review.json');
+      close();return;
     }
     if(op==='export'){
       const at_revision=data.at_revision?Number(data.at_revision):ui.state.revision;

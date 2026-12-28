@@ -38,7 +38,7 @@ async function launchServer(readonly=false){
   const exe=process.env.VERID_EXE;
   const prefix=exe?[]:[...flags,'-I','-B','-X','utf8',launcher];
   server=spawn(exe||python,[...prefix,'serve','--no-open','--control-stdin','--data-dir',data,
-    ...(readonly?['--read-only']:[])],{cwd:root,windowsHide:true,stdio:['pipe','pipe','pipe']});
+    ...(readonly?['--read-only']:process.env.VERID_EMPTY==='1'?['--empty']:[])],{cwd:root,windowsHide:true,stdio:['pipe','pipe','pipe']});
   server.stdin.on('error',()=>{});
   processes.add(server);
   let buffer='';

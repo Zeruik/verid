@@ -4,6 +4,8 @@
 
 # Verid 0.1.1
 
+开发预览 · [从空白研究开始，追溯合成案例并导出脱敏摘要](docs/SUMMARY.md)。
+
 [核验回执](docs/DIAGNOSTICS.md) · 运行 `python -I -B launch.py verify study.zip --receipt`，在审计历史中打开输出的 JSON 查看耗时与失败位置。只有明确同意隔离复算时才添加 `--replay`。查看回执不会运行附件，回执未签名。
 
 [下载 v0.1.1](https://github.com/Zeruik/verid/releases/tag/v0.1.1) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
