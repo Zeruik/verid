@@ -35,3 +35,7 @@ GitHub lists [ubuntu-24.04-arm as a standard runner](https://docs.github.com/en/
 [Isolation](../verid/isolation/__init__.py) has separate x86-64 and aarch64 Linux system-call tables. The job requires 64-bit little-endian aarch64 before running the suite, building the tarball, checking the synthetic benchmark, replaying the sample, reading the archive independently and testing both installer scenarios. It must fail if isolation cannot be established.
 
 仅公开仓库启用标准 ARM64 运行器。先核对小端、64 位、aarch64 及 Python 版本，再做隔离执行、已知答案、严格复算、独立读取与安装后入口测试。环境不符或隔离失败时不降级运行。测试输入均为合成资料，检查结果不证明真实科研结论或专用硬件性能。
+
+## Development evidence / 开发实测
+
+[6b5dc28 · all three jobs](https://github.com/Zeruik/verid/actions/runs/52198188736) passed 134 tests per runner. Linux x64 also completed the headed X11 journey. Linux aarch64 passed core and installation checks. Windows desktop installation and recovery were separate local trials. See [status](STATUS.md) and [diagnostics](DIAGNOSTICS.md). 本次覆盖开发分支，不能据此扩大已发布版本的支持范围。
