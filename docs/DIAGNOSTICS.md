@@ -1,7 +1,7 @@
 # Verification receipts · 核验回执
 
-Development branch only. The published 0.1.0 CLI predates these flags.
-仅开发分支提供下列选项，已发布的 0.1.0 不支持。
+Available from Verid 0.1.1. The published 0.1.0 CLI predates these flags.
+0.1.1 起提供下列选项，已发布的 0.1.0 不支持。
 
 ```text
 python -I -B -X utf8 launch.py verify sample.zip --receipt --expect-sha256 <trusted-64-hex-digest>

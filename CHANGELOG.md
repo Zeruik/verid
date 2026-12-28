@@ -1,5 +1,12 @@
 # Verid · Changes / 版本记录
 
+## 0.1.1
+
+- Inspect verification receipts offline and compare an archive digest. Windows CLI failures now use stderr. 离线查看核验回执、比对归档摘要，Windows 命令行错误写入标准错误流。
+- Follow revisions, review notes and undo reasons. Reuse an ordered index per evidence graph. 版本对比可查看修订、复核及撤销理由，证据图按快照建立有序索引。
+- Read 0.1.0 archives with strict report and RO-Crate reconstruction. 使用本地实现重建并严格检查旧版报告与交换元数据。
+- Unsigned. The cause of one earlier intermittent exit remains unknown. Wayland, ARM desktops and physical power loss are untested. 未签名。一次历史间歇退出原因仍未知，Wayland、ARM 桌面与物理断电未验。
+
 ## 0.1.0
 
 - Trace five synthetic source types through a versioned evidence graph. Keep originals, revisions, review notes and undo events together. 五种合成原件可沿证据图追溯，原件、修订、批注和撤销记录均保留。

@@ -1,4 +1,10 @@
-# Verid 0.1.0 · Verification / 验证记录
+# Verid · Verification / 验证记录
+
+## 0.1.1
+
+[Receipt checks and limitations / 回执核验与限制](DIAGNOSTICS.md) · [Index measurements / 索引测量](PERFORMANCE.md). See the release for commit-specific results. 发行页记录对应提交的验收结果。
+
+## 0.1.0 · Historical record / 历史记录
 
 ## Evidence boundaries
 
