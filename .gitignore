@@ -1,0 +1,28 @@
+# Private local instructions
+/PROJECT-MISSION.md
+/AGENTS.md
+# Local state, test outputs, tooling and release products
+/.local/
+/.work/
+/.venv/
+/build/
+/dist/
+/data/
+/node_modules/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.log
+*.sqlite*
+*.db*
+*.bak
+*.tmp
+*.pem
+*.key
+*.pfx
+*.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

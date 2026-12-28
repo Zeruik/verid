@@ -1,0 +1,166 @@
+"""CLI, portable deployment entry point and offline verification."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sqlite3
+import sys
+import threading
+import webbrowser
+
+from . import __version__
+from .bundle import verify_bundle
+from .ledger import Ledger, Problem, sha
+from .server import LocalServer
+from .service import MAX_EXPORT, initialize, perform
+
+
+def parser():
+    root = argparse.ArgumentParser(prog="verid", description="Verid · local research evidence review")
+    root.add_argument("--version", action="version", version="Verid " + __version__)
+    subs = root.add_subparsers(dest="command")
+    for name, message in (
+        ("serve", "Open a loopback workbench. The first database starts with synthetic fixtures."),
+        ("check", "Check local objects and the append-only study ledger."),
+        ("updates", "Optionally check the public stable release. Never downloads an update."),
+        ("backup", "Copy the database into a new backup file and verify it."),
+        ("restore", "Restore a trusted Verid backup to a new database only."),
+        ("export", "Export a study up to a chosen revision, with all its originals and notes."),
+        ("compare", "Compare a past revision with the current head of the same study."),
+        ("verify", "Verify an evidence ZIP. Archived code is never executed."),
+        ("sample", "Create a fresh synthetic database and run the fixed recipe once."),
+    ):
+        sub = subs.add_parser(name, help=message, description=message)
+        if name == "updates":
+            sub.add_argument("--allow-network", action="store_true",
+                             help="Allow one HTTPS request to the project's public GitHub release API")
+        if name not in ("verify", "updates"):
+            sub.add_argument("--data-dir", type=Path, default=Path(".local") / "verid",
+                             help="Chosen private data directory, default .local/verid")
+        if name == "check":
+            sub.add_argument("--since", type=int, help="Previously verified global event number")
+            sub.add_argument("--head", help="SHA-256 head recorded at that event. Verify additions only.")
+        if name == "serve":
+            sub.add_argument("--port", type=int, default=0, help="Loopback port, default random")
+            sub.add_argument("--read-only", action="store_true", help="Allow viewing and export only")
+            sub.add_argument("--no-open", action="store_true", help="Print the private URL without opening it")
+            sub.add_argument("--control-stdin", action="store_true", help=argparse.SUPPRESS)
+            sub.add_argument("--empty", action="store_true", help="Start a new database with a blank study")
+        if name in ("export", "sample", "backup"):
+            sub.add_argument("output", type=Path, help="New destination, never overwritten")
+        if name in ("restore", "verify"):
+            sub.add_argument("source", type=Path)
+        if name in ("compare", "export"):
+            sub.add_argument("--study", type=int, required=True)
+            sub.add_argument("--at-revision", type=int, required=name == "compare",
+                             help="An event number belonging to this study")
+        if name == "export":
+            sub.add_argument("--include-originals", action="store_true", required=True)
+        if name == "verify":
+            mode = sub.add_mutually_exclusive_group()
+            mode.add_argument("--replay", action="store_true", help="Approve replay of every run, require matching code")
+            mode.add_argument("--replay-compatible", action="store_true",
+                              help="Approve compatible runs and list skipped historical IDs")
+        if name == "sample":
+            sub.add_argument("--approve", action="store_true", required=True,
+                             help="Approve one isolated analysis of built-in synthetic data")
+    return root
+
+
+def write_new(path, content):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        stream.write(content)
+
+
+def execute(args):
+    if args.command == "updates":
+        from .updates import check_update
+        return check_update(__version__, consent=args.allow_network)
+    if args.command == "verify":
+        if args.source.stat().st_size > MAX_EXPORT + 2 * 1024 * 1024:
+            raise Problem("bundle_too_large")
+        return verify_bundle(args.source.read_bytes(), replay=args.replay or args.replay_compatible,
+                             compatible=args.replay_compatible)
+    path = args.data_dir.absolute() / "verid.sqlite3"
+    if args.command == "serve":
+        if not 0 <= args.port <= 65535:
+            raise Problem("invalid_port")
+        initialize(path, empty=args.empty, readonly=args.read_only)
+        with LocalServer(path, port=args.port, readonly=args.read_only) as server:
+            print("Verid " + __version__ + " · Local only. Ctrl+C stops the server.", flush=True)
+            if args.no_open or not webbrowser.open(server.url):
+                print("Private link, do not share\n" + server.url, flush=True)
+            if args.control_stdin:
+                def stop_on_eof():
+                    try:
+                        while sys.stdin.readline().strip().lower() not in ("", "stop"):
+                            pass
+                    finally:
+                        server.shutdown()
+                threading.Thread(target=stop_on_eof, daemon=True).start()
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+        return
+    if args.command in ("check", "backup"):
+        with Ledger(path, readonly=True) as db:
+            if args.command == "backup":
+                return db.backup(args.output)
+            with db.transaction():
+                if args.since is not None or args.head is not None:
+                    return db.verify_since(args.since, args.head)
+                return db.verify()
+    if args.command == "restore":
+        with Ledger(args.source, readonly=True) as db:
+            db.verify()
+            return db.backup(path)
+    if args.command == "compare":
+        state = perform(path, "state", {"study": args.study}, readonly=True)
+        return perform(path, "history", dict(study=args.study, revision=state["revision"],
+                                             at_revision=args.at_revision), readonly=True)
+    if args.output.exists():
+        raise Problem("destination_exists")
+    if args.command == "sample":
+        if path.exists():
+            raise Problem("destination_exists")
+        sid = initialize(path)
+        state = perform(path, "state", {"study": sid})
+        data_id = next(f["id"] for f in state["files"] if f["name"] == "observations.csv")
+        run = perform(path, "run", dict(study=sid, revision=state["revision"],
+                                        file=data_id, approved=args.approve))
+        if run["outcome"].get("failed"):
+            raise Problem(run["outcome"]["code"])
+        state = run["state"]
+    else:
+        sid = args.study
+        state = perform(path, "state", {"study": sid}, readonly=True)
+    options = dict(study=sid, revision=state["revision"], consent=True)
+    if getattr(args, "at_revision", None) is not None:
+        options["at_revision"] = args.at_revision
+    archive = perform(path, "export", options, readonly=True)
+    validation = verify_bundle(archive)
+    write_new(args.output, archive)
+    return validation
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    args = parser().parse_args(argv or ["serve"])
+    try:
+        result = execute(args)
+        if result is not None:
+            print(json.dumps(result, ensure_ascii=True, sort_keys=True, indent=2))
+        return 0
+    except (Problem, OSError, sqlite3.Error, ValueError, webbrowser.Error) as exc:
+        code = exc.code if isinstance(exc, Problem) else type(exc).__name__
+        print(f"Verid · {code}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

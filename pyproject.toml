@@ -1,0 +1,18 @@
+[build-system]
+requires = []
+build-backend = "build_backend"
+backend-path = ["tools"]
+
+[project]
+name = "verid-evidence"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Offline, reproducible research evidence review"
+authors = [{name = "TechABJ", email = "zeruik@qq.com"}]
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+readme = "README.md"
+
+[project.scripts]
+verid = "verid.__main__:main"

@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="$lang">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+  <meta name="theme-color" content="#292552">
+  <meta name="description" content="$description">
+  <title>Verid · $title</title>
+  <link rel="alternate" hreflang="zh-CN" href="index.html">
+  <link rel="alternate" hreflang="en" href="en.html">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">$skip</a>
+  <header>
+    <div class="wrap mast">
+      <a class="wordmark" href="#top"><img src="assets/mark-dark.svg" width="38" height="38" alt="">Verid</a>
+      <nav aria-label="$nav">
+        <a class="jump" href="#case">$nav_review</a>
+        <a class="jump" href="#install">$nav_install</a>
+        <a class="jump" href="#scope">$nav_scope</a>
+        <a class="language" id="switch" href="$alternate" hreflang="$other_lang" lang="$other_lang" aria-label="$lang_name">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21"/></svg>$lang_short
+        </a>
+        <a class="source-link" href="$project">GitHub
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap intro">
+        <div class="statement">
+          <p class="kicker"><span class="sigil"></span>$title<span class="version">v$version</span></p>
+          <h1 id="headline">$head_one<br>$head_two<span class="accent">$end</span></h1>
+          <p class="lede">$intro</p>
+          <div class="actions">
+            <a class="action" href="#install">$run
+              <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V20M4 12L12 20 20 12"/></svg>
+            </a>
+            <a class="line-link" href="#case">$view</a>
+          </div>
+        </div>
+        <figure id="demo" aria-labelledby="demo-label">
+          <figcaption class="demo-head">
+            <span id="demo-label">$case_label</span>
+            <a href="assets/observations.csv" download="observations.csv" aria-label="$download_csv">observations.csv
+              <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg>
+            </a>
+          </figcaption>
+          <svg class="trace" viewBox="0 0 560 366" aria-hidden="true">
+            <g class="grid">
+              <path d="M94 9V352 M253 9V352 M461 9V352M94 101H306 M94 265H306 M318 183H559"/>
+              <circle cx="461" cy="183" r="96"/>
+              <circle cx="461" cy="183" r="81"/>
+              <path d="M88 9H100 M88 352H100 M247 9H259 M247 352H259 M455 9H467 M455 352H467"/>
+            </g>
+            $readings
+            <g class="routes">
+              <path d="M296 101C338 101 339 183 395 183M296 265C338 265 339 183 395 183"/>
+            </g>
+            <g text-anchor="middle">
+              <circle class="node" cx="253" cy="101" r="43"/><circle class="node" cx="253" cy="265" r="43"/>
+              <text class="mean-name" x="253" y="42">$control</text>
+              <text class="mean-name" x="253" y="206">$treatment</text>
+              <text class="average" id="control" x="253" y="114">10</text>
+              <text class="average" id="treatment" x="253" y="278">12</text>
+              <circle class="node delta" cx="461" cy="183" r="66"/>
+              <text class="measure" x="461" y="64">$difference</text>
+              <text class="result" id="difference" x="461" y="203">2</text>
+              <text class="reported" x="461" y="316">$reported</text>
+            </g>
+            <g class="pips"><circle cx="296" cy="101" r="4"/><circle cx="296" cy="265" r="4"/><circle cx="395" cy="183" r="5"/></g>
+          </svg>
+          <span class="sr">$accessible_data</span>
+          <div class="under-chart">
+            <div class="experiment" hidden>
+              <label for="omit">$omit</label>
+              <select id="omit" aria-describedby="scenario">
+                <option value="">$all_rows</option>
+                $options
+              </select>
+            </div>
+            <output id="scenario" for="omit" aria-live="polite" aria-atomic="true"><span class="sr">$formula </span><span id="equation">12 − 10 = 2</span></output>
+          </div>
+          <p class="chart-note">$sensitivity</p>
+        </figure>
+      </div>
+    </section>
+    <section id="case" class="wrap block" aria-labelledby="case-title">
+      <div class="chapter"><span>01</span>$nav_review</div>
+      <h2 id="case-title">$question_one<span>$question_two</span></h2>
+      <div class="review">
+        <a class="image-link" href="$screenshot">
+          <figure class="capture">
+            <span class="screen"><img src="$screenshot" alt="$screen_alt" width="$width" height="$height"></span>
+            <figcaption>
+              <span>$caption · v$version</span>
+              <span class="text-link">$full_image
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg>
+              </span>
+            </figcaption>
+          </figure>
+        </a>
+        <div class="notes">
+          <article>
+            <h3>$claim_head</h3>
+            <p>$claim_note</p>
+          </article>
+          <article>
+            <h3>$chart_head</h3>
+            <p>$chart_body</p>
+          </article>
+          <article>
+            <h3>$missing_head</h3>
+            <p>$missing_body</p>
+          </article>
+          <p class="trace-note">$follow</p>
+        </div>
+      </div>
+      <div class="source-archive">
+        <div>
+          <h3>$downloads</h3>
+          <p>$mirror</p>
+        </div>
+        <ul>
+          $source_links
+          <li><a class="all-files" href="assets/verid-synthetic.zip" download="verid-synthetic.zip">$download_all <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg></a></li>
+        </ul>
+      </div>
+    </section>
+    <section class="setup" id="install" aria-labelledby="setup-title">
+      <div class="wrap block">
+        <div class="chapter"><span>02</span>$nav_install</div>
+        <div class="steps">
+          <div>
+            <h2 id="setup-title">$install_head</h2>
+            <p class="summary">$install_intro</p>
+            <div class="links">
+              <a class="action" href="$project/releases">$releases
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+              </a>
+              <a class="text-link" href="$project">$code
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+              </a>
+            </div>
+            <p class="tip">$verify</p>
+          </div>
+          <div class="instructions">
+            <div class="platforms" hidden role="group" aria-label="$platform">
+              <button type="button" aria-pressed="true" data-platform="win">Windows</button>
+              <button type="button" aria-pressed="false" data-platform="linux">Linux</button>
+            </div>
+            <div class="standalone" data-system="win">
+              <h3>$standalone</h3>
+              <p>$unzip <code>Verid-$version-windows-x64.zip</code> $open <code>Verid.exe</code>$signed</p>
+            </div>
+            <h3>$direct</h3>
+            <p>$extract <code>verid-$version-portable.zip</code>$or_source</p>
+            $direct_commands
+            <details>
+              <summary>$wheel</summary>
+              <p>$wheel_hint</p>
+              $wheel_commands
+            </details>
+            <p class="step-end">$go</p>
+            <span id="copy-notice" aria-live="polite" class="sr"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap block" id="scope" aria-labelledby="scope-title">
+      <div class="chapter"><span>03</span>$nav_scope</div>
+      <h2 id="scope-title">$scope_head</h2>
+      <div class="boundaries">
+        <div><h3>$material_head</h3><p>$material</p></div>
+        <div><h3>$process_head</h3><p>$process</p></div>
+        <div><h3>$archive_head</h3><p>$archive</p></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap end">
+      <a class="wordmark" href="#top" aria-label="$back"><img src="assets/mark-dark.svg" width="32" height="32" alt="">Verid</a>
+      <span>v$version · TechABJ</span>
+      <a class="email" href="mailto:zeruik@qq.com">zeruik@qq.com</a>
+      <a href="$project">GitHub ↗</a>
+    </div>
+  </footer>
+</body>
+</html>

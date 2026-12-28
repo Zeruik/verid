@@ -1,0 +1,27 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "bom-ref": "verid",
+      "name": "Verid",
+      "version": "0.1.0",
+      "author": "TechABJ",
+      "licenses": [{"license": {"id": "MIT"}}],
+      "description": "Offline evidence workbench with a standard-library Python core"
+    }
+  },
+  "components": [
+    {
+      "type": "application",
+      "bom-ref": "python-supplied",
+      "name": "CPython",
+      "scope": "required",
+      "licenses": [{"license": {"id": "PSF-2.0"}}],
+      "description": "CPython 3.11+ and its standard library. Supplied by the user except in the Windows x64 distribution."
+    }
+  ],
+  "dependencies": [{"ref": "verid", "dependsOn": ["python-supplied"]}, {"ref": "python-supplied", "dependsOn": []}]
+}

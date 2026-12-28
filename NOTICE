@@ -1,0 +1,28 @@
+Verid 0.1.0
+Copyright © 2026 TechABJ
+Public contact  zeruik@qq.com
+
+The original Verid application, documentation, vector identity, packaging
+tools, built-in synthetic figures and data are provided under LICENSE.
+The software was developed with AI-assisted engineering and automated tests.
+The name on a commit is not a claim of exclusively manual authorship.
+
+Original third-party rights and notices are preserved. No license is granted
+here over evidence brought into the application by its users. A provenance
+label is a declaration. A reviewer must check actual redistribution rights.
+
+The source, wheel, portable Python edition and Linux archive have no external
+Python package requirement. The Python implementation, browser, operating
+system and fonts are supplied independently on those platforms. The optional
+Windows x64 distribution embeds the official, unaltered files of CPython
+3.14.11 for Windows, including the Python Software Foundation license and
+third-party terms in runtime/LICENSE.txt. Its upstream SPDX document is
+included under runtime/python.spdx.json. The signed Microsoft runtime files
+and upstream components retain their respective copyright holders and terms.
+The Verid Windows executables are unsigned. Upstream signatures do not sign
+the application or its output.
+
+The RO-Crate, Workflow Run RO-Crate and W3C PROV specifications informed the
+data model. The implementation is original and does not include their
+sample datasets. No endorsement, validation certificate or affiliation is
+implied. For mapping references and coverage see docs/INTERCHANGE.md.

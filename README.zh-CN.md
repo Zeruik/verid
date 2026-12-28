@@ -1,0 +1,88 @@
+[English](README.md)
+
+![Verid 个人项目 TechABJ](docs/images/brand.svg)
+
+# Verid 0.1.0
+
+[下载 v0.1.0](https://github.com/Zeruik/verid/releases/tag/v0.1.0) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
+
+在本机从研究声明追溯到原件、数据行、计算代码、环境和运行结果。每次获授权的复算都有编号、精确分数及摘要。修订保留原件和旧意见。**数字相符不能证明研究真实。**
+
+![Verid 核对报告差值 3 与实算差值 2](docs/images/review.png)
+
+## 第一次使用
+
+Windows x64 或 Linux x86-64 环境可用 CPython 3.11 及以上版本。源码版和通用便携版无需安装额外的 Python 包，无需模型密钥、账号或联网。将可信版本解压到可写目录后启动。
+
+```powershell
+py -3.12 -I -B -X utf8 launch.py serve
+```
+
+```sh
+python3 -I -B launch.py serve
+```
+
+1. 打开“复算数据”，核对合成表格 `observations.csv` 的摘要，授权本次计算。取消不会写入结果。
+2. 查看五条声明。六条对照组记录均值 **10**，六条处理组记录均值 **12**，差值 **2**。报告却写成 **3**，报告与原图还把处理组均值标为 **13**。图表数字来自样例标注，未做 OCR。
+3. 单击引用、原始表或证据图，沿关系查看文件、行号和运行编号。表格副本内容一致，协议要求的 `calibration.csv` 仍缺失。每次剔除一条记录，差值范围为 1.6 至 2.4。该范围衡量单条观测的影响，不能当作置信区间。
+4. 通过“修订声明”输入新值和理由，再写复核意见。原始文档不会被改写。“记录”里可撤销修订。数据或代码变动后可能需要重算。
+5. 点击“导出证据包”。包内包含当前研究的原件、批注和历史版本。可信包解压后可在本地阅读 `report.html`。使用独立安装的 Verid 核验原 ZIP，不要执行收到的包内代码。
+
+```powershell
+py -3.12 -I -B -X utf8 launch.py verify study.zip
+py -3.12 -I -B -X utf8 launch.py verify study.zip --replay
+```
+
+## 安装与恢复
+
+- **Windows x64**　运行 `Verid-Setup-0.1.0-x64.exe`，分别选择程序目录和可写的研究工作区。保留安装器用于升级、回退和卸载。Windows 便携包内置 Python，解压后双击 `Verid.exe`。应用未签名，打开前请核对发布的 SHA-256。
+- **Linux**　解压 Linux 包，运行 `python3 -I -B packaging/linux/install.py install`。仅安装在当前用户目录，桌面入口和登录启动均为可选。
+- **Wheel**　在干净虚拟环境中运行 `python -m pip install --no-index --no-deps verid_evidence-0.1.0-py3-none-any.whl`，再运行 `python -I -m verid serve`。
+- **无桌面**　在启动命令后加 `--no-open`，请勿分享打印的本机专用链接。Ctrl+C 停止服务。重新打开相同数据目录可继续复核。源码入口默认使用当前工作目录下的 `.local/verid`，换目录时请明确指定 `--data-dir`。
+- **只读**　对已有工作区加 `--read-only`。只读用户仍然可以查看和导出整个工作区内的研究。
+
+```powershell
+py -3.12 -I -B -X utf8 launch.py check
+py -3.12 -I -B -X utf8 launch.py backup study-backup.sqlite3
+py -3.12 -I -B -X utf8 launch.py restore study-backup.sqlite3 --data-dir restored
+py -3.12 -I -B -X utf8 launch.py serve --data-dir restored
+```
+
+只把可信本地备份恢复到新的目录。现有数据库不会被覆盖。备份覆盖工作区内所有研究，证据包只包含选中的研究，用于审阅和核验。
+
+## 下载与安装入口
+
+[0.1.0 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.0)提供合成研究包 `verid-0.1.0-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
+
+- 通用包 `verid-0.1.0-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
+- Windows 便携包 `Verid-0.1.0-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
+- Linux 包 `verid-0.1.0-linux.tar.gz` 解压后，进入 `verid-0.1.0`，先运行 `python3 -I -B packaging/linux/install.py verify`，再按上文安装。运行 `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve`，在本机打开终端显示的链接。详见 [Linux 安装与数据管理](docs/LINUX.md)。
+
+## 比较修订与增量核验
+
+在“审计历史”展开较早的记录，点击“与当前修订比较”，查看原件、声明、复核范围及统计关系的变化。导出旧修订时只包含截至该事件的原件和批注，工作区不回退。两个时间点均按当前配方的兼容规则判断。
+
+以下示例使用新工作区的第一个合成研究，假设已完成一次复算。请按实际情况替换研究编号和该研究的事件编号，并使用新的输出文件名。
+
+```powershell
+py -3.12 -I -B -X utf8 launch.py compare --study 1 --at-revision 13
+py -3.12 -I -B -X utf8 launch.py export --study 1 --at-revision 13 --include-originals earlier.zip
+```
+
+先点“检查本地库”，编辑后可点“核验新增记录”。增量核验仅检查上次起点、整个工作区的新增事件及其引用对象。没有新事件的旧对象也可能损坏，重要操作前请做全量检查。每次导出仍会全库核验。
+
+从“关于 Verid”选择“手动检查更新”，只在单次同意后向 GitHub 请求公开版本信息。GitHub 可以看到连接 IP，应用不发送文件、凭据或研究数据。新版本需手动下载和核验，升级前先备份并停止程序。参见[更新说明](docs/UPDATES.md)、[版本记录](CHANGELOG.md)、[构建说明](docs/BUILD.md)和[性能测量](docs/PERFORMANCE.md)。
+
+开发期间在 Windows x64 和 WSL 内的 Ubuntu x86-64 实测了启动、审查和复算。升级演练限于同一版本。原生 Linux 桌面登录、Windows 10、ARM64 及不同正式版本间的迁移仍待验。
+
+## 使用边界
+
+只使用非敏感的合成材料或有明确公开许可的文件，禁止导入学生或私人资料。本地数据库未加密。服务只绑定回环地址，使用每次启动生成的专用凭证，无遥测和远程模型。操作系统和浏览器需要可信。
+
+CSV、XLSX、PNG、DOCX、PDF 支持[受限子集](docs/FORMATS.md)。单个文件最大 4 MiB，每批最多 8 份、合计 8 MiB，证据包上限为 64 MiB。预览文本无执行权限。仅声明为合成的表格可以运行[固定算法](docs/ANALYSIS.md)。公开许可资料仅供审阅。上传的代码、公式和宏均不会运行。
+
+value 列需要声明数值单位才能核对可比性，样本量独立计数。详见[量纲](docs/UNITS.md)、[已知答案基准](docs/BENCHMARK.md)、[交换规范](docs/INTERCHANGE.md)和[验证记录](docs/VERIFICATION.md)。单用户本地工具无法识别所有伪造或替代研究者判断。
+
+## 归属
+
+Verid 原创部分 © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com)。参见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和[软件物料清单](SBOM.json)。第三方材料保留原作者和对应许可。

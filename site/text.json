@@ -1,0 +1,274 @@
+{
+  "title": [
+    "可复现科研证据审查",
+    "Reproducible evidence review"
+  ],
+  "description": [
+    "用 Verid 在本机追溯报告声明、原始数据、分析代码与图表，复算双组均值差并记录人工审查。",
+    "Use Verid to trace a reported claim to the original observations, analysis code and figure. Recompute group means and document your review locally."
+  ],
+  "skip": [
+    "跳至正文",
+    "Skip to content"
+  ],
+  "nav": [
+    "页面导航",
+    "Page navigation"
+  ],
+  "nav_review": [
+    "合成案例",
+    "Case study"
+  ],
+  "nav_install": [
+    "安装指南",
+    "Installation"
+  ],
+  "nav_scope": [
+    "使用边界",
+    "Scope"
+  ],
+  "lang_short": [
+    "EN",
+    "中文"
+  ],
+  "lang_name": [
+    "Switch to English",
+    "切换至中文"
+  ],
+  "head_one": [
+    "从研究结论",
+    "Trace a claim"
+  ],
+  "head_two": [
+    "追到原始记录",
+    "back to its data"
+  ],
+  "end": [
+    "。",
+    "."
+  ],
+  "intro": [
+    "Verid 把报告中的数字连到原始数据、分析代码和运行结果。你可以在本机复算，逐条核对不一致的地方。",
+    "Check reported numbers against their source data on your computer. Verid keeps the code and run history with each comparison."
+  ],
+  "run": [
+    "在本机运行",
+    "Run locally"
+  ],
+  "view": [
+    "查看审查台",
+    "Explore the review"
+  ],
+  "case_label": [
+    "合成示例 · 双组测量",
+    "Synthetic study · Two groups"
+  ],
+  "download_csv": [
+    "下载合成观测表 observations.csv",
+    "Download synthetic data as observations.csv"
+  ],
+  "control": [
+    "对照组均值",
+    "Control mean"
+  ],
+  "treatment": [
+    "处理组均值",
+    "Treatment mean"
+  ],
+  "difference": [
+    "复算差值",
+    "Mean difference"
+  ],
+  "reported": [
+    "报告差值 3",
+    "Reported 3"
+  ],
+  "omit": [
+    "排除一条记录",
+    "Omit one row"
+  ],
+  "all_rows": [
+    "不排除",
+    "Keep all"
+  ],
+  "formula": [
+    "处理组均值减对照组均值",
+    "Treatment mean minus control mean"
+  ],
+  "accessible_data": [
+    "初始合成观测值。对照组 8、9、10、10、11、12。处理组 10、11、12、12、13、14。报告中的均值差为 3。",
+    "Initial synthetic observations. Control 8, 9, 10, 10, 11, 12. Treatment 10, 11, 12, 12, 13, 14. The reported mean difference is 3."
+  ],
+  "sensitivity": [
+    "上图演示逐一排除记录后的变化。差值范围为 1.6 至 2.4，仅描述数据对单条记录的敏感性。",
+    "In this example, omitting one row at a time gives differences from 1.6 to 2.4. This range measures sensitivity to a single observation."
+  ],
+  "full_image": [
+    "打开原图",
+    "View full image"
+  ],
+  "screen_alt": [
+    "Verid 双组测量复核的审查台。5 条声明中有 3 条冲突、2 条相符，独立校准记录缺失。",
+    "Verid review of two-group measurements. Three of five claims conflict, two match and the independent calibration file is missing."
+  ],
+  "caption": [
+    "审查台实景 · 合成数据",
+    "Review · Synthetic data"
+  ],
+  "claim_head": [
+    "回到报告第 2 段",
+    "Read paragraph 2"
+  ],
+  "claim_note": [
+    "report.docx 写的两组均值是 10 和 13。原始表中两组各有 6 条记录，合计 60 和 72，均值为 10 和 12。处理组减对照组，得到 2。",
+    "The report gives means of 10 and 13. The two groups each contain six observations, with totals of 60 and 72. Their means are 10 and 12. Subtracting control from treatment gives 2."
+  ],
+  "chart_head": [
+    "对照图中的数值",
+    "Check the figure by eye"
+  ],
+  "chart_body": [
+    "figure.png 中的处理组标为 13。这个数字来自样例中的人工标注，Verid 不做 OCR。图表和报告写得一致，仍可能同时出错。",
+    "The treatment bar in figure.png also says 13. This label comes from a supplied annotation. Check it by eye. Verid does not use OCR. A report and chart can share the same error."
+  ],
+  "missing_head": [
+    "保留缺失项",
+    "Keep the gap visible"
+  ],
+  "missing_body": [
+    "协议要求独立的 calibration.csv。修订声明会留下理由和历史，原件保持原样。只要校准记录还没补齐，审查就仍有未决项。",
+    "The protocol requires an independent calibration.csv. A revision records the reason and keeps the original intact. The missing calibration record still needs review."
+  ],
+  "follow": [
+    "在应用中打开“证据图”，可从声明定位到本次运行、代码、环境和输入行。",
+    "In the app, follow the evidence graph to inspect the run, code, environment and source rows behind a claim."
+  ],
+  "install_head": [
+    "在自己的电脑上复算",
+    "Recompute on your computer"
+  ],
+  "install_intro": [
+    "准备好文件即可离线使用。应用通过本机浏览器打开，数据保存在本地。无需账号或在线模型。",
+    "With the files on your computer, Verid works offline in a local browser. It stores data locally and requires no account or online model."
+  ],
+  "releases": [
+    "查看发行页",
+    "View releases"
+  ],
+  "code": [
+    "查看源码",
+    "Browse source"
+  ],
+  "verify": [
+    "按发行说明核对文件的 SHA-256，只运行可信版本。此版的文件解析和分析需要 64 位 Windows 或 Linux 的进程隔离功能。",
+    "Check the file’s SHA-256 against the release notes. Run only trusted copies. Parsing and analysis require process isolation on 64-bit Windows or Linux."
+  ],
+  "platform": [
+    "选择操作系统",
+    "Choose your operating system"
+  ],
+  "standalone": [
+    "Windows x64 独立版",
+    "Windows x64 standalone"
+  ],
+  "unzip": [
+    "将",
+    "Extract"
+  ],
+  "open": [
+    "解压到可写目录，启动",
+    "to a writable folder and open"
+  ],
+  "signed": [
+    "。内含 CPython，无需另装。Verid 启动器未签名。",
+    ". CPython is included. The Verid launcher is unsigned."
+  ],
+  "direct": [
+    "便携版或源码",
+    "Portable archive or source"
+  ],
+  "extract": [
+    "解压",
+    "Extract"
+  ],
+  "or_source": [
+    "，或打开源码目录。在含 launch.py 的目录用 CPython 3.11 或更高版本启动。Windows 命令以 Python 3.12 为例。",
+    " or use a source checkout. Run from the folder containing launch.py with CPython 3.11 or later. The Windows example uses Python 3.12."
+  ],
+  "wheel": [
+    "在虚拟环境中安装离线 wheel",
+    "Install the wheel in a virtual environment"
+  ],
+  "wheel_hint": [
+    "进入下载 wheel 的目录，用 CPython 3.11 或更高版本新建虚拟环境。",
+    "In the folder containing the wheel, create a new environment using CPython 3.11 or later."
+  ],
+  "copy": [
+    "复制命令",
+    "Copy commands"
+  ],
+  "copied": [
+    "已复制",
+    "Copied"
+  ],
+  "selected": [
+    "命令已选中，请手动复制。",
+    "Commands selected. Copy the text manually."
+  ],
+  "go": [
+    "首次启动会打开合成案例。选择“复算数据”，核对 observations.csv 后点“授权并复算”。请勿分享应用的本机链接。",
+    "The first launch opens the synthetic study. Choose Recompute, check observations.csv, then select Approve and run. Keep the private launch link to yourself."
+  ],
+  "scope_head": [
+    "复核者需要判断什么？",
+    "What still needs human judgment?"
+  ],
+  "material_head": [
+    "确认材料来源",
+    "Check permissions"
+  ],
+  "material": [
+    "仅使用合成材料或已核实公开许可的研究资料。请勿导入个人或学生档案。支持 CSV、XLSX、PNG、PDF、DOCX 的受限预览，单文件上限 4 MiB。",
+    "Use synthetic or openly licensed research materials with verified permission. Keep private and student records out. Limited previews support CSV, XLSX, PNG, PDF and DOCX up to 4 MiB per file."
+  ],
+  "process_head": [
+    "核对计算方法",
+    "Review the calculation"
+  ],
+  "process": [
+    "本版只对合成表格执行固定的双组均值差分析。每次都需要授权。受限子进程不运行附件代码，无法建立隔离时会停止。",
+    "This version runs a fixed two-group comparison on synthetic tables only. Each run needs approval. The restricted process never executes attachments. If isolation fails, the run stops."
+  ],
+  "archive_head": [
+    "审慎分享证据包",
+    "Inspect the evidence bundle"
+  ],
+  "archive": [
+    "导出的 ZIP 包含原件、批注和历史版本。分享前检查许可和敏感信息。数值相符无法证明实验真实、设计合理或存在因果关系。",
+    "The ZIP includes originals, notes and previous versions. Check permissions and sensitive content before sharing. Matching numbers cannot establish authenticity, study quality or causality."
+  ],
+  "back": [
+    "Verid · 返回页首",
+    "Verid · Back to top"
+  ],
+  "downloads": [
+    "合成案例原件",
+    "Synthetic source files"
+  ],
+  "mirror": [
+    "CSV 和 XLSX 记录相同的 12 个观测值。",
+    "The CSV and XLSX contain the same twelve observations."
+  ],
+  "question_one": [
+    "报告写 3，",
+    "Why does the report say 3 "
+  ],
+  "question_two": [
+    "为什么复算得 2？",
+    "when the data give 2?"
+  ],
+  "download_all": [
+    "全部下载 · ZIP",
+    "Download all · ZIP"
+  ]
+}

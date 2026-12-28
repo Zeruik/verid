@@ -1,0 +1,137 @@
+// Rendering primitives. Insert user values only through h() or textContent.
+export const $ = (s, root=document) => root.querySelector(s);
+export const h = value => String(value ?? '').replace(/[&<>"']/g, c => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[c]);
+export const ui = {
+  lang:sessionStorage.getItem('lang')||'zh',
+  theme:sessionStorage.getItem('theme')||'light',
+  tab:'review', filter:'all', claim:null, file:null, run:null, node:null, offset:0, auditOffset:0,
+  state:null, anchor:null, cache:new Map(), imageURLs:new Set(), epoch:0, busy:false
+};
+export const t = (zh,en) => ui.lang==='zh' ? zh : en;
+export const num = v => {
+  if(v===null||v===undefined) return '—';
+  const x=Number(v);
+  if(!Number.isFinite(x)) return '—';
+  if(x && (Math.abs(x)<0.000001 || Math.abs(x)>=1e9))return x.toExponential(4);
+  return new Intl.NumberFormat('en-US',{useGrouping:false,maximumFractionDigits:9}).format(x);
+};
+export const date = v => new Intl.DateTimeFormat(ui.lang==='zh'?'zh-CN':'en-GB',{
+  month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
+}).format(new Date(v));
+export const short = s => h(String(s).slice(0,10));
+export const size = n => n < 1024 ? n+' B' : (n/1024).toFixed(1)+' KB';
+export const item = (items,id) => items.find(i=>i.id===Number(id));
+export const picked = () => item(ui.state.claims,ui.claim) || ui.state.claims[0];
+export const active = () => ui.state.files.filter(f=>f.active);
+export const synthetic = () => active().filter(f=>f.origin==='synthetic' && f.table_sha256);
+export const unitLabel=u=>({unknown:t('单位未注明','Unspecified'),count:t('个数','Count'),'1':t('无量纲','Ratio')})[u]||h(u);
+export const conflict=c=>['unit_conflict','conflict'].includes(c.status);
+export function labelMetric(key){
+  return ({
+    difference:t('组间差值','Mean difference'),control_mean:t('对照组均值','Control mean'),
+    treatment_mean:t('处理组均值','Treatment mean'),control_n:t('对照组样本量','Control count'),
+    treatment_n:t('处理组样本量','Treatment count')
+  })[key]||h(key);
+}
+export function title(c){
+  if(c.history[0].method!=='fixture'||ui.lang==='en')return h(c.title);
+  return h(({'Reported difference':'报告中的组间差值','Figure · treatment':'图 1 的处理组均值',
+    'Reported control':'报告中的对照组均值','Reported treatment':'报告中的处理组均值',
+    'Figure · control':'图 1 的对照组均值'})[c.title]||c.title);
+}
+export const studyName = s => s.demo && s.name==='Two-group measurements' ?
+  t('双组测量复核','Two-group measurements') : h(s.name);
+export const fileIcon = f => ({csv:'table',xlsx:'table',pdf:'file',docx:'file',png:'image'})[f?.kind]||'file';
+const paths={
+  review:'M5 4h14v16H5z M8 9l1.5 1.5L12 8 M14 9h2 M8 15l1.5 1.5L12 14 M14 15h2',
+  folder:'M3 6q0-2 2-2h5l2 3h7q2 0 2 2v9q0 2-2 2H5q-2 0-2-2z M3 10h18',
+  graph:'M9 5H4v5h5z M20 14h-5v5h5z M6.5 10v4a3 3 0 003 3H15 M17 14v-4a3 3 0 00-3-3H9',
+  run:'M7 4l12 8-12 8z',
+  activity:'M2 12h5l3-8 4 16 3-8h5',
+  clock:'M3 10a9 9 0 119 11 9 9 0 01-8-5 M3 5v5h5 M12 7v5l3 2',
+  lock:'M6 10h12q1 0 1 1v9H5v-9q0-1 1-1 M8 10V7a4 4 0 018 0v3 M12 14v2',
+  sun:'M16 12a4 4 0 11-8 0 4 4 0 118 0 M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+  moon:'M20 15A9 9 0 019 4a9 9 0 1011 11Z',
+  help:'M21 12a9 9 0 11-18 0 9 9 0 0118 0M9.5 9a2.5 2.5 0 114.1 2c-1.1.8-1.6 1-1.6 2.5M12 17h.01',
+  down:'M6 9l6 6 6-6', right:'M9 6l6 6-6 6', left:'M15 6l-6 6 6 6',
+  plus:'M12 5v14M5 12h14', close:'M6 6l12 12M6 18L18 6',
+  upload:'M4 15v5h16v-5M12 16V4M7 9l5-5 5 5', download:'M4 15v5h16v-5M12 4v12M7 11l5 5 5-5',
+  file:'M5 3h9l5 5v13H5zM14 3v6h5M8 12h8M8 16h6',
+  image:'M4 4h16v16H4zM4 16l5-5 5 5 2-2 4 4M16.5 8.5a1.5 1.5 0 11-3 0 1.5 1.5 0 113 0',
+  table:'M4 4h16v16H4zM4 9h16M4 14h16M10 9v11',
+  arrow:'M3 12h17m-6-6 6 6-6 6', external:'M14 4h6v6M20 4L9 15M18 14v6H4V6h6',
+  check:'M4 12l5 5L20 6', alert:'M12 3L2 20h20ZM12 9v4m0 3h.01',
+  note:'M4 4h16v12H9l-5 4zM8 8h8M8 12h5',
+  edit:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
+  undo:'M4 5v6h6M4 11l3-3a8 8 0 11-1 10',
+  compare:'M9 6h11l-3-3M20 6l-3 3M15 18H4l3-3M4 18l3 3',
+  code:'M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16',
+  stack:'M12 3L2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  shield:'M12 3l8 3v5q0 6-8 10-8-4-8-10V6zM8 12l3 3 5-6',
+  dot:'M19 12a7 7 0 11-14 0 7 7 0 0114 0',
+  search:'M17 10a7 7 0 11-14 0 7 7 0 0114 0m-2 5 6 6',
+  link:'M9 15l6-6M12 6l2-2a4.25 4.25 0 016 6l-3 3M12 18l-2 2a4.25 4.25 0 01-6-6l3-3',
+  refresh:'M4 5v5h5M4 10a8 8 0 0115-2M20 19v-5h-5M20 14a8 8 0 01-15 2'
+};
+export function icon(name,n=18){
+  return '<svg class="ic" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[name]||paths.dot)+'"/></svg>';
+}
+export function btn(action,text,ico='',kind='',attrs=''){
+  return '<button type="button" class="btn '+kind+'" data-action="'+action+'" '+attrs+'>'+(ico?icon(ico):'')+text+'</button>';
+}
+export function tool(action,text,ico,attrs=''){
+  return btn(action,'',ico,'icon-btn','aria-label="'+h(text)+'" title="'+h(text)+'" '+attrs);
+}
+export const idAttr = v => 'data-id="'+h(v)+'"';
+export function statusLabel(k){
+  return ({
+    ambiguous:t('多条待核','Ambiguous'),unknown:t('单位未明','Unknown unit'),incompatible:t('量纲不符','Incompatible'),
+    unit_unknown:t('单位未明','Unknown unit'),unit_conflict:t('单位冲突','Unit conflict'),
+    conflict:t('冲突','Conflict'), match:t('相符','Match'), stale:t('待重算','Outdated'),
+    source_changed:t('来源已变','Changed source'), missing:t('缺失','Missing'),
+    unverified:t('未核实','Unchecked'), present:t('已找到','Located'),
+    contested:t('存疑','Contested'), reviewed:t('已复核','Reviewed'),open:t('待复核','Open'),
+    synthetic:t('合成','Synthetic'),public:t('公开许可','Open license')
+  })[k]||h(k);
+}
+export const badge = k => '<span class="badge '+h(k)+'"><i></i>'+statusLabel(k)+'</span>';
+export const count = (a,key) => a.filter(c=>c.status===key).length;
+export const noWrite = () => ui.state.readonly?' disabled':'';
+export function errorMessage(code){
+  return ({
+    unauthorized:t('链接已失效。请从本次启动窗口重新打开专用链接。','Session expired. Open the private link from this launch.'),
+    revision_changed:t('其他窗口已修改本项目。请刷新后再操作。','This study changed in another tab. Refresh before continuing.'),
+    read_only:t('当前为只读会话。','This session is read-only.'),
+    document_rejected:t('文件未通过受限解析。请检查格式、大小、公式和外部链接。整批均未写入。','Import refused. Check file type, size, formulas and external links. Nothing in this batch was saved.'),
+    invalid_unit:t('不支持该单位。','Unsupported unit.'),
+    invalid_name:t('文件名必须安全且不含路径。','Use a safe filename without a path.'),
+    license_required:t('请确认材料来源与许可，公开材料需填写不含参数的 HTTPS 来源。','Confirm provenance. Licensed sources need a public HTTPS URL without query parameters.'),
+    invalid_number:t('请填写有效数字。计数必须为非负整数，容差不能为负。','Enter a valid value. Counts must be whole and tolerance nonnegative.'),
+    invalid_text:t('文字不能为空，也不能包含换行或隐藏字符。','Enter single-line text without hidden characters.'),
+    no_changes:t('本次没有修改。','Nothing changed.'),
+    anchor_mismatch:t('上次核验的摘要未在此库匹配。请停止写入，检查可信备份并做全库核验。','Previous anchor does not match. Pause writes, inspect a trusted backup and run a full check.'),
+    bad_anchor:t('核验起点无效。请先做全库核验。','Invalid checkpoint. Run a full ledger check first.'),
+    unknown_revision:t('此修订不属于当前研究。请刷新历史。','Revision not found in this study. Refresh the history.'),
+    no_study:t('找不到研究项目，请刷新。','Study not found. Refresh the page.'),
+    synthetic_only:t('只允许复算合成数据。','Only synthetic inputs can be analyzed.'),
+    table_required:t('请选择表格原件。','Choose a table.'),
+    duplicate_name:t('已存在同名材料或相同关系。','Duplicate filename or existing relationship.'),
+    consent_required:t('本次操作需要明确授权。','This action requires explicit approval.'),
+    upload_limit:t('每个文件最大 4 MiB，单批最多 8 个且合计不超过 8 MiB。','Up to eight files, 4 MiB each and 8 MiB total.'),
+    export_limit:t('此次操作会使证据包超过 64 MiB，已取消写入。请新建研究保存后续材料。','This would exceed 64 MiB. No changes saved. Start another study for new files.'),
+    busy:t('另一个操作正在执行，请稍后再试。','Another operation is in progress. Try again shortly.'),
+    network:t('本地服务未响应，请检查启动窗口。','The local server is unavailable. Check the launcher.'),
+    invalid_header:t('表头需按顺序为 sample_id,group,value,batch。','Expected sample_id,group,value,batch in that order.'),
+    invalid_shape:t('至少需要两条记录和四列文本。','Expected at least two records and four columns.'),
+    invalid_value:t('数值不符合配方要求。','Invalid measurement.'),
+    duplicate_id:t('样本编号重复。','Duplicate sample ID.'),
+    missing_group:t('需要对照组和处理组。','Both control and treatment groups are required.'),
+    invalid_group:t('分组必须是 control 或 treatment。','Groups must be control or treatment.'),
+    isolation_unavailable:t('未能建立隔离环境，已停止执行。','Worker restrictions unavailable. Run stopped.'),
+    worker_failed:t('计算进程未成功，结果未写入。','The analysis worker did not complete.'),
+    invalid_upload:t('请选择材料后再导入。','Select a file to import.'),
+    internal_error:t('本地操作未完成。请检查数据目录和完整性。','Local operation failed. Check storage and integrity.')
+  })[code]||t('操作未完成 · ','Operation failed · ')+String(code);
+}

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320" role="img" aria-labelledby="title">
+  <title id="title">Verid · TechABJ</title>
+  <rect width="1280" height="320" fill="#292552"/>
+  <g transform="translate(102 58) scale(1.4)" fill="#F5F3ED" fill-rule="evenodd">
+    <path d="M0 4H43V8L33 10Q30 11 32 16L57 78L80 17Q82 11 76 10L67 8V4H101V8L98 9Q91 10 88 17L54 101H47L12 17Q9 10 4 9L0 8Z"/>
+    <path transform="translate(86)" d="M31 32C49 32 58 44 58 63H17C17 81 25 92 39 92Q49 92 56 84L59 87Q50 102 31 102C13 102 0 89 0 68C0 47 13 32 31 32ZM17 58H42C42 44 39 37 30 37C23 37 18 45 17 58Z"/>
+    <path transform="translate(150)" d="M0 100V96L5 95Q10 94 10 89V49Q10 45 6 44L0 42V39L23 32H26V47Q34 32 45 32Q54 32 54 40Q54 48 47 49C41 50 40 44 36 44Q31 44 26 53V89Q26 94 32 95L40 96V100Z"/>
+    <path transform="translate(208)" d="M0 100V96L5 95Q10 94 10 88V49Q10 45 6 44L0 42V39L23 32H26V88Q26 94 31 95L36 96V100ZM18 3A9 9 0 1 0 18 21A9 9 0 1 0 18 3Z"/>
+    <path transform="translate(250)" d="M50 94Q41 102 29 102C12 102 0 89 0 70C0 47 14 32 37 32Q44 32 50 34V16Q50 11 45 10L38 9V5L63 0H66V85Q66 91 70 91L76 92V96L53 102H50ZM50 88V50Q48 37 36 37C25 37 18 48 18 66C18 85 26 94 36 94Q44 94 50 88Z"/>
+  </g>
+  <path d="M106 244L335 244" stroke="#F5F3ED" stroke-width="1.5" opacity="0.35"/>
+  <g transform="translate(364 229) scale(1.38)" fill="none" stroke="#E7B86D" stroke-width="2.6" stroke-linejoin="round">
+    <path d="M0 1.5H17M8.5 1.5V22"/>
+    <path d="M34 19Q32 21.5 28.5 21.5C24.5 21.5 22 18.5 22 14C22 9.5 24.5 6.5 28.5 6.5C32.5 6.5 34.5 9.5 34.5 13.5H22"/>
+    <path d="M53.5 9.5C52.5 7.5 51 6.5 48.5 6.5C44.5 6.5 42 9.5 42 14S44.5 21.5 48.5 21.5Q52 21.5 53.5 18.5"/>
+    <path d="M61 0V22M61 12.5C61 9 63.5 6.5 67 6.5S72 8.5 72 12V22"/>
+    <path d="M80 22L88 1.5H89.5L97.5 22M82.5 15.5H95"/>
+    <path d="M106 1.5V20.5H113.5C122.5 20.5 122 10.5 113 10.5H106H112C121 10.5 120.5 1.5 112.5 1.5Z"/>
+    <path d="M139 0V15C139 19 136.5 21 133 21Q128 21 127 16"/>
+  </g>
+  <g transform="translate(832 32) scale(4)">
+    <g stroke="#F5F3ED" stroke-width=".3" stroke-opacity=".29">
+      <path d="M-10 -11L39 87"/>
+      <path d="M6 -11L55 87"/>
+      <path d="M11 -11L60 87"/>
+      <path d="M21 -11L70 87"/>
+      <path d="M9 87L58 -11"/>
+      <path d="M22 87L71 -11"/>
+      <path d="M-27 11L115 11"/>
+      <path d="M-27 61L115 61"/>
+      <path d="M-27 41L115 41"/>
+      <path d="M1 15L115 15"/>
+      <path d="M32 -11L32 87"/>
+      <path d="M51 -11L51 87"/>
+      <path d="M1 -11L1 87"/>
+      <path d="M62 -11L62 87"/>
+    </g>
+    <g fill="none" stroke="#F5F3ED" stroke-width=".25" stroke-opacity=".22">
+      <circle cx="51" cy="15" r="48"/>
+      <circle cx="51" cy="15" r="32"/>
+      <circle cx="51" cy="15" r="22"/>
+      <circle cx="51" cy="15" r="11"/>
+      <circle cx="51" cy="15" r="5"/>
+    </g>
+    <g fill="#292552" stroke="#E7B86D" stroke-width=".45" opacity=".85">
+      <circle cx="1" cy="41" r="1.15"/>
+      <circle cx="1" cy="61" r="1.15"/>
+      <circle cx="51" cy="41" r="1.15"/>
+      <circle cx="62" cy="61" r="1.15"/>
+    </g>
+    <path fill="#F5F3ED" d="M1 11 17 11 32 41 42 21 55 21 35 61 26 61ZM22 11 32 11 37 21 32 31Z"/>
+    <circle cx="51" cy="15" r="8" fill="none" stroke="#E7B86D" stroke-width="6"/>
+  </g>
+</svg>
