@@ -6,12 +6,13 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import stat
 import sys
 import threading
 import webbrowser
 
 from . import __version__
-from .bundle import verify_bundle
+from .bundle import Receipt, verify_bundle
 from .ledger import Ledger, Problem, sha
 from .server import LocalServer
 from .service import MAX_EXPORT, initialize, perform
@@ -59,6 +60,8 @@ def parser():
         if name == "export":
             sub.add_argument("--include-originals", action="store_true", required=True)
         if name == "verify":
+            sub.add_argument("--receipt", action="store_true", help="Include local phase timings and safe error codes")
+            sub.add_argument("--expect-sha256", help="Require this independently obtained archive digest before parsing")
             mode = sub.add_mutually_exclusive_group()
             mode.add_argument("--replay", action="store_true", help="Approve replay of every run, require matching code")
             mode.add_argument("--replay-compatible", action="store_true",
@@ -81,10 +84,36 @@ def execute(args):
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)
     if args.command == "verify":
-        if args.source.stat().st_size > MAX_EXPORT + 2 * 1024 * 1024:
-            raise Problem("bundle_too_large")
-        return verify_bundle(args.source.read_bytes(), replay=args.replay or args.replay_compatible,
-                             compatible=args.replay_compatible)
+        trace = args.trace = Receipt()
+        trace.mark("read")
+        limit = MAX_EXPORT + 2 * 1024 * 1024
+        try:
+            info = args.source.lstat()
+            if (not stat.S_ISREG(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400):
+                raise Problem("archive_not_regular")
+            if info.st_size > limit:
+                raise Problem("bundle_too_large")
+            with args.source.open("rb") as stream:
+                opened = os.fstat(stream.fileno())
+                if not os.path.samestat(info, opened):
+                    raise Problem("archive_changed")
+                raw = stream.read(limit + 1)
+                after = os.fstat(stream.fileno())
+            if (len(raw) != info.st_size or after.st_size != len(raw)
+                    or info.st_mtime_ns != after.st_mtime_ns or not os.path.samestat(after, args.source.lstat())):
+                raise Problem("archive_changed")
+        except FileNotFoundError as exc:
+            raise Problem("archive_missing") from exc
+        except PermissionError as exc:
+            raise Problem("archive_access_denied") from exc
+        except OSError as exc:
+            raise Problem("archive_read_failed") from exc
+        result = verify_bundle(raw, replay=args.replay or args.replay_compatible,
+                               compatible=args.replay_compatible, receipt=trace,
+                               expected_sha256=args.expect_sha256)
+        if args.receipt:
+            result["receipt"] = trace.summary()
+        return result
     path = args.data_dir.absolute() / "verid.sqlite3"
     if args.command == "serve":
         if not 0 <= args.port <= 65535:
@@ -158,7 +187,10 @@ def main(argv=None):
         return 0
     except (Problem, OSError, sqlite3.Error, ValueError, webbrowser.Error) as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
-        print(f"Verid · {code}", file=sys.stderr)
+        if getattr(args, "receipt", False) and hasattr(args, "trace"):
+            print(json.dumps(args.trace.summary(code), sort_keys=True), file=sys.stderr)
+        else:
+            print(f"Verid · {code}", file=sys.stderr)
         return 2
 
 

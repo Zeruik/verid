@@ -167,3 +167,103 @@ class Integrity(unittest.TestCase):
                 self.assertEqual(data["incompatible_ids"], [self.state["runs"][0]["id"]])
                 self.assertEqual(data["replayed"], 0)
         self.assertEqual(verify_bundle(self.raw, replay=True)["replayed"], 1)
+
+    def test_real_process_failure_receipts(self):
+        import subprocess
+        import sys
+        from verid.bundle import Receipt
+        from verid import formats
+        runner = subprocess.run
+        with patch("verid.analysis.run_analysis", side_effect=AssertionError):
+            for fault, expected in (("timeout", "parser_timeout"), ("exit", "parser_unavailable"),
+                                    ("spawn", "parser_start_failed")):
+                def worker(*args, **kwargs):
+                    if fault == "spawn":
+                        raise PermissionError("private input")
+                    program = "import time; time.sleep(2)" if fault == "timeout" else "raise SystemExit(19)"
+                    return runner([sys.executable, "-I", "-B", "-S", "-c", program],
+                                  capture_output=True, env=kwargs["env"], timeout=0.01 if fault == "timeout" else 30)
+                trace = Receipt()
+                with patch.object(formats.subprocess, "run", side_effect=worker) as process:
+                    with self.assertRaisesRegex(Problem, expected):
+                        verify_bundle(self.raw, replay=True, receipt=trace)
+                    self.assertEqual(process.call_count, 1)
+                self.assertEqual(trace.summary()["status"], expected)
+                self.assertEqual(trace.summary()["steps"][-1]["phase"], "parse")
+                self.assertEqual(trace.steps[-1]["id"], 2)
+
+    def test_cli_diagnostic_scope_and_identity(self):
+        import contextlib
+        from verid.__main__ import main
+        archive = self.root / "not-to-disclose.zip"
+        archive.write_bytes(self.raw)
+        def invoke(target, digest):
+            err, out = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+                status = main(["verify", str(target), "--receipt", "--expect-sha256", digest, "--replay"])
+            self.assertNotIn(str(self.root), out.getvalue()+err.getvalue())
+            self.assertNotIn(archive.name, out.getvalue()+err.getvalue())
+            self.assertFalse(out.getvalue() and err.getvalue())
+            return status, json.loads(err.getvalue() or out.getvalue())
+        with patch("verid.formats.parse_document", side_effect=AssertionError):
+            with patch("verid.analysis.run_analysis", side_effect=AssertionError):
+                rc, fail = invoke(self.root/"absent.zip", sha(self.raw))
+                self.assertEqual((rc, fail["status"]), (2, "archive_missing"))
+                self.assertEqual(fail["steps"][-1]["phase"], "read")
+                rc, fail = invoke(archive, "a"*64)
+                self.assertEqual((rc, fail["status"]), (2, "archive_identity_mismatch"))
+                self.assertEqual(fail["steps"][-1]["phase"], "identity")
+                with patch("pathlib.Path.open", side_effect=PermissionError("not-to-disclose.zip")):
+                    self.assertEqual(invoke(archive, sha(self.raw))[1]["status"], "archive_access_denied")
+        rc, result = invoke(archive, sha(self.raw).upper())
+        self.assertEqual(rc, 0)
+        steps = result["receipt"]["steps"]
+        self.assertTrue(all(s["status"] == "ok" and s["ms"] >= 0 for s in steps))
+        self.assertEqual([s["phase"] for s in steps[-5:]],
+                         ["numeric", "chart", "render", "compatibility", "replay"])
+        self.assertEqual(result["replayed_ids"], [steps[-1]["id"]])
+        self.assertEqual(archive.read_bytes(), self.raw)
+
+    def test_replay_diagnostics_never_imply_a_completed_run(self):
+        import subprocess
+        import sys
+        from verid.analysis import AnalysisError
+        from verid.bundle import Receipt
+        from verid import analysis
+        worker = analysis.run_analysis
+        runner = subprocess.run
+        # Skip only repeated parser startup in this fault test, using previews
+        # verified in the real CLI case. The production path has no fault options.
+        previews = {f["name"]: json.loads(self.parts[f"previews/{f['id']}.json"])
+                    for f in self.state["files"]}
+        def parse(name, raw):
+            return previews[name]
+        with patch("verid.formats.parse_document", side_effect=parse):
+            for fault, expected in (("timeout", "replay_timeout"), ("exit", "replay_worker_failed"),
+                                    ("guard", "replay_isolation_unavailable"), ("spawn", "replay_start_failed")):
+                def invoke(table, approved):
+                    if fault == "guard":
+                        raise AnalysisError("isolation_unavailable")
+                    def probe(*args, **kwargs):
+                        if fault == "spawn":
+                            raise OSError("sensitive location")
+                        program = "import time; time.sleep(2)" if fault == "timeout" else "raise SystemExit(19)"
+                        return runner([sys.executable, "-I", "-B", "-S", "-c", program],
+                                      capture_output=True, env=kwargs["env"],
+                                      timeout=0.01 if fault == "timeout" else 30)
+                    with patch.object(subprocess, "run", side_effect=probe):
+                        return worker(table, approved=approved)
+                trace = Receipt()
+                with patch.object(analysis, "run_analysis", side_effect=invoke) as engine:
+                    with self.assertRaisesRegex(Problem, expected):
+                        verify_bundle(self.raw, replay=True, receipt=trace)
+                    self.assertEqual(engine.call_count, 1)
+                self.assertEqual(trace.summary()["status"], expected)
+                last = trace.summary()["steps"][-1]
+                self.assertEqual((last["phase"], last["id"]), ("replay", self.state["runs"][0]["id"]))
+            with patch("verid.analysis.run_analysis", side_effect=AssertionError):
+                with patch("verid.bundle.html_report", return_value=b"changed"):
+                    trace = Receipt()
+                    with self.assertRaisesRegex(Problem, "report_mismatch"):
+                        verify_bundle(self.raw, replay=True, receipt=trace)
+                    self.assertEqual(trace.steps[-1]["phase"], "render")

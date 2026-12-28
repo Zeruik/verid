@@ -30,3 +30,44 @@ jobs:
         run: python -I -B -X utf8 tools/test_linux_install.py
       - if: runner.os == 'Linux'
         run: python -I -B -X utf8 tools/test_linux_install.py --archive
+      - name: Exercise a headed Chrome window on virtual X11
+        if: matrix.os == 'ubuntu-24.04'
+        timeout-minutes: 6
+        shell: bash
+        env:
+          VERID_HEADED: '1'
+          XDG_SESSION_TYPE: x11
+        run: |
+          set -euo pipefail
+          for tool in node google-chrome xvfb-run Xvfb xauth; do
+            command -v "$tool"
+          done
+          node --version
+          node -e 'if (Number(process.versions.node.split(".")[0]) < 22 || !globalThis.WebSocket) process.exit(1)'
+          google-chrome --version
+          export VERID_BROWSER="$(command -v google-chrome)"
+          export VERID_PYTHON="$(command -v python)"
+          xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/browser-test.mjs
+
+  linux-arm64:
+    name: Ubuntu 24.04 ARM64 core and installed entry
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Confirm the native Linux ABI and preinstalled interpreter
+        run: |
+          uname -m
+          python3 --version
+          python3 -I -B -c 'import os, sys, struct; assert os.uname().machine == "aarch64" and sys.byteorder == "little" and struct.calcsize("P") == 8 and sys.version_info >= (3, 11)'
+      - run: python3 -B -X utf8 -W error -m unittest discover
+      - run: python3 -I -B -X utf8 tools/build.py
+      - run: python3 -B -X utf8 tools/benchmark.py --approve --summary
+      - run: python3 -I -B -X utf8 launch.py sample .work/sample.zip --data-dir .work/approved --approve
+      - run: python3 -I -B -X utf8 launch.py verify .work/sample.zip --replay
+      - run: python3 -I -B -X utf8 tools/interop_check.py .work/sample.zip
+      - run: python3 -I -B -X utf8 tools/test_linux_install.py
+      - run: python3 -I -B -X utf8 tools/test_linux_install.py --archive

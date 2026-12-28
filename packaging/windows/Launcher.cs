@@ -139,7 +139,7 @@ namespace VeridDesktop
                 }
                 string output;
                 int exit=Common.Invoke(app,argv.ToArray(),out output);
-                Console.Write(output);
+                if(exit==0)Console.Write(output);else Console.Error.Write(output);
                 return exit;
             }
             catch(Exception e)

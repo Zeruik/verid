@@ -53,7 +53,9 @@ async function launchServer(readonly=false){
 }
 
 async function connect(){
-  edge=spawn(browser,['--headless=new','--no-first-run','--no-default-browser-check','--disable-sync',
+  const headed=process.env.VERID_HEADED==='1';
+  if(headed&&(process.platform!=='linux'||!process.env.DISPLAY))throw new Error('Use an isolated X11 display');
+  edge=spawn(browser,[...(headed?['--ozone-platform=x11']:['--headless=new']),'--no-first-run','--no-default-browser-check','--disable-sync',
     '--disable-background-networking','--disable-extensions','--disable-component-update','--disable-default-apps',
     '--disable-features=msEdgeFirstRunExperience,msEdgeShoppingAssistant','--disable-gpu',
     '--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+profile,

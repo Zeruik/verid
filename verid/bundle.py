@@ -5,6 +5,8 @@ import io
 import json
 import re
 import struct
+import subprocess
+import time
 import zipfile
 
 from . import __version__
@@ -172,11 +174,40 @@ def _check_events(events):
     return True
 
 
-def _verify(raw, replay, compatible):
-    from .analysis import code_digest, run_analysis
-    from .formats import parse_document, parser_sources
+class Receipt:
+    """Optional, per-invocation diagnostics. Never serialize paths or child output."""
+    def __init__(self):
+        self.steps = []
+        self.started = time.monotonic_ns()
+        self.archive = None
 
+    def mark(self, phase, item=None):
+        self.finish()
+        self.started = time.monotonic_ns()
+        step = {"phase": phase}
+        if type(item) is int:
+            step["id"] = item
+        self.steps.append(step)
+
+    def finish(self, error=None):
+        if self.steps and "ms" not in self.steps[-1]:
+            step = self.steps[-1]
+            step["ms"] = (time.monotonic_ns() - self.started) // 1_000_000
+            step["status"] = error or "ok"
+
+    def summary(self, error=None):
+        self.finish(error)
+        return dict(format="verid-check/1", archive_sha256=self.archive, steps=self.steps,
+                    status=error or (self.steps[-1]["status"] if self.steps else "ok"))
+
+
+def _verify(raw, replay, compatible, trace):
+    from .analysis import AnalysisError, code_digest, run_analysis
+    from .formats import DocumentError, _ISOLATION, parse_document, parser_sources
+
+    trace.mark("container")
     parts = _members(raw)
+    trace.mark("manifest")
     manifest = json.loads(parts["manifest.json"])
     expect(manifest["format"] == FORMAT and manifest["version"] == __version__, "bundle_version")
     expect(set(manifest["files"]) == set(parts) - {"manifest.json"})
@@ -186,12 +217,14 @@ def _verify(raw, replay, compatible):
         key = sha(data)
         expect(key == info["sha256"] and info["size"] == len(data), "checksum_mismatch")
         objects[key] = data
+    trace.mark("ledger")
     events = json.loads(parts["events.json"])
     expect(canonical(events) == parts["events.json"])
     _check_events(events)
     state = json.loads(parts["evidence.json"])
     expect(len(state["files"]) <= MAX_FILES and len(state["runs"]) <= MAX_RUNS
            and len(state["claims"]) <= MAX_CLAIMS)
+    trace.mark("graph")
     rebuilt = project(events, state["recipe_sha256"])
     expect(canonical(rebuilt) == parts["evidence.json"], "graph_mismatch")
     ids = {n["id"] for n in state["graph"]["nodes"]}
@@ -202,6 +235,7 @@ def _verify(raw, replay, compatible):
     historical_parsers = []
     parser_sha = source_hash(parser_sources())
     for f in state["files"]:
+        trace.mark("original", f["id"])
         raw_file = parts[original(f)]
         expect(len(raw_file) == f["size"] and sha(raw_file) == f["objects"]["original"])
         stored = parts[f"previews/{f['id']}.json"]
@@ -209,7 +243,19 @@ def _verify(raw, replay, compatible):
         if f["parser_sha256"] != parser_sha:
             historical_parsers.append(f["id"])
         else:
-            expect(canonical(parse_document(f["name"], raw_file)) == stored, "preview_mismatch")
+            trace.mark("parse", f["id"])
+            try:
+                preview = parse_document(f["name"], raw_file)
+            except DocumentError as exc:
+                cause = exc.__context__
+                if isinstance(cause, subprocess.TimeoutExpired):
+                    raise Problem("parser_timeout", 503) from exc
+                if isinstance(cause, OSError):
+                    raise Problem("parser_start_failed", 503) from exc
+                if str(exc) == _ISOLATION:
+                    raise Problem("parser_unavailable", 503) from exc
+                raise Problem("parser_rejected", 409) from exc
+            expect(canonical(preview) == stored, "preview_mismatch")
         expect(parsed["kind"] == f["kind"] and parsed["metadata"] == f["metadata"]
                and parsed["warnings"] == f["warnings"] and type(parsed["table"]) is list
                and max(len(parsed["table"])-1, 0) == f["rows"])
@@ -219,11 +265,13 @@ def _verify(raw, replay, compatible):
             tables[f["id"]] = parsed["table"]
     replayed, skipped, approved = [], [], []
     for r in state["runs"]:
+        trace.mark("numeric", r["id"])
         file = find(state["files"], r["file"])
         expect(file["origin"] == "synthetic" and file["objects"]["original"] == r["raw_sha256"])
         result, refs, table = r["result"], r["objects"], tables[r["file"]]
         output = check_result(table, result)
         expect(objects[refs["output"]] == canonical(output), "output_mismatch")
+        trace.mark("chart", r["id"])
         expect(objects[refs["chart"]] == chart(result), "chart_mismatch")
         expect(objects[refs["environment"]] == canonical(result["environment"]), "environment_mismatch")
         if replay:
@@ -233,16 +281,24 @@ def _verify(raw, replay, compatible):
                 approved.append((r["id"], table, result["output_sha256"]))
     # Reject any inconsistency in the entire snapshot before running even a trusted
     # local recipe. A strict multi-run replay is all-or-nothing for compatibility.
+    trace.mark("render")
     expect(parts == _payload(rebuilt, events, objects.__getitem__), "report_mismatch")
+    trace.mark("compatibility")
     if skipped and not compatible:
         raise Problem("code_mismatch", 409)
     for rid, table, output_sha in approved:
-        repeated = run_analysis(table, approved=True)
+        trace.mark("replay", rid)
+        try:
+            repeated = run_analysis(table, approved=True)
+        except AnalysisError as exc:
+            code = "start_failed" if isinstance(exc.__context__, OSError) else exc.code
+            raise Problem("replay_" + code, 503) from exc
         expect(output_sha == repeated["output_sha256"], "replay_mismatch")
         replayed.append(rid)
     gaps = {group: sum(x["status"] == "missing" for x in state[group])
             for group in ("claims", "requirements", "mirrors")}
-    return dict(archive_sha256=sha(raw), members=len(parts), objects=len(objects),
+    trace.finish()
+    return dict(archive_sha256=trace.archive, members=len(parts), objects=len(objects),
                 originals=len(state["files"]), claims=len(state["claims"]),
                 conflicts=sum(c["status"] in ("conflict", "unit_conflict") for c in state["claims"]),
                 unit_conflicts=sum(c["status"] == "unit_conflict" for c in state["claims"]),
@@ -253,11 +309,20 @@ def _verify(raw, replay, compatible):
                 graph_edges=len(state["graph"]["links"]), report_rebuilt=True)
 
 
-def verify_bundle(raw, *, replay=False, compatible=False):
+def verify_bundle(raw, *, replay=False, compatible=False, receipt=None, expected_sha256=None):
+    trace = receipt if receipt is not None else Receipt()
     try:
-        return _verify(raw, replay is True, compatible is True)
-    except Problem:
+        trace.mark("identity")
+        expect(type(raw) is bytes and len(raw) <= MAX_EXPORT + 2 * 1024 * 1024)
+        trace.archive = sha(raw)
+        if expected_sha256 is not None:
+            expect(type(expected_sha256) is str and re.fullmatch("[0-9a-fA-F]{64}", expected_sha256)
+                   and trace.archive == expected_sha256.lower(), "archive_identity_mismatch")
+        return _verify(raw, replay is True, compatible is True, trace)
+    except Problem as exc:
+        trace.finish(exc.code)
         raise
     except (ValueError, KeyError, IndexError, TypeError, ArithmeticError, AttributeError, OSError,
             RuntimeError, RecursionError, zipfile.BadZipFile, EOFError) as exc:
+        trace.finish("bundle_invalid")
         raise Problem("bundle_invalid", 409) from exc

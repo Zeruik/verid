@@ -263,7 +263,7 @@ namespace VeridDesktop
                 if(!process.WaitForExit(240000))
                 {
                     process.Kill();
-                    throw new InvalidOperationException("Verid operation timed out");
+                    throw new TimeoutException("Verid operation timed out");
                 }
                 output=stdout.Result+stderr.Result;
                 return process.ExitCode;

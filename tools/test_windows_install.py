@@ -6,6 +6,7 @@ import http.client
 import json
 from pathlib import Path
 import queue
+import re
 import subprocess
 import threading
 from urllib.parse import urlsplit
@@ -19,8 +20,14 @@ def call(*args, ok=True):
     options = dict(cwd=ROOT, timeout=260, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
     result = subprocess.run(list(map(str, args)), **options)
     if (result.returncode == 0) != ok:
-        raise RuntimeError(f"Unexpected return code {result.returncode} for {args[1]} · " +
-                           result.stderr.decode("utf-8", "replace")[:180])
+        # Older launchers merged stderr into stdout. Never print a raw stream,
+        # even on failure, as it can include a workspace path or a private link.
+        codes = []
+        for name, raw in (("stderr", result.stderr), ("stdout", result.stdout)):
+            match = re.fullmatch(rb"Verid [^\r\n]{1,4} ([A-Za-z_0-9]{1,64})", raw.strip())
+            if match:
+                codes.append(name + "=" + match[1].decode("ascii"))
+        raise RuntimeError(f"Unexpected exit {result.returncode} " + " ".join(codes))
     return result.stdout.decode("utf-8", "replace").strip()
 
 
