@@ -1,5 +1,10 @@
 # Verid · Changes / 版本记录
 
+## 0.1.6
+
+- Recompute exact sample and population variance. Trace each row, unit, divisor and result digest. Distinguish method changes, equivalent fractions and competing claims.
+- 精确复算样本方差与总体方差。查看各行、平方单位、分母和结果摘要，区分统计方法变动、等值分数与矛盾声明。
+
 ## 0.1.5
 
 - Review one numeric column from a synthetic CSV or single-sheet XLSX, then compare or recompute its mean offline. Editing the column, unit or claim revokes preview consent. Column and claim errors have distinct recovery messages.

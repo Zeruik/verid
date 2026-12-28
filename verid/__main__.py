@@ -31,6 +31,7 @@ def parser():
         ("restore", "Restore a trusted Verid backup to a new database only."),
         ("export", "Export a study up to a chosen revision, with all its originals and notes."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-stat", "Recompute a synthetic column mean or variance with a separate digest."),
         ("check-mean", "Check a synthetic column claim offline with a separate digest."),
         ("verify", "Verify an evidence ZIP. Archived code is never executed."),
         ("sample", "Create a fresh synthetic database and run the fixed recipe once."),
@@ -39,7 +40,7 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
-        if name == "check-mean":
+        if name in ("check-mean", "check-stat"):
             sub.add_argument("source", type=Path)
             sub.add_argument("--expect-sha256", required=True)
             sub.add_argument("--source-table", type=Path, help="Also check a separately authorized synthetic CSV or XLSX")
@@ -117,14 +118,16 @@ def execute(args):
     if args.command == "updates":
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)
-    if args.command in ("verify", "check-mean"):
+    if args.command in ("verify", "check-mean", "check-stat"):
         trace = args.trace = Receipt()
         trace.mark("read")
-        from .column import LIMIT, inspect_column
-        limit = LIMIT if args.command == "check-mean" else MAX_EXPORT + 2 * 1024 * 1024
+        from .column import FORMAT, LIMIT, inspect_column
+        limit = LIMIT if args.command != "verify" else MAX_EXPORT + 2 * 1024 * 1024
         raw = read_regular(args.source, limit)
-        if args.command == "check-mean":
+        if args.command != "verify":
             result = inspect_column(raw.decode("ascii"), args.expect_sha256.lower())
+            if args.command == "check-mean" and result["format"] != FORMAT:
+                raise Problem("expected_mean")
             result["source_checked"] = False
             if args.source_table is not None:
                 from .column import check_original

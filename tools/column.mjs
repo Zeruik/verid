@@ -8,6 +8,15 @@ import assert from 'node:assert/strict';
 
 process.env.VERID_EMPTY='1';
 const incoming=process.argv.slice(2),sent=[];
+const cases=[
+  {claim:'4',column:2,expected:'5',notice:/4 → 5 .*数值冲突/,conflict:true},
+  {claim:'5',column:2,expected:'5',notice:/相同输入，不同声明/},
+  {claim:'20',column:4,expected:'20',notice:/来源或列不同/},
+  {claim:'4',column:4,recipe:1,expected:'4',notice:/样本方差/},
+  {claim:'4',column:4,recipe:2,expected:'8/3',notice:/统计方法不同/,conflict:true},
+  {claim:'8/3',column:4,recipe:2,expected:'8/3',notice:/数值互相矛盾/},
+  {claim:'16/6',column:4,recipe:2,expected:'8/3',notice:/声明数值等价/}
+];
 await run(async({completedDownload,folder,find,until,click,press,type,attach,text,expression,downloads,
                  screenshot,data,restart,python,flags,apiCount})=>{
   const act=name=>click('[data-action="'+name+'"]');
@@ -21,22 +30,34 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await restart(true);
     const before=await readFile(db);
     await click('nav [data-tab=audit]');
+    assert.equal(incoming.length,2*cases.length);
     for(let i=0;i<incoming.length;i+=2){
+      const entry=cases[i/2];
       await act(i?'compare-column':'open-column');
       await attach([incoming[i]],'[name=sliceFile]');
       await type('[name=digest]',incoming[i+1]);await click('#confirm');
       await find('#column-result');
       const result=await text('#column-result');
-      assert.match(result,i===4?/来源或列不同/:i?/相同输入，不同声明/:/4 → 5 .*数值冲突/);
+      assert.match(result,entry.notice);
+      if(entry.claim==='8/3')await screenshot('variance-conflict');
+      if(entry.recipe){
+        assert.ok(result.includes(entry.claim+' → '+entry.expected+' cm² · '+(entry.conflict?'数值冲突':'相符')));
+        assert.ok(result.includes('(8) ÷ '+(entry.recipe===1?2:3)+' = '+entry.expected+' cm²'));
+        await click('#column-result summary');
+        const trace=await text('#column-result');
+        assert.match(trace,/2 · 18/);assert.match(trace,/4 · 22/);
+        assert.match(trace,/列投影/);assert.match(trace,/运算结果/);
+      }
       const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
-      const args=['check-mean',incoming[i],'--expect-sha256',incoming[i+1]];
+      const args=[entry.recipe?'check-stat':'check-mean',incoming[i],'--expect-sha256',incoming[i+1]];
       const r=JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true}));
       assert.equal(r.source_checked,false);assert.ok(!('values' in r));
-      assert.equal(r.result.mean,i===4?'20':'5');assert.equal(r.claim.status,i?'match':'conflict');
+      assert.equal(r.result.variance??r.result.mean,entry.expected);
+      assert.equal(r.claim.status,entry.conflict?'conflict':'match');
     }
-    await screenshot('compare-means');await close();
+    await screenshot('compare-statistics');await close();
     assert.deepEqual(await readFile(db),before);
-    console.log('PASS receiver read-only UI, overlap and CLI');return;
+    console.log('PASS receiver mean, sample and population variance, conflict and corrected fraction, read-only UI and CLI');return;
   }
   const source=join(folder,'sentinel-lab.csv');
   const raw='station,reading,private_note,temperature\nA,2.5,Sentinel-A,18\nB,4.5,Sentinel-B,20\nC,8,Sentinel-C,22\n';
@@ -45,8 +66,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   await click('.agree input');await click('#confirm');await find('#preview table');
   await restart(true);await click('nav [data-tab=files]');await find('#preview table');
   const before=await readFile(db);
-  for(const value of ['cancel','4','5','20']){
-    const column=value==='20'?4:2;
+  for(const entry of [{claim:'cancel',column:2},...cases]){
+    const {claim:value,column,recipe=0}=entry;
+    const unit=recipe?'cm':'1';
     await act('column');
     const focus=async name=>{
       for(let i=0;i<8;i++){
@@ -63,13 +85,14 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     };
     const submit=async(column,claim)=>{
       const fields=await expression('Array.from(["column","unit","claimed"],n=>document.querySelector("[name="+n+"]").value)');
-      assert.deepEqual(fields,[column,'1',claim]);
+      assert.deepEqual(fields,[column,unit,claim]);
       await click('#confirm');
       await until(()=>expression('!document.querySelector("#confirm")?.disabled && (!!document.querySelector("#column-json") || !!document.querySelector("#dialog-error")?.textContent)'),'preview or rejection');
       return text('#dialog-error');
     };
     await select('column',value==='cancel'?1:column);
-    await select('unit',1);
+    await select('unit',recipe?6:1);
+    if(recipe)await select('recipe',recipe);
     const claim=value==='cancel'?'4':value;
     await type('[name=claimed]',claim);await click('[name=consent]');
     if(value==='cancel'){
@@ -82,6 +105,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       await renew();
       await select('unit',2);await renew();
       await select('unit',1);await renew();
+      await select('recipe',1);await renew();
+      await select('recipe',0);await renew();
       await type('[name=claimed]','bad');await renew();
       assert.match(await submit('2','bad'),/声明值/);
       await type('[name=claimed]',claim);await renew();
@@ -90,7 +115,12 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await find('#column-json');
     const preview=await text('#column-json'),hash=await text('#slice-hash');
     assert.doesNotMatch(preview,/sentinel|private_note|station|reading|temperature|csv|\\|@/i);
-    const projection=JSON.parse(preview).projection;
+    const {projection,result}=JSON.parse(preview);
+    if(recipe){
+      assert.equal(result.variance,entry.expected);assert.equal(result.unit_power,2);
+      assert.equal(result.divisor,recipe===1?2:3);assert.equal(result.center,'20');
+      assert.equal(result.sum_squares,'8');assert.equal(projection.scope.unit,'cm');
+    }
     assert.equal(projection.scope.column,column);
     assert.deepEqual(projection.values,column===4?['18','20','22']:['2.5','4.5','8']);
     assert.ok(await expression('document.querySelector("[name=approve]").validity.valueMissing'));
@@ -102,9 +132,11 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       await close();assert.deepEqual(await readdir(downloads),[]);continue;
     }
     const count=apiCount();
-    await click('[name=approve]');await click('#confirm');await completedDownload('verid-mean.json');
-    const path=join(folder,'mean-'+value+'.json');
-    await rename(join(downloads,'verid-mean.json'),path);
+    const name=recipe?'verid-variance.json':'verid-mean.json';
+    await click('[name=approve]');await click('#confirm');
+    await completedDownload(name);
+    const path=join(folder,recipe?'variance-'+sent.length+'.json':'mean-'+value+'.json');
+    await rename(join(downloads,name),path);
     assert.equal(await readFile(path,'utf8'),preview);assert.equal(apiCount(),count);
     sent.push(path,hash);
   }

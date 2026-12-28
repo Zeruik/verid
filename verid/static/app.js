@@ -122,21 +122,25 @@ async function operate(action,el){
     const {header,total}=await read(id);
     if(!el.isConnected||ui.state.revision!==revision||$('#modal').open)return;
     const units=f.unit==='unknown'?['1','%','ms','s','mm','cm','m','g','kg','count']:[f.unit];
-    show(t('核对一列的平均值','Review a column mean'),`
+    show(t('核对一列的统计量','Review a column statistic'),`
       <p>${h(f.name)} · v${f.version} · ${total} ${t('行，全部参与计算，不跳过缺失值。','rows. Every row is used. Missing values are rejected.')}</p>
       <input type="hidden" name="file" value="${id}">
       <label>${t('数值列','Measurement column')}<select autofocus required name="column"><option value="">—</option>
       ${header.map((v,i)=>`<option value="${i+1}">${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <label>${t('单位','Unit')}<select required name="unit">${units.length>1?'<option value="">—</option>':''}
       ${units.map(u=>`<option>${h(u)}</option>`).join('')}</select></label>
-      <label>${t('声明的平均值（十进制）','Claimed mean (decimal)')}<input required name="claimed" maxlength="21"></label>
+      <label>${t('统计方法','Statistic')}<select name="recipe">
+        ${Object.entries(statistics()).map(([key,label])=>`<option value="${key}">${label}</option>`).join('')}
+      </select></label>
+      <label>${t('声明值','Claimed value')}<input required name="claimed" maxlength="70" aria-describedby="claim-hint"></label>
+      <small id="claim-hint" aria-live="polite">${t('均值使用原单位，输入十进制数。','Mean in the input unit. Enter a decimal.')}</small>
       <p>${t('最多 256 行。请勿选择身份编号。只在本机预览，不写入研究。','Up to 256 rows. Avoid identifiers. Local preview only. No study writes.')}</p>
       <label class="agree"><input type="checkbox" required name="consent">${t('我有权使用这列合成数据','I have permission to use this synthetic column')}</label>`,
       'column',t('预览披露范围','Preview disclosure'));return;
   }
   if(action==='open-column'||action==='compare-column'){
     const previous=action==='compare-column'?approvedPreviews.get($('#dialog-form')):null;
-    show(t('复验列均值','Check column mean'),`
+    show(t('复验列统计量','Verify a column statistic'),`
       <p>${t('请另行取得可信摘要。只在本机复算，不导入或合并。','Obtain the digest separately. Local calculation only. No import or merge.')}</p>
       <label>JSON<input type="file" name="sliceFile" required></label>
       <label>SHA-256<input name="digest" required pattern="[a-fA-F0-9]{64}" maxlength="64"></label>`,
@@ -310,6 +314,29 @@ async function inspectReceipt(form){
     <ol>${steps.map(s=>`<li>${label(s)} · ${s.ms} ms · ${h(s.status)}</li>`).join('')}</ol>`);
 }
 
+function statistics(){
+  return {
+    'arithmetic-mean/exact-1':t('算术均值','Arithmetic mean'),
+    'sample-variance/exact-1':t('样本方差（除以 n − 1）','Sample variance (divide by n − 1)'),
+    'population-variance/exact-1':t('总体方差（除以 n）','Population variance (divide by n)')
+  };
+}
+function statUnit(unit){
+  return unit==='1'?'1':unit==='%'?t('百分点²','percentage points²'):unit+'²';
+}
+function statLine(result,claim,unit){
+  const variance=result.variance!==undefined;
+  const symbol=variance?statUnit(unit):unit;
+  return `${h(claim.stated)} → ${h(result.variance??result.mean)} ${h(symbol)} · ${claim.status==='conflict'?t('数值冲突','Conflict'):t('相符','Match')}`;
+}
+function statTrace(r,unit){
+  const name=statistics()[r.recipe];
+  return `<p><strong>${name}</strong> · <code>${h(r.recipe)}</code></p>`+
+    (r.variance===undefined?'':`<p>n = ${r.n} · ${t('均值','Mean')} = ${h(r.center)} ${h(unit)}<br>
+      ${t('离均差平方和 ÷ 分母','Sum of squared deviations ÷ divisor')}<br>
+      (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
+}
+
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
@@ -317,6 +344,13 @@ document.addEventListener('input',event=>{
   if(!form)return;
   approvedPreviews.delete(form);
   if(el.name!=='consent')form.elements.consent.checked=false;
+  if(['unit','recipe'].includes(el.name)){
+    const unit=form.elements.unit.value;
+    const variance=form.elements.recipe.value!=='arithmetic-mean/exact-1';
+    $('#claim-hint').textContent=variance?
+      t('输入方差（十进制数或分数，如 8/3），平方单位','Variance as a decimal or fraction such as 8/3. Squared unit')+' · '+(unit?statUnit(unit):'—'):
+      t('均值使用原单位，输入十进制数。','Mean in the input unit. Enter a decimal.');
+  }
 });
 async function submit(form){
   if(ui.busy||!form.getAttribute('data-op'))return;
@@ -333,11 +367,12 @@ async function submit(form){
     if(op==='column'){
       const request={};
       approvedPreviews.set(form,request);
-      const result=await api(op,{file:data.file,column:Number(data.column),unit:data.unit,claimed:data.claimed,consent:data.consent==='on'});
+      const result=await api(op,{file:data.file,column:Number(data.column),unit:data.unit,recipe:data.recipe,claimed:data.claimed,consent:data.consent==='on'});
       if(!form.isConnected||approvedPreviews.get(form)!==request||!form.elements.consent.checked)return;
       const {projection:p,claim:c,result:r}=JSON.parse(result.raw);
-      show(t('确认列均值包','Review mean disclosure'),`
-        <h3>${h(c.stated)} → ${h(r.mean)} ${h(p.scope.unit)} · ${h(c.status)}</h3>
+      show(t('确认统计包','Review statistic disclosure'),`
+        <h3>${statLine(r,c,p.scope.unit)}</h3>
+        ${statTrace(r,p.scope.unit)}
         <p>${t('精确值、列号、版本、原件摘要可关联。无文件名、表头和其他列。不能保证匿名。','Exact values, column position, version and source digest can be linked. No filename, headings or other columns. No anonymity guarantee.')}</p>
         <p>${t('以下是完整下载内容','Complete download contents')}</p>
         <p>v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row} · n = ${p.values.length}</p>
@@ -345,13 +380,13 @@ async function submit(form){
         <div class="hash">SHA-256<code id="slice-hash">${h(result.digest)}</code></div>
         <label class="agree"><input required type="checkbox" name="approve">${t('已逐项核对，同意本地保存','I reviewed the fields and approve local saving')}</label>`,
         'save-column',t('本地下载','Save locally'),true);
-      approvedPreviews.set($('#dialog-form'),result);return;
+      approvedPreviews.set($('#dialog-form'),{...result,filename:r.variance===undefined?'verid-mean.json':'verid-variance.json'});return;
     }
     if(op==='save-slice'||op==='save-column'){
       const result=approvedPreviews.get(form);
       if(!result||data.approve!=='on'||result.digest!==$('#slice-hash').textContent)fail('consent_required');
       if(op==='save-column'&&result.raw!==$('#column-json').textContent)fail('consent_required');
-      download(new Blob([result.raw],{type:'application/json'}),op==='save-column'?'verid-mean.json':'verid-claim.json');
+      download(new Blob([result.raw],{type:'application/json'}),op==='save-column'?result.filename:'verid-claim.json');
       approvedPreviews.delete(form);close();return;
     }
     if(op==='inspect-slice'||op==='inspect-column'){
@@ -373,16 +408,21 @@ async function submit(form){
           const comparison=!prior?'':identical?t('同一快照','Identical snapshot'):!overlap?
             t('来源或列不同，分开核对','Different source or column. Keep separate.'):
             prior.result.input_sha256!==doc.result.input_sha256?t('来源重叠，但版本、单位或数值不同','Overlapping source with different version, unit or values'):
-            t('相同输入，不同声明，保留各自结果','Same input, different claims. Results remain separate.');
-          show(t('只读均值复验','Read-only mean check'),`
+            prior.result.recipe!==doc.result.recipe?t('相同输入，统计方法不同，不能直接判定声明矛盾','Same input, different statistics. No direct contradiction can be inferred.'):
+            prior.stated_exact===doc.stated_exact?t('相同输入与方法，声明数值等价','Same input and method. Numerically equivalent claims.'):
+            t('相同输入，不同声明，数值互相矛盾','Same input and method. The stated values contradict each other.');
+          show(t('只读统计复验','Read-only statistic check'),`
             <div id="column-result"><p>${h(doc.format)} · v${s.version} · ${t('列','Column')} ${s.column} · ${s.first_row}–${s.last_row}</p>
-            <h3>${h(doc.claim.stated)} → ${h(doc.result.mean)} ${h(s.unit)} · ${doc.claim.status==='conflict'?t('数值冲突','Conflict'):t('相符','Match')}</h3>
+            <h3>${statLine(doc.result,doc.claim,s.unit)}</h3>
+            ${statTrace(doc.result,s.unit)}
             <p>${t('使用包内精确数值复算。未检查完整原件，无法证明来源、单位或科学结论。','Calculated from the disclosed values. The full source was not checked. Origin, units and conclusions remain unverified.')}</p>
             <div class="hash">SHA-256<code>${h(digest)}</code></div>
             <details><summary>${t('检查所选数值及来源摘要','Inspect values and source digest')}</summary>
               <div class="hash">SHA-256<code>${h(s.source_sha256)}</code></div>
-              <pre>${h(doc.values.join(', '))}</pre></details>
-            ${prior?`<p>${h(comparison)}</p><div class="hash">${t('前一份','Previous')} · ${h(prior.claim.stated)} → ${h(prior.result.mean)} ${h(prior.scope.unit)}<code>${h(prior.digest)}</code></div>`:''}
+              <div class="hash">${t('列投影','Column projection')}<code>${h(doc.result.input_sha256)}</code></div>
+              <div class="hash">${t('运算结果','Calculation result')}<code>${h(doc.claim.result_sha256)}</code></div>
+              <pre>${h(doc.values.map((v,i)=>String(s.first_row+i)+' · '+v).join('\n'))}</pre></details>
+            ${prior?`<p>${h(comparison)}</p><div class="hash">${t('前一份','Previous')} · ${statistics()[prior.result.recipe]} · ${statLine(prior.result,prior.claim,prior.scope.unit)}<code>${h(prior.digest)}</code></div>`:''}
             ${btn('compare-column',t('比较另一份','Compare another'),'','outline')}</div>`);
           approvedPreviews.set($('#dialog-form'),doc);return;
         }

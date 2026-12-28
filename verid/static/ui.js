@@ -120,6 +120,8 @@ export function errorMessage(code){
     no_study:t('找不到研究项目，请刷新。','Study not found. Refresh the page.'),
     invalid_column:t('请检查列、单位、来源版本和包依赖。','Check column, unit, source version and dependencies.'),
     column_number:t('所选列含缺失值或非标准数值。请检查列号，整数最多十位，小数最多九位。','Check the selected column for missing or invalid cells. Use up to ten integer and nine fractional digits.'),
+    variance_claim:t('请检查方差声明值，使用十进制数或分数（例如 8/3），分母必须为正整数。','Enter a decimal or fraction such as 8/3 with a positive denominator.'),
+    variance_sample_size:t('样本方差至少需要两条观测，当前只有一条。','Sample variance requires at least two observations. Only one was supplied.'),
     column_claim:t('请检查声明值，使用十进制数，整数最多十位，小数最多九位。','Check the claim. Use up to ten integer and nine fractional digits.'),
     column_limit:t('超过 256 行，不会截取部分行。','More than 256 rows. No partial selection.'),
     invalid_slice:t('仅支持未修改且使用内置原件复算的合成声明。','Use an unchanged synthetic claim recomputed with the built-in files.'),
