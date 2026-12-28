@@ -75,6 +75,73 @@ class Statistics(unittest.TestCase):
         self.assertEqual(summary["claims"], 3)
         self.assertEqual((report["statistics_checked"], report["statistic_conflicts"]), (3, 1))
 
+    def test_recovery_boundary_spans_studies(self):
+        from verid import fixtures
+        rows = [(str(i), "hidden", str(i-3), "private") for i in range(12)]
+        with patch.object(fixtures, "_HEADERS", ("id", "memo", "length", "other")), \
+                patch.object(fixtures, "_ROWS", rows):
+            raw = fixtures._workbook()
+        fid = self.act("import", files=[upload("synthetic.xlsx", raw, unit="cm")])["outcome"]["files"][0]
+        base = self.act("recovery")
+        self.assertIsNone(base["prefix"])
+        stat = self.save(file=fid, column=3, claimed="143/12")
+        self.act("toggle-stat", stat=stat, enabled=False, reason="private reason")
+        self.add(b"site,length\nsecret-later,99\n")
+        self.act("create", name="private-study")
+        current = self.path.read_bytes()
+        plan = perform(self.path, "recovery", {}, readonly=True)
+        self.assertNotRegex(json.dumps(plan), "hidden|private|secret-later|length|xlsx")
+        self.assertEqual(plan["affected"], 2)
+        self.assertEqual(plan["prefix"]["head"], base["current"]["head"])
+        self.assertEqual(plan["sample"][0]["seq"], stat)
+        self.assertEqual(plan["sample"][2]["version"], 2)
+        for mode in ("prefix", "full"):
+            receipt = self.act("recovery", mode=mode, approve=mode, consent=True, head=plan["current"]["head"])
+            path = self.path.parent / receipt["folder"] / "verid.sqlite3"
+            self.assertEqual(sha(path.read_bytes()), receipt["sha256"])
+            with Ledger(path, readonly=True) as db:
+                self.assertEqual(db.verify(), (base if mode == "prefix" else plan)["current"])
+                self.assertEqual(db.verify(), receipt["check"])
+                if mode == "prefix":
+                    self.assertNotIn(b"secret-later", path.read_bytes())
+                    self.assertEqual(receipt["omitted"], 4)
+                else:
+                    res = perform(path, "recheck-stat", dict(study=self.sid, revision=db.revision(self.sid),
+                                  consent=True, stat=stat), readonly=True)
+                    self.assertEqual(json.loads(res["raw"])["result"]["variance"], "143/12")
+            self.assertEqual(self.path.read_bytes(), current)
+
+    def test_recovery_consent_and_stale_global_head(self):
+        head = self.act("recovery")["current"]["head"]
+        data = dict(mode="full", approve="full", consent=True, head=head)
+        for patch_data, code in ((dict(consent=1), "consent_required"), (dict(approve="prefix"), "consent_required"),
+                                 (dict(mode="prefix", approve="prefix"), "no_prefix"),
+                                 (dict(mode="../"), "bad_request")):
+            with self.assertRaisesRegex(Problem, code):
+                self.act("recovery", **{**data, **patch_data})
+        with self.assertRaisesRegex(Problem, "read_only"):
+            perform(self.path, "recovery", data, readonly=True)
+        self.act("create", name="concurrent study")
+        with self.assertRaisesRegex(Problem, "recovery_changed"):
+            self.act("recovery", **data)
+        self.assertEqual(list(self.path.parent.iterdir()), [self.path])
+
+    def test_recovery_interruption_and_no_overwrite(self):
+        self.save()
+        p = self.act("recovery")
+        data = dict(mode="prefix", approve="prefix", consent=True, head=p["current"]["head"])
+        before = self.path.read_bytes()
+        with patch("verid.recovery.os.link", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(Problem, "recovery_failed"):
+                self.act("recovery", **data)
+        folder = self.path.parent / ("prefix-016-" + p["prefix"]["head"][:16])
+        self.assertFalse((folder / "verid.sqlite3").exists())
+        pending = (folder / "pending.sqlite3").read_bytes()
+        with self.assertRaisesRegex(Problem, "destination_exists"):
+            self.act("recovery", **data)
+        self.assertEqual((folder / "pending.sqlite3").read_bytes(), pending)
+        self.assertEqual(self.path.read_bytes(), before)
+
     def test_workbook_persistence(self):
         from verid import fixtures
         rows = [(str(i), "sentinel", str(i-3), "omitted") for i in range(12)]

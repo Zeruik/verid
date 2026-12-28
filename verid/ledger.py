@@ -114,7 +114,7 @@ def require_clear_sidecars(path):
 
 class Ledger:
     """Connections belong to one request. SQLite serializes updates across processes."""
-    def __init__(self, path: Path, *, readonly=False, create=False):
+    def __init__(self, path: Path, *, readonly=False, create=False, exclusive=False):
         self.path = path = Path(path).absolute()
         self.readonly = readonly
         if create and not readonly:
@@ -122,6 +122,8 @@ class Ledger:
         elif is_link(path.parent):
             raise Problem("unsafe_database", 409)
         new = not assure(path)
+        if exclusive and not new:
+            raise Problem("destination_exists", 409)
         if new:
             require_clear_sidecars(path)
         else:

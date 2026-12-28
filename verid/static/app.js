@@ -1,7 +1,7 @@
 import {$,ui,h,t,num,item,picked,btn,icon,errorMessage,statusLabel} from './ui.js';
 import {shell,review,distribution,citation} from './workbench.js';
 import {files,previewContent,graph,runs,audit} from './panels.js';
-import {show,close,openDialog,difference,runMeta,reviewChanges,updateInfo} from './dialogs.js';
+import {show,close,openDialog,difference,runMeta,reviewChanges,updateInfo,recoveryPlan,recoveryReceipt} from './dialogs.js';
 
 const fragment=location.hash.slice(1);
 const key=/^[a-zA-Z0-9_-]{43}$/.test(fragment)?fragment:sessionStorage.getItem('capability');
@@ -107,6 +107,22 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='recovery'){
+    ui.busy=true;
+    try{
+      const plan=await api('recovery');
+      recoveryPlan(plan);
+      approvedPreviews.set($('#dialog-form'),{plan});
+    }finally{ui.busy=false;}
+    return;
+  }
+  if(action==='copy-full'||action==='copy-prefix'){
+    const plan=approvedPreviews.get($('#dialog-form'))?.plan;
+    if(!plan||ui.state.readonly)fail('consent_required');
+    const mode=action==='copy-full'?'full':'prefix';
+    recoveryPlan(plan,mode);
+    approvedPreviews.set($('#dialog-form'),{plan,mode});return;
+  }
   if(action==='demo'){
     ui.busy=true;el.disabled=true;const original=el.textContent;
     el.textContent=t('正在导入…','Loading…');
@@ -125,7 +141,7 @@ async function operate(action,el){
       <h3>${statLine(r,c,p.scope.unit)}</h3>${statTrace(r,p.scope.unit)}
       <p>F${preview.request.file} · v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row}</p>
       <div class="hash">SHA-256<code id="record-hash">${h(preview.digest)}</code></div>
-      <p class="warning">${t('追加所选数值与声明，撤销仍保留历史，完整研究导出包含这些记录。旧版无法读取新事件，0.1.6 可能提示 study_corrupt。请先备份，回退时恢复到新目录。','Values and claim remain in history and full exports after withdrawal. Older releases cannot read new events. 0.1.6 may report study_corrupt. Back up first and restore into a new folder for rollback.')}</p>
+      <p class="warning">${t('追加所选数值与声明，撤销仍保留历史，完整研究导出包含这些记录。旧版无法读取新事件，0.1.6 可能提示 study_corrupt。请先取消，前往审计历史的「全库备份与回退」创建备份。','Values and claim remain in history and full exports after withdrawal. Older releases cannot read new events. 0.1.6 may report study_corrupt. Cancel to back up first under Event history → Backup and rollback.')}</p>
       <label class="agree"><input required type="checkbox" name="persist">${t('授权核对本地原件并记录此声明，不下载','Authorize local source verification and recording without downloading')}</label>`,
       'save-stat',t('确认记录','Record'));
     approvedPreviews.set($('#dialog-form'),preview);return;
@@ -393,6 +409,13 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(op==='recovery'){
+      const {plan,mode}=approvedPreviews.get(form)||{};
+      if(!plan||!mode||data.approve!=='on')fail('consent_required');
+      approvedPreviews.delete(form);
+      const receipt=await api(op,{mode,head:plan.current.head,consent:true,approve:mode});
+      recoveryReceipt(receipt);return;
+    }
     if(op==='save-stat'){
       const preview=approvedPreviews.get(form);
       if(!preview?.request||preview.digest!==$('#record-hash').textContent||data.persist!=='on')fail('consent_required');

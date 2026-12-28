@@ -227,3 +227,54 @@ export function updateInfo(result){
     ${result.url?`<div class="hash"><code>${h(result.url)}</code></div>`:''}
     <p class="muted">${t('不会自动下载、安装或再次检查。','No automatic downloads, installations or further checks.')}</p>`);
 }
+
+export function recoveryPlan(plan,mode=''){
+  const {current:c,prefix:p,kinds,sample,affected}=plan;
+  const omitted=p?c.events-p.events:0;
+  const label=k=>eventLabels[k]?t(...eventLabels[k]):h(k);
+  const details=p?`
+    <div class="warning" id="reader-boundary">
+      <strong>${t('0.1.6 无法读取当前库。撤销后也有记录。','0.1.6 cannot read this ledger, even after withdrawal.')}</strong>
+      <p>${t('旧版副本截止于','Legacy copy ends at')} #${p.events} · ${t('将缺少','Missing')} #${p.events+1}–#${c.events}
+      · ${omitted} ${t('条事件，涉及研究数','events across studies')} ${affected}</p>
+      <p>${Object.entries(kinds).map(([k,n])=>label(k)+' × '+n).join(' · ')}</p>
+    </div>
+    <details id="omissions"><summary>${t('缺失明细，按顺序显示前','Omitted events, first')} ${sample.length} / ${omitted}</summary>
+    <ol>${sample.map(e=>`<li>#${e.seq} · S${e.study} · ${label(e.kind)} ${e.file?'F'+e.file:''}${e.version?' v'+e.version:''}${e.stat?'Z'+e.stat:''}</li>`).join('')}</ol>
+    <div class="hash">${t('历史摘要','Prefix head')}<code>${h(p.head)}</code></div></details>`
+    :`<p id="reader-boundary">${t('未见 0.1.6 未知事件。首次记录列统计前建议备份。','No unknown events for 0.1.6. Back up before recording statistics.')}</p>`;
+  const legacy=mode==='prefix';
+  const choose=ui.state.readonly?`<p>${t('只读模式仅预览','Preview only in read-only mode')}</p>`:`
+    <div class="actions">${btn('copy-full',t('备份当前全库','Back up entire ledger'),'','primary')}
+    ${p?.events?btn('copy-prefix',t('重建旧版历史副本','Recover earlier history'),'','outline'):''}</div>`;
+  const consent=`<p class="warning">${legacy?
+    t('仅重建首条不兼容事件之前的历史与原件。此副本缺少后来所有更改，不能替代完整备份。','Rebuild only earlier events and their originals. All later changes are absent. Keep a full backup separately.'):
+    t('复制当前库的全部研究、原件、批注和撤销历史。','Include all studies, originals, notes and withdrawn records.')}</p>
+    <label class="agree"><input type="checkbox" required name="approve">
+    ${legacy?t('我了解上述缺失，授权创建历史副本','I understand the omissions and authorize a historical copy'):
+      t('授权在本地创建完整备份','Authorize a local full backup')}</label>`;
+  show(t('全库备份与回退','Backup and rollback'),`
+    <section id="recovery-plan"><h3>${t('全库核验通过','Ledger verified')} · #${c.events} · ${c.studies} ${t('项研究','studies')}</h3>
+    <div class="hash">${t('当前摘要','Current head')}<code>${h(c.head)}</code></div>
+    ${details}
+    <p>${t('按 0.1.6 已知事件类型判断，未运行旧程序。请用对应版本独立检查副本。','Based on known 0.1.6 event types. No old reader was run. Check the copy with the intended reader.')}</p>
+    <p>${t('只在当前数据目录下新建独立目录，不覆盖或切换原库。副本包含敏感信息，未加密。请另存到安全位置。','Creates a new folder inside the data directory. The active ledger stays in place. Copies contain sensitive data in plain text. Keep a separate secure copy.')}</p>
+    ${mode?consent:choose}</section>`,mode?'recovery':'',mode?t('创建并核验副本','Create and verify copy'):'',true);
+}
+
+export function recoveryReceipt(r){
+  show(t('副本已核验','Copy verified'),`<section id="copy-result">
+    <p>${r.mode==='full'?t('完整备份','Full backup'):t('历史副本','Historical copy')} · #${r.check.events} · ${t('缺少事件数','Omitted events')} ${r.omitted}</p>
+    <p>${t('相对当前数据目录','Relative to the current data directory')}</p>
+    <pre id="copy-folder">${h(r.folder)}/verid.sqlite3</pre>
+    <div class="hash">${t('文件 SHA-256','File SHA-256')}<code id="copy-digest">${h(r.sha256)}</code></div>
+    <div class="hash">${t('事件摘要','Ledger head')}<code id="copy-head">${h(r.check.head)}</code></div>
+    <p>${t('单独保存摘要。进入数据目录后，用目标版本核对事件数和摘要，再只读启动。','Keep the digests separately. From the data directory, compare the event count and head with the target reader before opening read-only.')}</p>
+    <pre>verid check --data-dir ${h(r.folder)}
+verid serve --read-only --data-dir ${h(r.folder)}</pre>
+    <details><summary>${t('用本程序恢复到新目录','Restore to a fresh folder with this build')}</summary>
+    <pre>verid restore ${h(r.folder)}/verid.sqlite3 --data-dir restored-${h(r.folder)} --expect-head ${h(r.check.head)}</pre>
+    <p>${t('仅恢复可信本地副本。旧版没有此选项。','Only restore trusted local copies. Earlier releases lack this option.')}</p></details>
+    <p>${t('原库仍为权威记录。请勿用副本替换原库。','The original is authoritative. Never replace it with this copy.')}</p>
+    </section>`, '', '', true);
+}

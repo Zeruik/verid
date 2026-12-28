@@ -194,6 +194,7 @@ export function audit(){
   const entries=s.audit.slice(Math.max(0,s.audit.length-start-60),s.audit.length-start).reverse();
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
+    ${btn('recovery',t('全库备份与回退','Backup and rollback'),'','outline')}
     ${btn('open-column',t('复验均值或方差','Verify mean or variance'),'','outline')}
     ${btn('open-slice',t('复验合成声明','Check synthetic claim'),'','outline')}
     ${btn('receipt',t('查看核验回执','Open receipt'),'','outline')}

@@ -4,6 +4,8 @@
 
 # Verid 0.1.7
 
+Development branch only · [Verified backups, missing events and rollback to a separate historical copy](docs/RECOVERY.md)
+
 [Record a statistical claim in the evidence graph](docs/COLUMN.md). Reopen a source version, inspect its rows and recompute. Conflicting claims stay visible. Withdrawal retains the audit trail.
 
 **Back up before recording.** Previous versions cannot read new statistical events. Restore the pre-recording backup into a fresh folder for rollback. A full study archive includes withdrawn records and original files.

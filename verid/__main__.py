@@ -61,6 +61,8 @@ def parser():
             sub.add_argument("output", type=Path, help="New destination, never overwritten")
         if name in ("restore", "verify"):
             sub.add_argument("source", type=Path)
+        if name == "restore":
+            sub.add_argument("--expect-head", help="Require the independently retained event head before writing")
         if name in ("compare", "export"):
             sub.add_argument("--study", type=int, required=True)
             sub.add_argument("--at-revision", type=int, required=name == "compare",
@@ -172,8 +174,10 @@ def execute(args):
                     return db.verify_since(args.since, args.head)
                 return db.verify()
     if args.command == "restore":
-        with Ledger(args.source, readonly=True) as db:
-            db.verify()
+        with Ledger(args.source, readonly=True) as db, db.transaction():
+            checked = db.verify()
+            if args.expect_head is not None and args.expect_head != checked["head"]:
+                raise Problem("anchor_mismatch", 409)
             return db.backup(path)
     if args.command == "compare":
         state = perform(path, "state", {"study": args.study}, readonly=True)

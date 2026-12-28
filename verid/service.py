@@ -388,6 +388,9 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     """UI and CLI share the same permissions, optimistic revision checks and writes."""
     if not isinstance(data, dict):
         raise Problem("bad_request")
+    if op == "recovery":
+        from .recovery import recovery
+        return recovery(path, data, readonly=readonly)
     if op == "inspect-column":
         from .column import inspect_column
         return inspect_column(data.get("raw"), data.get("digest"), show_values=True)

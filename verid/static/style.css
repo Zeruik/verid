@@ -214,6 +214,9 @@ dialog form{display:flex;flex-direction:column;max-height:calc(100dvh - 40px)}
 .dialog-buttons{justify-content:flex-end;gap:10px;padding:16px 23px;border-top:1px solid var(--line)}
 .dialog-content{display:flex;flex-direction:column;gap:15px;padding:21px 24px;overflow:auto;overscroll-behavior:contain;font-size:14px}
 .dialog-content>*{flex-shrink:0}
+#recovery-plan,#copy-result,#reader-boundary{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#reader-boundary{gap:5px}
+#recovery-plan .actions{flex-wrap:wrap}
 .dialog-content ol{padding-left:24px}.dialog-content li{padding:4px 0}
 .dialog-content .warning,.dialog-content details,.dialog-content pre{margin:0}
 .dialog-content .btn.text{justify-content:flex-start;align-self:flex-start}
