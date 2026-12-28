@@ -1,4 +1,4 @@
-import {$,ui,h,t,date,short,num,item,picked,active,synthetic,labelMetric,unitLabel,title,studyName,fileIcon,icon,btn,tool,idAttr,badge,noWrite,statusLabel} from './ui.js';
+import {eventLabels,$,ui,h,t,date,short,num,item,picked,active,synthetic,labelMetric,unitLabel,title,studyName,fileIcon,icon,btn,tool,idAttr,badge,noWrite,statusLabel} from './ui.js';
 
 export function close(){
   const modal=$('#modal');
@@ -162,6 +162,9 @@ export function difference(diff){
 
 export function reviewChanges(diff){
   const a=diff.before,b=diff.after;
+  const events=ui.state.audit.slice(Math.max(a.events,b.events-40),b.events);
+  const aligned=ui.state.audit[a.events-1]?.digest===a.event_digest &&
+    ui.state.audit[b.events-1]?.digest===b.event_digest;
   const labels={events:t('事件','Events'),files:t('原件版本','File versions'),claims:t('声明','Claims'),
     runs:t('成功复算','Runs'),failures:t('失败','Failed'),conflicts:t('冲突','Conflicts'),
     missing:t('缺失','Missing'),reviewed:t('人工复核','Reviewed')};
@@ -177,6 +180,11 @@ export function reviewChanges(diff){
     · ${(b.events-a.events)} ${t('条新增记录','new events')}</p>
     <div class="table-wrap"><table><thead><tr>${Object.values(labels).map(name=>`<th>${name}</th>`).join('')}</tr></thead>
     <tbody><tr>${Object.keys(labels).map(k=>`<td>${a[k]} → ${b[k]}</td>`).join('')}</tr></tbody></table></div>
+    ${!aligned?`<p role="alert">${t('历史已变化，请刷新后查看过程。','History changed. Refresh to see the event sequence.')}</p>`:events.length?`
+      <h3>${t('期间操作与理由','Actions and reasons')}</h3>
+      ${b.events-a.events>40?t('仅显示最后 40 条。','Last 40 shown.'):''}
+      <ol class="revision-events">${events.map(e=>`<li><strong>#${e.id} · ${t(...eventLabels[e.kind])}</strong>
+        ${e.related?' · #'+h(e.related):''}<p>${h(e.summary)}</p></li>`).join('')}</ol>`:''}
     ${changed('files',t('当前原件','Active originals'),x=>`F${x.id} · v${x.version} · ${unitLabel(x.unit)} · ${h(x.license)} · ${short(x.sha256)}`)}
     ${changed('claims',t('声明与复核','Claims and reviews'),claim)}
     ${changed('requirements',t('所需材料','Requirements'),x=>badge(x.status))}

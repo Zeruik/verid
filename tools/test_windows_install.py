@@ -139,6 +139,15 @@ def main():
     assert first["claims"] == serve(exe, moved, readonly=True)["claims"]
     assert json.loads(call(exe, "check"))["head"] == head
     assert json.loads(call(exe, "check", "--data-dir", data))["head"] == head
+    rejected = subprocess.run([str(exe), "verify", str(backup), "--receipt", "--expect-sha256", "0"*64],
+                              cwd=ROOT, timeout=260, capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert rejected.returncode == 2 and not rejected.stdout
+    failure = json.loads(rejected.stderr)
+    assert failure["status"] == "archive_identity_mismatch"
+    assert [step["phase"] for step in failure["steps"]] == ["read", "identity"]
+    checked = json.loads(call(exe, "verify", backup, "--receipt", "--expect-sha256", digest(backup.read_bytes()), "--replay"))
+    assert checked["receipt"]["status"] == "ok" and checked["replayed"] == 1
+    print("PASS installed receipt, rejected identity on stderr, strict replay after migration", flush=True)
     print("PASS same-version upgrade, copy migration, saved audit digest and read-only restart", flush=True)
     call(setup, "--rollback", app)
     assert json.loads(call(exe, "check"))["head"] == head

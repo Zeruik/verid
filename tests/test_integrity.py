@@ -215,6 +215,17 @@ class Integrity(unittest.TestCase):
                 self.assertEqual(fail["steps"][-1]["phase"], "identity")
                 with patch("pathlib.Path.open", side_effect=PermissionError("not-to-disclose.zip")):
                     self.assertEqual(invoke(archive, sha(self.raw))[1]["status"], "archive_access_denied")
+                with patch("pathlib.Path.open", side_effect=OSError("private storage failure")):
+                    self.assertEqual(invoke(archive, sha(self.raw))[1]["status"], "archive_read_failed")
+                replacement = self.root / "replacement.zip"
+                replacement.write_bytes(self.raw)
+                # Swap the path between its first metadata check and opening.
+                original_open = type(archive).open
+                def swap(path, *args, **kwargs):
+                    replacement.replace(path)
+                    return original_open(path, *args, **kwargs)
+                with patch.object(type(archive), "open", swap):
+                    self.assertEqual(invoke(archive, sha(self.raw))[1]["status"], "archive_changed")
         rc, result = invoke(archive, sha(self.raw).upper())
         self.assertEqual(rc, 0)
         steps = result["receipt"]["steps"]

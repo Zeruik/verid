@@ -135,3 +135,9 @@ export function errorMessage(code){
     internal_error:t('本地操作未完成。请检查数据目录和完整性。','Local operation failed. Check storage and integrity.')
   })[code]||t('操作未完成 · ','Operation failed · ')+String(code);
 }
+
+export const eventLabels={'study.created':['建立项目','Study created'],'file.added':['保存原件','Original added'],
+    'file.selected':['切换版本','Version selected'],'claim.added':['新增声明','Claim added'],
+    'claim.revised':['修订声明','Claim revised'],'run.completed':['复算完成','Run completed'],
+    'run.failed':['复算失败','Run failed'],'requirement.added':['登记所需材料','Dependency added'],
+    'review.recorded':['保存复核意见','Review recorded'],'mirror.added':['关联副本','Tables linked']};

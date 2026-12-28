@@ -1,4 +1,4 @@
-import {ui,h,t,date,short,size,num,item,picked,active,labelMetric,unitLabel,title,fileIcon,icon,btn,tool,
+import {eventLabels,ui,h,t,date,short,size,num,item,picked,active,labelMetric,unitLabel,title,fileIcon,icon,btn,tool,
   idAttr,badge,noWrite,statusLabel,errorMessage} from './ui.js';
 
 export function files(){
@@ -141,11 +141,6 @@ export function runs(){
 export function audit(){
   const s=ui.state,start=ui.auditOffset;
   const entries=s.audit.slice(Math.max(0,s.audit.length-start-60),s.audit.length-start).reverse();
-  const labels={'study.created':['建立项目','Study created'],'file.added':['保存原件','Original added'],
-    'file.selected':['切换版本','Version selected'],'claim.added':['新增声明','Claim added'],
-    'claim.revised':['修订声明','Claim revised'],'run.completed':['复算完成','Run completed'],
-    'run.failed':['复算失败','Run failed'],'requirement.added':['登记所需材料','Dependency added'],
-    'review.recorded':['保存复核意见','Review recorded'],'mirror.added':['关联副本','Tables linked']};
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
     ${btn('check',t('检查本地库','Check ledger'),'shield','outline')}</div></div>
@@ -156,7 +151,7 @@ export function audit(){
       <small>${start+1}–${start+entries.length} / ${s.audit.length}</small>
       ${btn('older',t('较早记录','Older'),'','text',start+60<s.audit.length?'':'disabled')}</div>`:''}
     <div class="audit-log">${entries.map(e=>`<details data-event="${e.id}"><summary><span class="event-no">#${e.id}</span>
-    <strong>${t(...labels[e.kind])}</strong><span class="event-name">${h(e.summary)}</span><small>${date(e.at)}</small></summary>
+    <strong>${t(...eventLabels[e.kind])}</strong><span class="event-name">${h(e.summary)}</span><small>${date(e.at)}</small></summary>
     <dl class="facts"><dt>UTC</dt><dd>${h(e.at)}</dd><dt>${t('角色','Actor')}</dt><dd>${h(e.actor)}</dd>
     <dt>SHA-256</dt><dd><code>${h(e.digest)}</code></dd><dt>${t('前一摘要','Previous')}</dt><dd><code>${h(e.prev)}</code></dd></dl>
     ${e.id!==s.revision?btn('compare-revision',t('与当前修订比较','Compare with current'),'','outline',idAttr(e.id)):''}
