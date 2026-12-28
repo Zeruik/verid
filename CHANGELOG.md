@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.2
+
+- Import a synthetic study in one click and trace a conflict through data, script, figure and claim. 一键导入合成案例，沿原数据、脚本、图表和结论追查冲突。
+- Preview ranges or explicitly select exact counts. Approve a local download and check it independently offline. 默认预览区间，可主动选择精确计数。逐次批准本地下载，支持独立离线核验。完整性校验不能证明匿名性或研究真实性。
+- Retain replay for 0.1.0 and 0.1.1 archives. 保留前两版归档的复算能力。
+
 ## 0.1.1
 
 - Inspect verification receipts offline and compare an archive digest. Windows CLI failures now use stderr. 离线查看核验回执、比对归档摘要，Windows 命令行错误写入标准错误流。

@@ -2,13 +2,13 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.1
+# Verid 0.1.2
 
-Development preview · [Start from an empty study and export counts only](docs/SUMMARY.md).
+[Trace a synthetic study and verify a local summary offline](docs/SUMMARY.md). Ranges are the default. Exact counts require opt-in. Assess small groups and links across versions before sharing. Neither mode guarantees anonymity.
 
 [Verification receipts](docs/DIAGNOSTICS.md) · Run `python -I -B launch.py verify study.zip --receipt`. Open the resulting JSON in Event history to inspect timings and failures locally. Add `--replay` only to approve isolated replay. The viewer never runs attachments. A receipt is unsigned.
 
-[Download v0.1.1](https://github.com/Zeruik/verid/releases/tag/v0.1.1) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
+[Download v0.1.2](https://github.com/Zeruik/verid/releases/tag/v0.1.2) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
 
 A local workbench for tracing a research claim to its source, input table, code, environment and computed output. Each approved run has an ID, exact fractions and hashes. Revisions preserve original files and previous judgments. **A numerical match cannot establish the authenticity of a study.**
 
@@ -39,9 +39,9 @@ python3 -I -B launch.py verify study.zip --replay
 
 ## Install and recover
 
-- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.1-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
+- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.2-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
 - **Linux** · Extract the Linux archive and run `python3 -I -B packaging/linux/install.py install`. No administrator account is required. Desktop and sign-in entries are optional.
-- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.1-py3-none-any.whl`, then `python -I -m verid serve`.
+- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.2-py3-none-any.whl`, then `python -I -m verid serve`.
 - **Headless** · Append `--no-open` and keep the printed loopback link private. Stop with Ctrl+C. Reopen the same data directory to resume your review. The source launcher's default is `.local/verid` in its working directory. Set `--data-dir` explicitly when moving between folders.
 - **Read-only** · Add `--read-only` for an existing database. The viewer may still read and export all records in it.
 
@@ -56,11 +56,11 @@ Only restore a trusted local backup. Existing databases are never replaced. Back
 
 ## Downloads and launchers
 
-[Version 0.1.1](https://github.com/Zeruik/verid/releases/tag/v0.1.1) includes a synthetic `verid-0.1.1-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
+[Version 0.1.2](https://github.com/Zeruik/verid/releases/tag/v0.1.2) includes a synthetic `verid-0.1.2-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
 
-- `verid-0.1.1-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
-- `Verid-0.1.1-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
-- Extract `verid-0.1.1-linux.tar.gz`. Inside `verid-0.1.1` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
+- `verid-0.1.2-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
+- `Verid-0.1.2-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
+- Extract `verid-0.1.2-linux.tar.gz`. Inside `verid-0.1.2` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
 
 ## Revision comparison and incremental checks
 

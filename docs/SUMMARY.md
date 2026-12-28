@@ -1,6 +1,6 @@
 # Teaching review · 合成案例与计数摘要
 
-Development branch only. 仅开发分支提供，0.1.1 正式包不包含此功能。
+Available from 0.1.2. 自 0.1.2 起提供。
 
 1. Start a new, empty workspace with `python -I -B launch.py serve --empty --data-dir .work/classroom`. Select **Load synthetic study**. Five bundled files and five annotations open in a separate study. No external ZIP, class roster or student record is required. No analysis runs on import.
 2. On the first claim, record a human review before recomputing. Review is tied to the current evidence. The separate approval dialog starts the fixed isolated calculation. A fresh run changes the review scope.

@@ -77,7 +77,9 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--release", default="dist", type=Path)
     p.add_argument("--previous", type=Path)
-    p.add_argument("--upgrade-from", choices=["0.1.0"], help="Require the pinned, distinct release")
+    pins = {"0.1.0": "b8d03aac5930a9c584c000bd594009242414d2972a516f8529d560ab015631aa",
+            "0.1.1": "b1c06a74a4b7338ee4ff21fbe17871e5f1904a9087c1b574b5ae2f11d4dd8f99"}
+    p.add_argument("--upgrade-from", choices=sorted(pins), help="Require the pinned, distinct release")
     args = p.parse_args()
     dist = args.release.resolve()
     if not dist.is_relative_to(ROOT):
@@ -88,10 +90,10 @@ def main():
     previous = args.upgrade_from or VERSION
     old_setup = old / f"Verid-Setup-{previous}-x64.exe"
     if args.upgrade_from:
-        if not args.previous or old == dist or tuple(map(int, VERSION.split("."))) <= (0, 1, 0):
+        if not args.previous or old == dist or tuple(map(int, VERSION.split("."))) <= tuple(map(int, previous.split("."))):
             p.error("A newer candidate and separate previous release are required")
         if (not old_setup.resolve().is_relative_to(old) or
-                digest(old_setup.read_bytes()) != "b8d03aac5930a9c584c000bd594009242414d2972a516f8529d560ab015631aa"):
+                digest(old_setup.read_bytes()) != pins[previous]):
             p.error("Previous release digest mismatch")
     folder = ROOT/".work"/"windows"/("qa-"+uuid.uuid4().hex[:10])
     folder.mkdir(parents=True)

@@ -1,6 +1,6 @@
 // Start with an empty database. Only bundled synthetic material is loaded.
 import {run} from './browser.mjs';
-import {readFile,writeFile,readdir} from 'node:fs/promises';
+import {readFile,writeFile,readdir,unlink} from 'node:fs/promises';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -67,9 +67,12 @@ await run(async({find,until,click,press,type,text,expression,downloads,folder,sc
     if(exact)doc.summary.claims=6;else doc.summary.bands.conflict='5-9';
     await writeFile(broken,JSON.stringify(doc));assert.throws(()=>verify(broken));
     await writeFile(broken,'{"summary":null,'+raw.slice(1));assert.throws(()=>verify(broken));
+    // Delete only this session's verified synthetic download.
+    await unlink(path);assert.deepEqual(await readdir(downloads),[]);
+    assert.ok((await readFile(db)).equals(baseline));
   }
   assert.ok((await readFile(db)).equals(baseline));
   await restart(true);await find('.mean');
   assert.match(await text('.latest-note'),/Sentinel-8827/);
-  console.log('PASS empty workspace, one-click study, human-only, cancel, recompute, six dependencies, summary, rejection and recovery');
+  console.log('PASS empty workspace, one-click study, human-only, cancel, recompute, six dependencies, approval, deletion, original DB intact, rejection and recovery');
 });

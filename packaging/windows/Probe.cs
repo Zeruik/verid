@@ -43,6 +43,23 @@ namespace VeridDesktop
             }
         }
 
+        static void Pictures(string root)
+        {
+            foreach(bool chinese in new[]{true,false})
+            {
+                Common.Chinese=chinese;
+                using(var form=View(root))
+                {
+                    // Substitute non-personal example strings in a separate preview only.
+                    form.installation.Text="";
+                    form.workspace.Text="";
+                    form.status.Text=Common.T("请选择空程序目录。工作区单独保存。",
+                        "Select an empty program folder. Keep the workspace separate.");
+                    Picture(form,Path.Combine(root,chinese?"setup-zh.png":"setup-en.png"));
+                }
+            }
+        }
+
         [STAThread]
         internal static int Main(string[] args)
         {
@@ -61,6 +78,7 @@ namespace VeridDesktop
                 }
                 Require(root.StartsWith(work,StringComparison.OrdinalIgnoreCase)&&!Directory.Exists(root),"Use a fresh project test directory");
                 Directory.CreateDirectory(root);
+                if(args.Length==2 && args[1]=="--pictures"){Pictures(root);return 0;}
                 string target=Path.Combine(root,"程序 目录");
                 string data=Path.Combine(root,"研究 数据");
                 Common.Chinese=true;
@@ -103,19 +121,7 @@ namespace VeridDesktop
                     Require(Directory.Exists(data),"Default uninstall removed workspace");
                 }
                 Console.WriteLine("PASS Windows Forms cancelled uninstall, then uninstall preserving data");
-                foreach(bool chinese in new[]{true,false})
-                {
-                    Common.Chinese=chinese;
-                    using(var form=View(root))
-                    {
-                        // Substitute non-personal example strings in a separate preview only.
-                        form.installation.Text="";
-                        form.workspace.Text="";
-                        form.status.Text=Common.T("请选择空程序目录。工作区单独保存。",
-                            "Select an empty program folder. Keep the workspace separate.");
-                        Picture(form,Path.Combine(root,chinese?"setup-zh.png":"setup-en.png"));
-                    }
-                }
+                Pictures(root);
                 return 0;
             }
             catch(Exception ex){Console.Error.WriteLine(ex.GetType().Name+" · "+ex.Message);return 1;}
