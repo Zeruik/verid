@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
+  <meta name="theme-color" content="#292552">
+  <meta name="description" content="Use Verid to trace a reported claim to the original observations, analysis code and figure. Recompute group means and document your review locally.">
+  <title>Verid · Reproducible evidence review</title>
+  <link rel="alternate" hreflang="zh-CN" href="index.html">
+  <link rel="alternate" hreflang="en" href="en.html">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="site.js"></script>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header>
+    <div class="wrap mast">
+      <a class="wordmark" href="#top"><img src="assets/mark-dark.svg" width="38" height="38" alt="">Verid</a>
+      <nav aria-label="Page navigation">
+        <a class="jump" href="#case">Case study</a>
+        <a class="jump" href="#install">Installation</a>
+        <a class="jump" href="#scope">Scope</a>
+        <a class="language" id="switch" href="index.html" hreflang="zh-CN" lang="zh-CN" aria-label="切换至中文">
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12H21"/></svg>中文
+        </a>
+        <a class="source-link" href="https://github.com/Zeruik/verid">GitHub
+          <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+        </a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" tabindex="-1">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap intro">
+        <div class="statement">
+          <p class="kicker"><span class="sigil"></span>Reproducible evidence review<span class="version">v0.1.0</span></p>
+          <h1 id="headline">Trace a claim<br>back to its data<span class="accent">.</span></h1>
+          <p class="lede">Check reported numbers against their source data on your computer. Verid keeps the code and run history with each comparison.</p>
+          <div class="actions">
+            <a class="action" href="#install">Run locally
+              <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V20M4 12L12 20 20 12"/></svg>
+            </a>
+            <a class="line-link" href="#case">Explore the review</a>
+          </div>
+        </div>
+        <figure id="demo" aria-labelledby="demo-label">
+          <figcaption class="demo-head">
+            <span id="demo-label">Synthetic study · Two groups</span>
+            <a href="assets/observations.csv" download="observations.csv" aria-label="Download synthetic data as observations.csv">observations.csv
+              <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg>
+            </a>
+          </figcaption>
+          <svg class="trace" viewBox="0 0 560 366" aria-hidden="true">
+            <g class="grid">
+              <path d="M94 9V352 M253 9V352 M461 9V352M94 101H306 M94 265H306 M318 183H559"/>
+              <circle cx="461" cy="183" r="96"/>
+              <circle cx="461" cy="183" r="81"/>
+              <path d="M88 9H100 M88 352H100 M247 9H259 M247 352H259 M455 9H467 M455 352H467"/>
+            </g>
+            <g class="reading" data-sample="C01" data-value="8" data-group="control"><text class="sample" x="2" y="41">C01</text><text class="raw" text-anchor="end" x="74" y="42">8</text><path d="M94 36C147 36 151 101 211 101"/><circle cx="94" cy="36" r="4"/></g>
+            <g class="reading" data-sample="C02" data-value="9" data-group="control"><text class="sample" x="2" y="67">C02</text><text class="raw" text-anchor="end" x="74" y="68">9</text><path d="M94 62C147 62 151 101 211 101"/><circle cx="94" cy="62" r="4"/></g>
+            <g class="reading" data-sample="C03" data-value="10" data-group="control"><text class="sample" x="2" y="93">C03</text><text class="raw" text-anchor="end" x="74" y="94">10</text><path d="M94 88C147 88 151 101 211 101"/><circle cx="94" cy="88" r="4"/></g>
+            <g class="reading" data-sample="C04" data-value="10" data-group="control"><text class="sample" x="2" y="119">C04</text><text class="raw" text-anchor="end" x="74" y="120">10</text><path d="M94 114C147 114 151 101 211 101"/><circle cx="94" cy="114" r="4"/></g>
+            <g class="reading" data-sample="C05" data-value="11" data-group="control"><text class="sample" x="2" y="145">C05</text><text class="raw" text-anchor="end" x="74" y="146">11</text><path d="M94 140C147 140 151 101 211 101"/><circle cx="94" cy="140" r="4"/></g>
+            <g class="reading" data-sample="C06" data-value="12" data-group="control"><text class="sample" x="2" y="171">C06</text><text class="raw" text-anchor="end" x="74" y="172">12</text><path d="M94 166C147 166 151 101 211 101"/><circle cx="94" cy="166" r="4"/></g>
+            <g class="reading" data-sample="T01" data-value="10" data-group="treatment"><text class="sample" x="2" y="205">T01</text><text class="raw" text-anchor="end" x="74" y="206">10</text><path d="M94 200C147 200 151 265 211 265"/><circle cx="94" cy="200" r="4"/></g>
+            <g class="reading" data-sample="T02" data-value="11" data-group="treatment"><text class="sample" x="2" y="231">T02</text><text class="raw" text-anchor="end" x="74" y="232">11</text><path d="M94 226C147 226 151 265 211 265"/><circle cx="94" cy="226" r="4"/></g>
+            <g class="reading" data-sample="T03" data-value="12" data-group="treatment"><text class="sample" x="2" y="257">T03</text><text class="raw" text-anchor="end" x="74" y="258">12</text><path d="M94 252C147 252 151 265 211 265"/><circle cx="94" cy="252" r="4"/></g>
+            <g class="reading" data-sample="T04" data-value="12" data-group="treatment"><text class="sample" x="2" y="283">T04</text><text class="raw" text-anchor="end" x="74" y="284">12</text><path d="M94 278C147 278 151 265 211 265"/><circle cx="94" cy="278" r="4"/></g>
+            <g class="reading" data-sample="T05" data-value="13" data-group="treatment"><text class="sample" x="2" y="309">T05</text><text class="raw" text-anchor="end" x="74" y="310">13</text><path d="M94 304C147 304 151 265 211 265"/><circle cx="94" cy="304" r="4"/></g>
+            <g class="reading" data-sample="T06" data-value="14" data-group="treatment"><text class="sample" x="2" y="335">T06</text><text class="raw" text-anchor="end" x="74" y="336">14</text><path d="M94 330C147 330 151 265 211 265"/><circle cx="94" cy="330" r="4"/></g>
+            <g class="routes">
+              <path d="M296 101C338 101 339 183 395 183M296 265C338 265 339 183 395 183"/>
+            </g>
+            <g text-anchor="middle">
+              <circle class="node" cx="253" cy="101" r="43"/><circle class="node" cx="253" cy="265" r="43"/>
+              <text class="mean-name" x="253" y="42">Control mean</text>
+              <text class="mean-name" x="253" y="206">Treatment mean</text>
+              <text class="average" id="control" x="253" y="114">10</text>
+              <text class="average" id="treatment" x="253" y="278">12</text>
+              <circle class="node delta" cx="461" cy="183" r="66"/>
+              <text class="measure" x="461" y="64">Mean difference</text>
+              <text class="result" id="difference" x="461" y="203">2</text>
+              <text class="reported" x="461" y="316">Reported 3</text>
+            </g>
+            <g class="pips"><circle cx="296" cy="101" r="4"/><circle cx="296" cy="265" r="4"/><circle cx="395" cy="183" r="5"/></g>
+          </svg>
+          <span class="sr">Initial synthetic observations. Control 8, 9, 10, 10, 11, 12. Treatment 10, 11, 12, 12, 13, 14. The reported mean difference is 3.</span>
+          <div class="under-chart">
+            <div class="experiment" hidden>
+              <label for="omit">Omit one row</label>
+              <select id="omit" aria-describedby="scenario">
+                <option value="">Keep all</option>
+                <option value="C01">C01 · 8</option>
+                <option value="C02">C02 · 9</option>
+                <option value="C03">C03 · 10</option>
+                <option value="C04">C04 · 10</option>
+                <option value="C05">C05 · 11</option>
+                <option value="C06">C06 · 12</option>
+                <option value="T01">T01 · 10</option>
+                <option value="T02">T02 · 11</option>
+                <option value="T03">T03 · 12</option>
+                <option value="T04">T04 · 12</option>
+                <option value="T05">T05 · 13</option>
+                <option value="T06">T06 · 14</option>
+              </select>
+            </div>
+            <output id="scenario" for="omit" aria-live="polite" aria-atomic="true"><span class="sr">Treatment mean minus control mean </span><span id="equation">12 − 10 = 2</span></output>
+          </div>
+          <p class="chart-note">In this example, omitting one row at a time gives differences from 1.6 to 2.4. This range measures sensitivity to a single observation.</p>
+        </figure>
+      </div>
+    </section>
+    <section id="case" class="wrap block" aria-labelledby="case-title">
+      <div class="chapter"><span>01</span>Case study</div>
+      <h2 id="case-title">Why does the report say 3 <span>when the data give 2?</span></h2>
+      <div class="review">
+        <a class="image-link" href="assets/review-en.png">
+          <figure class="capture">
+            <span class="screen"><img src="assets/review-en.png" alt="Verid review of two-group measurements. Three of five claims conflict, two match and the independent calibration file is missing." width="1440" height="1023"></span>
+            <figcaption>
+              <span>Review · Synthetic data · v0.1.0</span>
+              <span class="text-link">View full image
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg>
+              </span>
+            </figcaption>
+          </figure>
+        </a>
+        <div class="notes">
+          <article>
+            <h3>Read paragraph 2</h3>
+            <p>The report gives means of 10 and 13. The two groups each contain six observations, with totals of 60 and 72. Their means are 10 and 12. Subtracting control from treatment gives 2.</p>
+          </article>
+          <article>
+            <h3>Check the figure by eye</h3>
+            <p>The treatment bar in figure.png also says 13. This label comes from a supplied annotation. Check it by eye. Verid does not use OCR. A report and chart can share the same error.</p>
+          </article>
+          <article>
+            <h3>Keep the gap visible</h3>
+            <p>The protocol requires an independent calibration.csv. A revision records the reason and keeps the original intact. The missing calibration record still needs review.</p>
+          </article>
+          <p class="trace-note">In the app, follow the evidence graph to inspect the run, code, environment and source rows behind a claim.</p>
+        </div>
+      </div>
+      <div class="source-archive">
+        <div>
+          <h3>Synthetic source files</h3>
+          <p>The CSV and XLSX contain the same twelve observations.</p>
+        </div>
+        <ul>
+          <li><a href="assets/observations.csv" download="observations.csv">observations.csv<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg></a></li>
+          <li><a href="assets/observations.xlsx" download="observations.xlsx">observations.xlsx<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg></a></li>
+          <li><a href="assets/report.docx" download="report.docx">report.docx<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg></a></li>
+          <li><a href="assets/figure.png">figure.png<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18L18 6M7 6H18V17"/></svg></a></li>
+          <li><a href="assets/protocol.pdf">protocol.pdf<svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18L18 6M7 6H18V17"/></svg></a></li>
+          <li><a class="all-files" href="assets/verid-synthetic.zip" download="verid-synthetic.zip">Download all · ZIP <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3V15M7 10L12 15 17 10M4 15V20H20V15"/></svg></a></li>
+        </ul>
+      </div>
+    </section>
+    <section class="setup" id="install" aria-labelledby="setup-title">
+      <div class="wrap block">
+        <div class="chapter"><span>02</span>Installation</div>
+        <div class="steps">
+          <div>
+            <h2 id="setup-title">Recompute on your computer</h2>
+            <p class="summary">With the files on your computer, Verid works offline in a local browser. It stores data locally and requires no account or online model.</p>
+            <div class="links">
+              <a class="action" href="https://github.com/Zeruik/verid/releases">View releases
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+              </a>
+              <a class="text-link" href="https://github.com/Zeruik/verid">Browse source
+                <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6H18V17"/></svg>
+              </a>
+            </div>
+            <p class="tip">Check the file’s SHA-256 against the release notes. Run only trusted copies. Parsing and analysis require process isolation on 64-bit Windows or Linux.</p>
+          </div>
+          <div class="instructions">
+            <div class="platforms" hidden role="group" aria-label="Choose your operating system">
+              <button type="button" aria-pressed="true" data-platform="win">Windows</button>
+              <button type="button" aria-pressed="false" data-platform="linux">Linux</button>
+            </div>
+            <div class="standalone" data-system="win">
+              <h3>Windows x64 standalone</h3>
+              <p>Extract <code>Verid-0.1.0-windows-x64.zip</code> to a writable folder and open <code>Verid.exe</code>. CPython is included. The Verid launcher is unsigned.</p>
+            </div>
+            <h3>Portable archive or source</h3>
+            <p>Extract <code>verid-0.1.0-portable.zip</code> or use a source checkout. Run from the folder containing launch.py with CPython 3.11 or later. The Windows example uses Python 3.12.</p>
+            <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -I -B -X utf8 launch.py serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
+            <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -I -B launch.py serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
+            <details>
+              <summary>Install the wheel in a virtual environment</summary>
+              <p>In the folder containing the wheel, create a new environment using CPython 3.11 or later.</p>
+              <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps verid_evidence-0.1.0-py3-none-any.whl
+.\.venv\Scripts\python.exe -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
+            <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -m venv .venv
+.venv/bin/python -m pip install --no-index --no-deps verid_evidence-0.1.0-py3-none-any.whl
+.venv/bin/python -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
+            </details>
+            <p class="step-end">The first launch opens the synthetic study. Choose Recompute, check observations.csv, then select Approve and run. Keep the private launch link to yourself.</p>
+            <span id="copy-notice" aria-live="polite" class="sr"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="wrap block" id="scope" aria-labelledby="scope-title">
+      <div class="chapter"><span>03</span>Scope</div>
+      <h2 id="scope-title">What still needs human judgment?</h2>
+      <div class="boundaries">
+        <div><h3>Check permissions</h3><p>Use synthetic or openly licensed research materials with verified permission. Keep private and student records out. Limited previews support CSV, XLSX, PNG, PDF and DOCX up to 4 MiB per file.</p></div>
+        <div><h3>Review the calculation</h3><p>This version runs a fixed two-group comparison on synthetic tables only. Each run needs approval. The restricted process never executes attachments. If isolation fails, the run stops.</p></div>
+        <div><h3>Inspect the evidence bundle</h3><p>The ZIP includes originals, notes and previous versions. Check permissions and sensitive content before sharing. Matching numbers cannot establish authenticity, study quality or causality.</p></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap end">
+      <a class="wordmark" href="#top" aria-label="Verid · Back to top"><img src="assets/mark-dark.svg" width="32" height="32" alt="">Verid</a>
+      <span>v0.1.0 · TechABJ</span>
+      <a class="email" href="mailto:zeruik@qq.com">zeruik@qq.com</a>
+      <a href="https://github.com/Zeruik/verid">GitHub ↗</a>
+    </div>
+  </footer>
+</body>
+</html>

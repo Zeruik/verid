@@ -1,0 +1,48 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [3 0 R] >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 1218 >>
+stream
+0.16 0.15 0.32 rg
+0.90 0.72 0.42 RG 3 w 64 705 m 531 705 l S
+BT /F1 11 Tf 64 730 Td (VERID    /    SYNTHETIC RESEARCH    /    PROTOCOL 01) Tj ET
+BT /F1 25 Tf 64 671 Td (Two-group comparison) Tj ET
+BT /F1 15 Tf 64 604 Td (01     Observations) Tj ET
+BT /F1 12 Tf 64 571 Td (Synthetic data only. Use equal group sizes: 6 control and 6 treatment.) Tj ET
+BT /F1 12 Tf 64 551 Td (Read sample_id, group, value and batch from observations.csv.) Tj ET
+BT /F1 12 Tf 64 531 Td (The workbook is a copy, not an independent sample.) Tj ET
+BT /F1 15 Tf 64 471 Td (02     Computation) Tj ET
+BT /F1 12 Tf 64 438 Td (Calculate each arithmetic mean and subtract control from treatment.) Tj ET
+BT /F1 12 Tf 64 418 Td (Compare with the reported values in paragraph 2 and Figure 1.) Tj ET
+BT /F1 12 Tf 64 398 Td (Check the influence of individual observations before drawing conclusions.) Tj ET
+BT /F1 15 Tf 64 338 Td (03     Evidence gap) Tj ET
+BT /F1 12 Tf 64 305 Td (An independent calibration.csv record is required but missing.) Tj ET
+BT /F1 12 Tf 64 285 Td (A numerical match alone cannot establish instrument calibration.) Tj ET
+BT /F1 11 Tf 64 112 Td (Training material prepared from synthetic records. No real participants.) Tj ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000000317 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1586
+%%EOF

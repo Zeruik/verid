@@ -1,0 +1,13 @@
+sample_id,group,value,batch
+C01,control,8,A
+C02,control,9,A
+C03,control,10,A
+C04,control,10,B
+C05,control,11,B
+C06,control,12,B
+T01,treatment,10,A
+T02,treatment,11,A
+T03,treatment,12,A
+T04,treatment,12,B
+T05,treatment,13,B
+T06,treatment,14,B
