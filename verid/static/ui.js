@@ -115,6 +115,7 @@ export function errorMessage(code){
     bad_anchor:t('核验起点无效。请先做全库核验。','Invalid checkpoint. Run a full ledger check first.'),
     unknown_revision:t('此修订不属于当前研究。请刷新历史。','Revision not found in this study. Refresh the history.'),
     no_study:t('找不到研究项目，请刷新。','Study not found. Refresh the page.'),
+    invalid_slice:t('仅支持未修改且使用内置原件复算的合成声明。','Use an unchanged synthetic claim recomputed with the built-in files.'),
     synthetic_only:t('只允许复算合成数据。','Only synthetic inputs can be analyzed.'),
     table_required:t('请选择表格原件。','Choose a table.'),
     duplicate_name:t('已存在同名材料或相同关系。','Duplicate filename or existing relationship.'),

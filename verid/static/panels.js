@@ -114,6 +114,7 @@ export function graph(){
         <p>${t('结果生成图表，声明按结果核对。原文声明并非由该图生成。','The result feeds the chart and checks the claim. The chart did not generate the original claim.')}</p>
         <div class="tracer">${traceNodes.slice(4).map(traceButton).join('')}</div>
         <p>${h(trace.source_name)} · ${h(trace.locator)} · ${t('声明','Claim')} ${h(trace.value)} · ${t('复算','Computed')} ${num(trace.observed)} ${badge(trace.status)}</p>
+        ${s.study.demo&&trace.method==='fixture'&&trace.revision===trace.id?btn('slice',t('导出此合成声明及依赖','Export this synthetic claim and dependencies'),'','outline',idAttr(id)):''}
       </div>`:''}
       <h3>${t('直接证据关系','Direct relationships')}</h3>
       <p class="muted">${t('箭头从关系的主体指向对象。点击任一节点继续追溯。','Arrows run from subject to object. Follow either node to continue.')}</p>
@@ -164,6 +165,7 @@ export function audit(){
   const entries=s.audit.slice(Math.max(0,s.audit.length-start-60),s.audit.length-start).reverse();
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
+    ${btn('open-slice',t('复验合成声明','Check synthetic claim'),'','outline')}
     ${btn('receipt',t('查看核验回执','Open receipt'),'','outline')}
     ${btn('check',t('检查本地库','Check ledger'),'shield','outline')}</div></div>
     ${ui.anchor?`<p class="muted">${t('本次会话上次全库核验','Last full check in this session')} · #${ui.anchor.after} · ${short(ui.anchor.head)}</p>`:''}

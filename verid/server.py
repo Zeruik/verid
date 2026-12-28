@@ -21,7 +21,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
 BINARY = {"image": "image/png", "raw": "application/octet-stream", "chart": "image/svg+xml",
           "export": "application/zip"}
 ACTIONS = frozenset(("state", "focus", "check", "preview", "compare", "image", "raw", "chart", "export",
-                     "create", "run", "import", "select", "claim", "require", "mirror", "history", "updates", "summary",
+                     "create", "run", "import", "select", "claim", "require", "mirror", "history", "updates", "summary", "slice", "inspect-slice",
                      "revise", "undo", "review"))
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
           "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; object-src 'none'; "

@@ -117,6 +117,27 @@ async function operate(action,el){
     }finally{ui.busy=false;if(el.isConnected){el.disabled=false;el.textContent=original;}}
     return;
   }
+  if(action==='open-slice'){
+    show(t('复验单条合成声明','Check one synthetic claim'),`
+      <p>${t('仅限内置案例。请从另一可信渠道取得摘要。匹配后交给本机服务只读复算，不写入当前研究。','Built-in examples only. Obtain the digest separately. Matching files go to the local service for a read-only calculation. No merge.')}</p>
+      <label>JSON<input type="file" name="sliceFile" required></label>
+      <label>SHA-256<input name="digest" required pattern="[a-fA-F0-9]{64}" maxlength="64"></label>`,
+      'inspect-slice',t('核对并复算','Check and calculate'));return;
+  }
+  if(action==='slice'){
+    const result=await api('slice',{claim:id,consent:true});
+    if(!el.isConnected||$('#modal').open)return;
+    const doc=JSON.parse(result.raw);
+    show(t('确认单条声明范围','Review one claim'),`
+      <p>C${id} · ${h(doc.metric)} · ${h(doc.value)} → ${h(doc.computed)} · ${h(doc.status)}</p>
+      <p>${t('包含两份完整合成原件、声明值、版本、运行编号和依赖摘要。原件可能提及其他数值。排除批注、其他原件和脚本正文。标识可关联，不能保证匿名。','Two complete synthetic files, claim values, revision, run IDs and dependency digests. Files may mention other values. No notes, other files or script bodies. IDs can be linked. No anonymity guarantee.')}</p>
+      <ul>${Object.keys(doc.files).map(n=>`<li>${h(n)}</li>`).join('')}</ul>
+      <p>${t('另行保存此摘要，供收件人在审计历史中复验。','Keep this digest separately for verification in History.')}</p>
+      <div class="hash">SHA-256<code id="slice-hash">${h(result.digest)}</code></div>
+      <label class="agree"><input type="checkbox" name="approve" required>${t('授权保存以上文件和依赖','Approve saving these files and dependencies')}</label>`,
+      'save-slice',t('本地下载','Save locally'),true);
+    approvedPreviews.set($('#dialog-form'),result);return;
+  }
   if(action==='receipt'){
     show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 输出。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON output from verify --receipt. Local viewing only. No upload, database writes or replay.')}</p>
       <label>${t('回执','Receipt')} · JSON<input type="file" name="receiptFile" required></label>
@@ -275,6 +296,34 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(op==='save-slice'){
+      const result=approvedPreviews.get(form);
+      if(!result||data.approve!=='on'||result.digest!==$('#slice-hash').textContent)fail('consent_required');
+      download(new Blob([result.raw],{type:'application/json'}),'verid-claim.json');
+      approvedPreviews.delete(form);close();return;
+    }
+    if(op==='inspect-slice'){
+      try{
+        const file=data.sliceFile,digest=data.digest.toLowerCase();
+        if(file.size>65536)fail('invalid_slice');
+        const bytes=await file.arrayBuffer();
+        const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+        if(hash!==digest||!form.isConnected)fail('invalid_slice');
+        const doc=await api(op,{raw:new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),digest});
+        if(!form.isConnected)return;
+        const o=doc.origin;
+        show(t('只读复算完成','Read-only calculation complete'),`
+          <div id="slice-result"><p>S${o.study} · v${o.revision} · C${o.claim}@${o.version} · R${o.run}</p>
+          <h3>${h(doc.metric)} · ${h(doc.value)} → ${h(doc.computed)} · ${h(doc.status)}</h3>
+          <p>F${o.source} · ${h(doc.citation)} → C${o.claim}</p>
+          <p>F${o.input} · observations.csv → R${o.run} → ${t('结果和图表','Result and chart')}</p>
+          <p>${t('根据本机合成原件重算均值并核对图表。运行环境和原输出仅保留摘要，未重放历史进程。结果不能证明研究真实性。','Means recomputed and chart checked with local fixtures. Environment and original output are digest references only. No historical process replay or proof of scientific validity.')}</p>
+          <details><summary>SHA-256</summary><pre>${h(JSON.stringify(doc,null,2))}</pre></details></div>`);
+      }catch{
+        if(form.isConnected)$('#dialog-error').textContent=t('复验失败。请检查摘要、文件完整性和本机配方版本。','Check failed. Verify the digest, complete file and installed recipe version.');
+      }
+      return;
+    }
     if(op==='receipt'){
       try{await inspectReceipt(form);}
       catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON ≤ 512 KiB, ZIP ≤ 66 MiB).');}

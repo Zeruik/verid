@@ -371,6 +371,9 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     """UI and CLI share the same permissions, optimistic revision checks and writes."""
     if not isinstance(data, dict):
         raise Problem("bad_request")
+    if op == "inspect-slice":
+        from .transfer import inspect_slice
+        return inspect_slice(data.get("raw"), data.get("digest"))
     if op == "updates":
         from .updates import check_update
         return check_update(__version__, consent=data.get("consent") is True)
@@ -390,7 +393,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return db.verify()
         if type(sid) is not int and op != "create":
             raise Problem("no_study", 404)
-        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary"):
+        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice"):
             with db.transaction():
                 if op == "chart":
                     return db.run_chart(sid, data.get("run"))
@@ -416,6 +419,10 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     return compare(before, state)
                 if data.get("consent") is not True:
                     raise Problem("consent_required", 403)
+                if op == "slice":
+                    from .transfer import export_slice
+                    db.verify()
+                    return export_slice(state, data.get("claim"))
                 if op == "summary":
                     db.verify()
                     return review_summary(state, data.get("mode", "bands"))
