@@ -174,3 +174,9 @@ The local CLI also refused ten invalid cases on Windows. These covered missing o
 These are measurements of the source snapshots recorded here. The profiler was later hardened to reject abbreviated option names and explicitly report a ZIP-only change even if the archive size changes. For each subsequent release, create a new baseline and repeat the comparison. An intentional report edit can change the export digest while leaving the underlying measurements and graph untouched. The tool still returns a difference and names the affected digest.
 
 这些结果对应各次测量时的代码快照。后续版本应重新建立基准并复测。报告内容变动会影响归档摘要，即便数值和关系完全未变，工具也会明确标记导出响应差异。
+
+## Evidence lookup / 证据查询
+
+Run `node tools/graph-index.mjs` with Node 22+. Synthetic directed graphs include parallel edges and self-links. Compare every ordered result to scanning, check a replacement snapshot, and compare serialized input before and after. One warm-up and 40 alternating pairs of 100 lookups report p95 of batch means. Index creation is separate.
+
+Windows Node 22.23.2 单次实验，25 节点、100 边建索引 0.153 ms，扫描与复用索引批均值 p95 为 36.98 与 0.807 µs。500 节点、2000 边分别为 0.461 ms、77.70 与 0.194 µs。仅合成查询，未测页面渲染、真实研究规模、端到端延迟或内存收益。These are synthetic lookup timings only. DOM rendering and end-to-end latency are excluded.

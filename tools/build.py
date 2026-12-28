@@ -23,7 +23,7 @@ COMMON = ("launch.py", "README.md", "README.zh-CN.md", "NOTICE", "LICENSE", "SBO
           "CHANGELOG.md", "docs/BUILD.md", "docs/LINUX.md", "docs/WINDOWS.md",
           "docs/UPDATES.md", "docs/PERFORMANCE.md", "docs/BRAND.md",
           "docs/images/setup-zh.png", "docs/images/setup-en.png",
-          "docs/ANALYSIS.md", "docs/FORMATS.md", "docs/BENCHMARK.md", "docs/UNITS.md",
+          "docs/DIAGNOSTICS.md", "docs/ANALYSIS.md", "docs/FORMATS.md", "docs/BENCHMARK.md", "docs/UNITS.md",
           "docs/INTERCHANGE.md", "docs/VERIFICATION.md", "docs/images/brand.svg",
           "docs/images/review.png", "docs/images/review-en.png")
 WIN_ZIP = f"Verid-{VERSION}-windows-x64.zip"

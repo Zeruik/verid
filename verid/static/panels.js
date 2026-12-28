@@ -75,12 +75,26 @@ function nodeButton(n){
     ${icon(icons[n.kind])}<span><small>${h(n.id.toUpperCase())} · ${t(...kinds[n.kind])}</small><strong>${nodeName(n)}</strong></span>
     ${n.status?badge(n.status):''}</button>`;
 }
+// Responses replace the entire graph. Never carry an index into a new snapshot.
+const indexes=new WeakMap();
+export function evidenceIndex(g){
+  if(indexes.has(g))return indexes.get(g);
+  const nodes=new Map(),edges=new Map();
+  for(const n of g.nodes){nodes.set(n.id,n);edges.set(n.id,[]);}
+  for(const link of g.links){
+    edges.get(link.source).push(link);
+    if(link.target!==link.source)edges.get(link.target).push(link);
+  }
+  const index={nodes,edges};
+  indexes.set(g,index);
+  return index;
+}
 export function graph(){
-  const s=ui.state,g=s.graph,nodes=new Map(g.nodes.map(n=>[n.id,n]));
+  const s=ui.state,g=s.graph,{nodes,edges}=evidenceIndex(g);
   if(!nodes.size)return `<section class="panel empty"><h2>${t('尚无证据关系','No evidence relationships yet')}</h2>${btn('import',t('导入材料','Import'),'upload','primary',noWrite())}</section>`;
   const focus=nodes.get(ui.node)||nodes.get('c'+picked()?.id)||g.nodes[0];
   ui.node=focus.id;
-  const id=Number(focus.id.slice(1)),near=g.links.filter(e=>[e.source,e.target].includes(focus.id));
+  const id=Number(focus.id.slice(1)),near=edges.get(focus.id);
   const action=focus.kind==='claim'?'openclaim':focus.kind==='file'?'source':
     ['run','code','result','chart','environment'].includes(focus.kind)?'showrun':focus.kind==='requirement'?'requirement':'';
   const trace=focus.kind==='claim'?item(s.claims,id):null;

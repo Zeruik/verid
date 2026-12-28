@@ -32,3 +32,13 @@ The historical exit 2 lost its message because the Windows launcher merged strea
 The integrity tests substitute known, fixed child processes for timeout and nonzero exit. Spawn errors, denied access, I/O failures, isolation failure and changed report output are injected. Missing files, same-byte path replacement and wrong digests exercise the reader. No fault switch exists in production. Keep these results separate from observed failures in the field.
 
 测试用固定子进程制造超时及非零退出，注入启动失败、读权限拒绝、I/O 错误、隔离失败和报告差异，另测真实缺失文件、同字节文件替换及错误摘要。没有执行附件或加入生产故障开关。故障注入无法证明原事件根因。
+
+## Local viewer / 本地查看
+
+Open **Event history → Open receipt** and select the JSON from one invocation. Use UTF-8. A successful run emits a result containing a receipt on stdout. For a handled failure use stderr alone. An interrupt caught during verification returns 130 and a cancelled receipt where available. A hard process kill can leave no receipt. The viewer reads up to 512 KiB of JSON. Optionally choose a ZIP up to 66 MiB to compare its SHA-256 in the browser. Selecting files again does not trigger a server request or rerun the recipe. A match only links the supplied bytes to a stated digest. A receipt is editable and unsigned.
+
+在审计历史点「查看核验回执」，选取单次核验输出的 UTF-8 JSON。成功时选标准输出，失败时单独选标准错误。核验中捕获中断会返回 130，尽可能记录取消的阶段。强制结束不保证留下回执。可选原包在浏览器内比对摘要。重新选取不会调用服务或重放。回执本身可编辑、未签名，摘要相同不等于作者身份可信。
+
+Browser acceptance uses a locally exported synthetic study. The child process exits with code 19 or exceeds its controlled deadline. Cancellation and exhausted file descriptors are injected. ZIP truncation and digest mismatch change test inputs only. The test checks the rendered phase, event ID when present, source bytes and database bytes, and verifies that no API calls occurred during viewing. No study code is executed.
+
+浏览器验收使用本地导出的合成案例。异常退出和超时由固定测试子进程触发，取消及文件描述符耗尽由测试注入。截断和摘要不符仅作用于测试输入。查看前后比对库与原包字节，并监测 API 调用次数。

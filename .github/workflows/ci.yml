@@ -44,6 +44,7 @@ jobs:
           done
           node --version
           node -e 'if (Number(process.versions.node.split(".")[0]) < 22 || !globalThis.WebSocket) process.exit(1)'
+          node tools/graph-index.mjs
           google-chrome --version
           export VERID_BROWSER="$(command -v google-chrome)"
           export VERID_PYTHON="$(command -v python)"
