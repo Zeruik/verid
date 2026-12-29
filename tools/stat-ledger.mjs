@@ -684,6 +684,60 @@ finally:
     assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS cross-source CSV/XLSX equal variance, swapped measurements, historical reopen, no downloads');return;
   }
+  if(process.env.VERID_IMPACT==='lineage-switch'){
+    await upload(source);await record('20',false,2,0);
+    await tab('files');await record('3',false,2,2);
+    await restart(true);await inspect(3);
+    const preview=async mode=>{
+      await act('lineage');await select('peer',1);
+      if(mode)await click('[name='+mode+']');
+      await click('[name=consent]');await confirm();await find('#lineage-json');
+      const body=await text('#lineage-json');
+      assert.doesNotMatch(body,/omit-|draw\.csv|notes|local synthetic|site|length|originLabel|private-marker/);
+      return body;
+    };
+    const old=await preview('numbers');
+    assert.match(old,/8\/3/);assert.doesNotMatch(old,/sha256|columnIndex/);
+    await click('[name=consent]');
+    // A second authorized writer changes only a notes cell in this ephemeral synthetic study.
+    const revised=join(other,'draw.csv'),next=raw.replace('omit-C','private-marker');
+    await writeFile(revised,next);
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'import sys','from pathlib import Path','from tests.test_service import upload','from verid.service import perform',
+      'db,src=map(Path,sys.argv[1:])',
+      'rev=perform(db,"state",dict(study=1),readonly=True)["revision"]',
+      'perform(db,"import",dict(study=1,revision=rev,files=[upload(src.name,src.read_bytes(),unit="cm")]))'
+    ].join('\n'),db,revised],{windowsHide:true,timeout:30000});
+    const updated=await readFile(db);
+    await confirm();await until(async()=>Boolean(await text('#dialog-error')),'revision refusal');
+    assert.match(await text('#dialog-error'),/已修改|changed/);
+    assert.deepEqual(await readdir(downloads),[]);
+    assert.deepEqual(await readFile(db),updated);
+    assert.equal(await expression('document.querySelector("dialog [name=consent]").checked'),false,'stale approval survived replacement');
+    assert.equal(await expression('document.querySelector("#confirm").disabled'),true);
+    assert.equal(await text('#lineage-json'),'');assert.equal(await text('#lineage-digest'),'');
+    await close();await restart();await inspect(3);
+    assert.equal(await expression('!!document.querySelector("[data-action=lineage]")'),false);
+    // The replacement declares cm, so it has one locked unit option.
+    await tab('files');await record('20',false,2,0,0);
+    await tab('files');await record('3',false,2,2,0);
+    await restart(true);await inspect(6);
+    const frozen=await readFile(db);
+    const minimal=await preview('');
+    assert.doesNotMatch(minimal,/sha256|columnIndex|verdict|8\/3|divisor|rows|unit|#exact/);
+    await close();assert.deepEqual(await readdir(downloads),[]);
+    const body=await preview('source'),hash=await text('#lineage-digest');
+    assert.ok(body.includes(createHash('sha256').update(next).digest('hex')));
+    assert.ok(!body.includes(createHash('sha256').update(raw).digest('hex')));
+    assert.doesNotMatch(body,/verdict|8\/3|divisor|rows|unit|#exact/);
+    await click('[name=consent]');await confirm();await completedDownload('verid-lineage.jsonld');
+    await restart(true);await inspect(6);
+    const saved=await readFile(join(downloads,'verid-lineage.jsonld'));
+    assert.equal(saved.toString(),body);assert.equal(createHash('sha256').update(saved).digest('hex'),hash);
+    assert.deepEqual(await readFile(db),frozen);
+    assert.equal(await readFile(source,'utf8'),raw);assert.equal(await readFile(revised,'utf8'),next);
+    console.log('PASS changed notes invalidate old consent, new source only, unchanged read-only reopen',hash);return;
+  }
   if(process.env.VERID_IMPACT==='lineage'){
     await upload(source);await record('20',false,2,0);
     await tab('files');await record('3',false,2,2);

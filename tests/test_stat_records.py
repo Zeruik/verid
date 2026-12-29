@@ -52,6 +52,15 @@ class Statistics(unittest.TestCase):
             self.assertEqual(sha(raw), saved["digest"])
             report = verify(raw, saved["digest"])
             self.assertEqual(len(report["edges"]), 9)
+            # Count explicit expanded facts only, without claiming RDF processing.
+            graph = json.loads(raw)
+            facts = sum(len(values) for entry in graph for key, values in entry.items() if key != "@id")
+            self.assertEqual(facts, 27 + 3*("source" in fields) + 12*("numbers" in fields))
+            self.assertEqual({row["@id"].split("#")[0] for row in graph}, {"urn:uuid:" + saved["token"]})
+            if "source" not in fields:
+                self.assertNotIn(sha(self.raw), saved["raw"])
+            if "numbers" not in fields:
+                self.assertNotRegex(saved["raw"], r'#(rows|unit|exact|stated|verdict|divisor|power)"')
             self.assertEqual(report["source"].get("sha256"), sha(self.raw) if "source" in fields else None)
             self.assertEqual(report["statistics"]["population"].get("exact"), "8/3" if "numbers" in fields else None)
             self.assertNotRegex(saved["raw"], r"length|site|csv|study|path|author|@context|packet")

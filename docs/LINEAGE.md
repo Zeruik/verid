@@ -52,3 +52,25 @@ Exit 0 reports nine directed edges and disclosed fields. Exit 1 rejects unreadab
 - [RO-Crate 1.1 root dataset](https://www.researchobject.org/ro-crate/specification/1.1/root-data-entity.html) carries publication metadata. This private selection supplies no publication date or license. For full archive conventions see [Interchange](INTERCHANGE.md). Do not add fabricated metadata to make a private manifest appear published.
 
 采用展开式 JSON-LD 和 PROV-O 词汇的 Verid 受限映射。每次新预览生成新标识，文档内角色稳定，不能跨文档按同名角色认定同源。共享列来自合成原件，两次计算分别使用该列，结果关联计算与输入，判定关联对应结果。没有签发或时间证明。读取器只接受特定字节格式，不保证等价重排后仍可通过。未做第三方 RDF 互操作认证。这里不生成 RO-Crate，也不虚构发布日期或许可。
+
+## Explicit graph contract / 显式图核对表
+
+Profile 1 uses the [JSON-LD 1.1 expanded form](https://www.w3.org/TR/json-ld11/#expanded-document-form) and the unqualified [PROV-O starting points](https://www.w3.org/TR/prov-o/#description-starting-point-terms). For a future independent comparison use [JSON-LD 1.1 to RDF](https://www.w3.org/TR/json-ld11-api/#deserialize-json-ld-to-rdf-algorithm) on the supplied bytes. No processor was installed or run for this milestone.
+
+Each subject is `urn:uuid:<document UUIDv4>#<role>`. Preserve the full IRI across tools. The two types are the PROV class below and the application class `https://zeruik.github.io/verid/ns/lineage/1#<role>`. In this table M is one of mean, population or sample, repeated for exactly two different methods. P denotes `http://www.w3.org/ns/prov#`. Read each row from subject to object.
+
+| Subject role | PROV class | Directed predicates and objects | Local string fields |
+|---|---|---|---|
+| synthetic | Entity | none | source option adds sha256, version |
+| column | Entity | P:wasDerivedFrom → synthetic | source adds columnIndex, numbers add unit and rows |
+| MCalculation | Activity | P:used → column | recipe, always |
+| MResult | Entity | P:wasGeneratedBy → MCalculation and P:wasDerivedFrom → column | numbers add exact, power and divisor |
+| MAssessment | Entity | P:wasDerivedFrom → MResult | numbers add stated and verdict |
+
+Expected explicit default graph only, without entailment. Eight subjects, sixteen type statements, nine dependency edges and two recipe literals give 27 triples. Source only gives 30, numbers only 39, both 42. These are **expected counts** derived from the expanded JSON. Compare full triples, including directions, types and literal strings. Counts alone cannot catch a swapped assessment. No blank nodes, named graphs, agents, qualified roles, attribution, time, signatures, license, approval state, or executable formula semantics. A recipe string names a Verid method. A generic processor cannot infer a variance algorithm from it.
+
+待验流程只使用可信、已获授权的本地通用处理器。先检查合成文件字节和独立摘要，在断网且禁用远程文档加载的环境中以内存数据输入。严禁加载上下文、解析网址或读取其他文件。若不能阻断加载，停止验证。对四种选项逐一比对完整三元组集合、原件字节摘要和未披露谓词，记录工具版本与配置。再用交换两项判定目标的反例，确认普通 RDF 解析即使成功，应用约束也必须拒绝。禁止从 RDF 重排结果推定原字节摘要一致。目前仅验证自有受限格式。标识在同一文档内稳定，角色、摘要或计算相同均不能证明跨文档同一观察。
+
+If a second writer changes even an unused note before save, the local revision check refuses the old preview at confirmation. Close, refresh, review the current version and record new claims explicitly. No background monitoring or revocation of earlier downloads.
+
+即使只改未使用的备注，确认保存时也会检查研究版本。若已换版，旧批准、预览与摘要被清除，保存停用。关闭后刷新，核对新版本并重新记录两项声明。没有后台监控，也不能召回旧下载。

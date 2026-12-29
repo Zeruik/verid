@@ -1743,10 +1743,22 @@ async function submit(form){
     close();render({top:['create','import','claim'].includes(op)});
     notify(outcome(op,r),Boolean(r.failed));
   }catch(e){
-    $('#dialog-error').textContent=message(e);
+    if(!form.isConnected||!$('#modal').open)return;
+    if(op==='lineage'||op==='save-lineage'){
+      impactChecks.delete(form);
+      approvedPreviews.delete(form);
+      form.elements.consent.checked=false;
+      form.elements.consent.disabled=true;
+      form.dataset.expired='true';
+      const preview=form.querySelector('#lineage-json'),digest=form.querySelector('#lineage-digest');
+      if(preview)preview.textContent='';
+      if(digest)digest.textContent='';
+    }
+    $('#dialog-error').textContent=message(e)+(form.dataset.expired?
+      t(' 已取消本次授权。关闭窗口并刷新后重新选择声明。',' Approval cleared. Close, refresh and select claims again.'):'');
     $('#dialog-error').scrollIntoView({block:'nearest'});
   }finally{
-    ui.busy=false;button.disabled=false;button.textContent=text;form.removeAttribute('aria-busy');
+    ui.busy=false;button.disabled=form.dataset.expired==='true';button.textContent=text;form.removeAttribute('aria-busy');
   }
 }
 
