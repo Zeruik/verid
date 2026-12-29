@@ -406,6 +406,18 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     if op == "recovery":
         from .recovery import recovery
         return recovery(path, data, readonly=readonly)
+    if op == "inspect-brief":
+        from .measurement import check_brief
+        if data.get("approve_brief") is not True:
+            raise Problem("consent_required", 403)
+        raw, package = data.get("raw"), data.get("package")
+        if type(raw) is not str or not raw.isascii():
+            raise Problem("brief_invalid")
+        if package is not None and (type(package) is not str or not package.isascii()):
+            raise Problem("lab_invalid")
+        return check_brief(raw.encode("ascii"), data.get("digest"),
+                           package.encode("ascii") if package is not None else None,
+                           data.get("package_digest"), approved=data.get("approve_lab"))
     if op == "inspect-tree":
         from .measurement import check_tree, LIMIT, LINK_LIMIT
         if data.get("approve_link") is not True:

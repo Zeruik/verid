@@ -107,6 +107,17 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='open-brief'){
+    show(t('核对精简记录','Check minimal record'),`
+      <label>${t('精简记录','Minimal record')} JSON<input type="file" required name="brief" accept=".json"></label>
+      <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
+      <p>${t('仅有记录时只核对格式与独立摘要。可另选获授权的未加密完整测量包，核对所选结果是否相符。','Record alone checks format and a separate digest. Optionally replay a separately authorized unencrypted package to compare disclosed flags.')}</p>
+      <label>${t('可选完整包','Optional full package')}<input type="file" name="package" accept=".json"></label>
+      <label>${t('完整包独立摘要','Separate package SHA-256')}<input name="packageHash" maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
+      <label class="agree"><input type="checkbox" name="originals">${t('有权在本机复算完整合成原件、未选列和校准','Authorize local replay of full synthetic originals, unused columns and calibration')}</label>
+      <label class="agree"><input type="checkbox" required name="approve">${t('批准本机核对精简记录','Approve local record inspection')}</label>`,
+      'inspect-brief',t('核对','Check'));return;
+  }
   if(action==='open-tree'){
     show(t('审阅修订分支','Review revision branches'),`
       <p>${t('选择同一棵树的关系文件，另填各文件独立保管的摘要，顺序不限。摘要可关联。','Choose links from one tree and supply their independently kept hashes in any order. Hashes are linkable.')}</p>
@@ -157,19 +168,23 @@ async function operate(action,el){
       calibration_file:request.calibration_file,approve_calibrations:true,include_originals:true,approve_renewal:true,
       baseline:{left:request.left,right:request.right,digest:request.prior_package,conversion:request.confirm_conversion||null},lab:'preview'});return;
   }
-  if(action==='prepare-lab'){
+  if(action==='prepare-lab'||action==='prepare-brief'){
+    const minimal=action==='prepare-brief';
     const saved=approvedPreviews.get(el.form);
     if(!saved?.raw)fail('consent_required');
     const doc=JSON.parse(saved.raw);
     show(t('加入校准依据','Add calibration evidence'),`
+      ${minimal?`<h3>${t('只选择允许披露的问题，至少一项','Select at least one question to disclose')}</h3>
+        ${Object.entries(briefFields()).map(([key,title])=>`<label class="agree"><input type="checkbox" name="${key}">${title}</label>`).join('')}
+        <p>${t('完整原件只用于本地核对。精简文件不含来源摘要，单独拿到它无法复算。','Originals remain local. Minimal records exclude source hashes and cannot replay alone.')}</p>`:''}
       <p class="warning">${t('私有包会包含两份完整原件，包括未选列和元数据，未加密。只使用可披露的合成材料。','This unencrypted package includes both full originals, unselected columns and metadata. Use only synthetic materials cleared for disclosure.')}</p>
       <p>${t('按左、右顺序各填一行。测量日和有效期用 YYYY-MM-DD，容差与读数同单位。以下仅为列名和绑定前缀，请从校准记录补齐。','One row per side, left first. Use YYYY-MM-DD and the reading unit for tolerance. Complete these prefixes from calibration evidence.')}</p>
       <pre id="calibration-schema">side,source_sha256,version,unit,measured,valid_from,valid_through,standard,reading,tolerance
 ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit,''].join(',')).join('\n')}</pre>
       <label>${t('校准记录','Calibration')} · CSV<input type="file" required name="calibration" accept=".csv"></label>
-      <label class="agree"><input required type="checkbox" name="approve">${t('有权在本地打包这两份完整合成原件和校准记录','I can package both full synthetic originals and calibration locally')}</label>`,
+      <label class="agree"><input required type="checkbox" name="approve">${minimal?t('授权本地核对两份合成原件和校准记录，不保存完整包','Check both synthetic originals and calibration locally without saving a full package'):t('有权在本地打包这两份完整合成原件和校准记录','I can package both full synthetic originals and calibration locally')}</label>`,
       'prepare-lab',t('核对并预览','Check and preview'),true);
-    approvedPreviews.set($('#dialog-form'),saved);return;
+    approvedPreviews.set($('#dialog-form'),{...saved,minimal});return;
   }
   if(action==='recovery'){
     ui.busy=true;
@@ -513,6 +528,31 @@ function statTrace(r,unit){
     (r.variance===undefined?'':`<p>n = ${r.n} · ${t('均值','Mean')} = ${h(r.center)} ${h(unit)}<br>
       ${t('离均差平方和 ÷ 分母','Sum of squared deviations ÷ divisor')}<br>
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
+}
+
+function briefFields(){
+  return {
+    rows_differ:t('键集合或配对读数有差异','Key sets or paired readings differ'),
+    statistic_differs:t('换算后的统计量有差异','Aligned statistics differ'),
+    calibration_warning:t('存在超期或超差校准','A calibration is outside its window or tolerance')
+  };
+}
+function briefScope(flags){
+  return `<section id="brief-scope"><h3>${t('接收者可见范围','Recipient view')}</h3>
+    ${Object.entries(briefFields()).map(([key,title])=>`<p>${title} · <strong>${key in flags?(flags[key]?t('是','Yes'):t('否','No')):t('未披露','Withheld')}</strong></p>`).join('')}
+    <p>${t('不含原件、未选列、元数据、路径、键、精确值、日期、样本量、来源摘要或历史。无法单独复算。','No originals, unused columns, metadata, paths, keys, exact values, dates, counts, source hashes or history. No standalone replay.')}</p>
+    <p class="warning">${t('仅有 26 种记录，摘要也可能暴露所选结果。不保证匿名。无法证明同源、身份、科学真实性或当前授权。下载后不能召回。','Only 26 records are possible. Even a digest can disclose flags. No anonymity guarantee or proof of origin, identity, validity or current rights. Downloads cannot be recalled.')}</p></section>`;
+}
+function briefPreview(summary,request){
+  const filename='verid-brief-'+crypto.randomUUID()+'.json';
+  show(t('精简记录 · 保存前审核','Minimal record · review before saving'),`
+    ${briefScope(JSON.parse(summary.raw).flags)}
+    <pre id="brief-json">${h(summary.raw)}</pre>
+    <div class="hash">SHA-256<code id="brief-digest">${h(summary.digest)}</code></div>
+    <code id="brief-name">${filename}</code>
+    <label class="agree"><input type="checkbox" name="approve" required>${t('仅批准另存以上 JSON，不导出原件','Save only this JSON locally without originals')}</label>`,
+    'save-brief',t('另存精简记录','Save minimal record'),true);
+  approvedPreviews.set($('#dialog-form'),{request,filename,...summary});
 }
 
 function packageScope(s){
@@ -939,7 +979,7 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  if(event.target.closest('form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+  if(event.target.closest('form[data-op="inspect-brief"],form[data-op="save-brief"],form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     const originals=event.target.form.elements.originals;
@@ -1000,13 +1040,44 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(['inspect-tree','inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
+    if(['inspect-brief','save-brief','inspect-tree','inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
       if(data.approve!=='on')fail('consent_required');
       const ticket={},saved=approvedPreviews.get(form);
       impactChecks.set(form,ticket);
       const valid=()=>form.isConnected&&$('#modal').open&&form.elements.approve.checked&&impactChecks.get(form)===ticket;
       if(op==='save-link'){
         if(!saved||$('#link-json').textContent!==saved.raw||$('#link-digest').textContent!==saved.digest)fail('link_invalid');
+        if(!valid())return;
+        download(new Blob([saved.raw],{type:'application/json'}),saved.filename);close();return;
+      }
+      if(op==='inspect-brief'){
+        if(!data.brief.size||data.brief.size>512)fail('brief_invalid');
+        const payload={digest:data.digest.toLowerCase(),approve_brief:true};
+        const bytes=await data.brief.arrayBuffer();
+        if(await digestHex(bytes)!==payload.digest)fail('anchor_mismatch');
+        if(!valid())return;
+        payload.raw=new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes);
+        if(data.package.name||data.packageHash||data.originals){
+          if(!data.package.name||!data.packageHash||data.originals!=='on')fail('consent_required');
+          if(data.package.size>3145728)fail('lab_limit');
+          payload.package_digest=data.packageHash.toLowerCase();
+          const source=await data.package.arrayBuffer();
+          if(await digestHex(source)!==payload.package_digest)fail('lab_digest');
+          if(!valid())return;
+          payload.package=new TextDecoder('utf-8',{ignoreBOM:true}).decode(source);
+          payload.approve_lab=true;
+        }
+        const result=await api(op,payload);
+        if(valid())show(t('精简记录核对','Minimal record check'),`
+          <h3 id="brief-status">${result.replayed?t('另选完整包已复算，披露项一致','Separate package replayed · disclosed flags agree'):t('仅格式与摘要相符，未复算','Format and digest only · no replay')}</h3>
+          ${briefScope(result.flags)}<p>${t('当前撤回状态未知。','Current withdrawal status unknown.')}</p>`);
+        return;
+      }
+      if(op==='save-brief'){
+        if(!saved||$('#brief-json').textContent!==saved.raw||$('#brief-digest').textContent!==saved.digest)fail('consent_required');
+        const receipt=await api('reconcile',{...saved.request,lab:'download',approve_brief:true,
+          revision:saved.preview_revision,lab_digest:saved.local_anchor,brief_digest:saved.digest});
+        if(receipt.raw!==saved.raw||await digestHex(new TextEncoder().encode(receipt.raw))!==saved.digest)fail('brief_mismatch');
         if(!valid())return;
         download(new Blob([saved.raw],{type:'application/json'}),saved.filename);close();return;
       }
@@ -1071,7 +1142,15 @@ async function submit(form){
         const calibration=new TextDecoder('utf-8',{ignoreBOM:true}).decode(await data.calibration.arrayBuffer());
         if(!valid())return;
         const request={...saved.request,expect:saved.expect,include_originals:true,calibration};
+        if(saved.minimal){
+          request.brief_fields=Object.keys(briefFields()).filter(k=>data[k]==='on');
+          if(!request.brief_fields.length)fail('brief_fields');
+        }
         const summary=await api('reconcile',{...request,lab:'preview'});
+        if(saved.minimal){
+          if(valid())briefPreview(summary,request);
+          return;
+        }
         if(!valid())return;
         show(t('私有测量包预览','Private measurement preview'),`
           ${packageScope(summary)}
@@ -1107,7 +1186,7 @@ async function submit(form){
         <p>${t('单独传递摘要。接收方需另获两份原件的使用权。','Keep the digest separate. The recipient needs separate permission for both originals.')}</p>
         <div class="hash">SHA-256<code id="impact-hash">${expect}</code></div>
         <pre id="impact-json">${h(result.review)}</pre>
-        <p>${btn('prepare-lab',t('另建私有测量包','Build private measurement package'),'','outline')}</p>
+        <p>${btn('prepare-brief',t('只导出所选判断','Export selected flags only'),'','outline')} ${btn('prepare-lab',t('另建私有测量包','Build private measurement package'),'','outline')}</p>
         <label class="agree"><input type="checkbox" name="approve" required>${t('已核对两条声明，批准本次本地下载','I reviewed both claims and approve this local download')}</label>`,
         'download-cross',t('下载 JSON','Download JSON'),true);
       approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;

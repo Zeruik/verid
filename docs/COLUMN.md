@@ -333,3 +333,28 @@ python launch.py check-tree --approve --edge AB.json HASH_AB --edge AC.json HASH
 ```
 
 The CLI matches the set of hashes to the set of files. It does not authenticate individual filenames. In the synthetic example A → B and A → C both change the variance difference by −32/9 cm². Only B is outside its left calibration window. C → D changes it by 50/9 cm². With A absent only C → D can be compared. An older 0.1.13 reader replays the individual v1 files but has no tree command.
+
+## Minimal measurement review
+
+**Sender** · In an active two-source comparison, review the mapping and conversion and open the report preview. Choose **Export selected flags only**, select at least one question and approve local processing of the two synthetic originals and bound calibration CSV. Inspect the entire JSON before approving a separate download. Cancel to create no record. No full package download is required. Keep originals and calibration locally. If needed, separately approve a private full package and retain its independent SHA-256.
+
+**发送方**　在当前两来源核对中确认键和换算，进入双来源报告预览，选择「只导出所选判断」。默认全不选。选择至少一项并批准本地核对合成原件与校准 CSV。逐字核对 JSON 后单独批准另存。可取消，不必先下载完整包。原件和校准留在本地。需要完整复算时另行授权保存完整包和独立摘要。
+
+| Field | True means | 未选时 |
+| --- | --- | --- |
+| rows_differ | Key sets differ or at least one paired reading differs after alignment / 键集合或换算后的配对值有差异 | 不披露 |
+| statistic_differs | Exact aligned statistics differ / 换算后的统计量不相等 | 不披露 |
+| calibration_warning | At least one check outside its window or tolerance / 至少一侧超期或超差 | 不披露 |
+
+**Recipient** · Audit → Check minimal record. Use the separately retained record digest. With only the record, Verid checks canonical bytes and schema. An omitted flag is unknown. To compare flags, select a separately authorized complete package and supply its own digest. Any file or digest replacement requires renewed approval. Even a match cannot establish which package produced the record. An old download cannot be recalled or establish current consent.
+
+**接收方**　在审查页选择「核对精简记录」，提供独立保管的记录摘要。仅有记录时只核对格式和摘要，未披露不表示否。另选获授权的完整包并输入完整包摘要才能重算比对。更换文件或摘要须重新确认。相同判断可能来自不同包，无法据此核实身份、来源、签发、科学真实性或当前权限。旧下载无法召回。
+
+```
+python launch.py check-brief brief.json --expect-sha256 BRIEF_HASH --approve
+python launch.py check-brief brief.json --expect-sha256 BRIEF_HASH --approve --package local.json --package-sha256 FULL_HASH --approve-originals
+```
+
+The record contains only a format marker and selected booleans. No original bytes, metadata, source hashes, identifiers, keys, rows, values, units, dates, history or local paths. No anonymous or encrypted mode. Only 26 possible records exist. Treat the digest as sensitive too. Multiple exports can expose more in combination. Private v1 packages retain all original content, including unused columns and embedded paths. No automatic sharing. The 0.1.14 reader understands the full package only.
+
+记录只含格式标记及所选布尔值，不带原件、元数据、来源摘要、标识、键、行、数值、单位、日期、历史或本地路径。仅 26 种组合，摘要同样敏感，多次披露可以拼接。两种文件均未加密，不保证匿名。完整包可提取全部未选列和嵌入路径，不自动共享。0.1.14 可逐包复算原有完整包，无法读取精简记录。

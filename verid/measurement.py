@@ -431,3 +431,61 @@ def check_tree(items, anchors, packages=(), *, approved=False):
     return dict(rows=rows, replayed=len(verified), forks=sum(len(v) > 1 for v in children.values()),
                 complete_history_verified=False, local_events_verified=False, current_status="unknown",
                 issuance_verified=False)
+
+
+BRIEF = "verid-measurement-brief/1"
+BRIEF_LIMIT = 512
+BRIEF_FIELDS = frozenset(("rows_differ", "statistic_differs", "calibration_warning"))
+
+
+def selected_flags(summary, mapping, fields):
+    """Only three fixed binary questions. No pass-through values or source fingerprints."""
+    if (type(fields) is not list or not 1 <= len(fields) <= len(BRIEF_FIELDS)
+            or any(type(k) is not str or k not in BRIEF_FIELDS for k in fields)
+            or len(set(fields)) != len(fields)):
+        raise Problem("brief_fields")
+    flags = dict(rows_differ=bool(mapping["added"] or mapping["removed"] or summary["differences"]),
+                 statistic_differs=summary["delta"] != "0",
+                 calibration_warning=any(c["issues"] for c in summary["checks"]))
+    return canonical(dict(format=BRIEF, flags={k: flags[k] for k in fields}))
+
+
+def brief_export(summary, mapping, data):
+    raw = selected_flags(summary, mapping, data["brief_fields"])
+    receipt = dict(raw=raw.decode("ascii"), digest=sha(raw))
+    if data["lab"] == "download":
+        if (data.get("approve_brief") is not True or data.get("brief_digest") != receipt["digest"]
+                or data.get("lab_digest") != summary["digest"]):
+            raise Problem("consent_required", 403)
+    # Keep the full digest only in the local preview for stale-input detection.
+    elif data["lab"] == "preview":
+        receipt["local_anchor"] = summary["digest"]
+        receipt["preview_revision"] = data["revision"]
+    return receipt
+
+
+def check_brief(raw, digest, package=None, package_digest=None, *, approved=False):
+    if not 0 < len(raw) <= BRIEF_LIMIT:
+        raise Problem("brief_invalid")
+    if sha(raw) != digest:
+        raise Problem("anchor_mismatch")
+    try:
+        doc = json.loads(raw.decode("ascii"))
+        flags = doc["flags"]
+        valid = (canonical(doc) == raw and set(doc) == {"format", "flags"} and doc["format"] == BRIEF
+                 and type(flags) is dict and bool(flags) and flags.keys() <= BRIEF_FIELDS
+                 and all(type(value) is bool for value in flags.values()))
+    except (TypeError, ValueError, KeyError, RecursionError):
+        valid = False
+    if not valid:
+        raise Problem("brief_invalid")
+    result = dict(flags=flags, replayed=False, current_status="unknown", origin_verified=False,
+                  permission_verified=False, anonymous=False)
+    if package is not None or package_digest is not None:
+        if approved is not True or package is None or package_digest is None:
+            raise Problem("consent_required", 403)
+        full = verify_lab(package, package_digest, approved=True)
+        if selected_flags(full, full["review"]["mapping"], list(flags)) != raw:
+            raise Problem("brief_mismatch")
+        result["replayed"] = True
+    return result

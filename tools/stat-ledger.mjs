@@ -91,6 +91,34 @@ finally:
     assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS fork, missing, conflicting, retry, partial and full replay, retained files');return;
   }
+  if(incoming.length===5&&incoming[2]==='brief'){
+    await restart(true);await tab('audit');
+    const [brief,anchor,,full,digest]=incoming,before=await readFile(db);
+    const open=async()=>{
+      await act('open-brief');await attach([brief],'[name=brief]');await type('[name=digest]',anchor);
+    };
+    const send=async()=>{await click('[name=approve]');await confirm();};
+    await open();await send();await find('#brief-status');
+    assert.match(await text('#brief-status'),/未复算/);
+    assert.match(await text('#brief-scope'),/未披露/);await close();
+    const wrong=join(folder,'wrong.json'),body=(await readFile(brief,'utf8')).replace('true','false');
+    await writeFile(wrong,body);
+    await open();await attach([full],'[name=package]');await type('[name=packageHash]',digest);
+    await click('[name=originals]');await click('[name=approve]');
+    await attach([wrong],'[name=brief]');
+    for(const name of ['originals','approve'])
+      assert.equal(await expression('document.querySelector("[name='+name+']").checked'),false);
+    await type('[name=digest]',createHash('sha256').update(body).digest('hex'));
+    await click('[name=originals]');await send();
+    await until(async()=>/复算结果与精简记录不一致/.test(await text('#dialog-error')),'contradiction');
+    await attach([brief],'[name=brief]');await type('[name=digest]',anchor);
+    await click('[name=originals]');await send();await find('#brief-status');
+    assert.match(await text('#brief-status'),/披露项一致/);
+    assert.match(await text('.dialog-content'),/当前撤回状态未知/);
+    await screenshot('brief-read');assert.deepEqual(await readFile(db),before);
+    assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS standalone flags, consent reset, contradiction, replay after withdrawal, no edits');return;
+  }
   if(incoming.length===7&&incoming[2]==='lab'){
     await restart(true);
     const before=await readFile(db);
@@ -290,7 +318,7 @@ finally:
     assert.deepEqual(await readdir(downloads),['verid-cross.json']);
     console.log('PASS two revisions per source, historical withdrawal, current conflict, immutable old report',digest);return;
   }
-  if(process.env.VERID_IMPACT==='lab'){
+  if(['lab','brief'].includes(process.env.VERID_IMPACT)){
     const left=join(folder,'scale.csv'),right=join(folder,'gauge.csv'),cal=join(folder,'checks.csv');
     await writeFile(left,'order,gap,note\nA,1,synthetic-path/plot\nB,2,unused\nC,3,unused\n');
     await writeFile(right,'order,gap\nC,30\nA,13\nB,20\n');
@@ -298,14 +326,14 @@ finally:
     await tab('files');await upload(right);await record('21',false,2,0,5);
     const frozen=await readFile(db);
     await inspect(3);
-    const prepare=async()=>{
+    const prepare=async(action='prepare-lab')=>{
       await act('reconcile');await select('right',1);await select('matchKey',1);
       await click('[name=consent]');await confirm();await find('#scale');
       await click('[name=consent]');await confirm();
       await until(async()=>/Δ = 1\/10/.test(await text('#reconciled')),'comparison');
       await confirm();await find('#impact-json');
       assert.doesNotMatch(await text('#impact-json'),/synthetic-path|scale\.csv|gauge\.csv/);
-      await act('prepare-lab');await find('#calibration-schema');
+      await act(action);await find('#calibration-schema');
     };
     await prepare();
     const [header,a,b]=(await text('#calibration-schema')).split('\n');
@@ -347,6 +375,36 @@ finally:
     for(const [i,path] of [left,right].entries())
       assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
     assert.match(Buffer.from(doc.originals[0],'base64').toString(),/synthetic-path/);
+    if(process.env.VERID_IMPACT==='brief'){
+      const briefPreview=async()=>{
+        await prepare('prepare-brief');
+        await attach([cal],'[name=calibration]');
+        await click('[name=approve]');await confirm();
+        await until(async()=>/至少选择/.test(await text('#dialog-error')),'no automatic flags');
+        await click('[name=rows_differ]');await click('[name=calibration_warning]');
+        assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+        await click('[name=approve]');await confirm();await find('#brief-json');
+        assert.equal(await text('#brief-json'),'{"flags":{"calibration_warning":true,"rows_differ":true},"format":"verid-measurement-brief/1"}');
+      };
+      await briefPreview();await close();
+      assert.deepEqual(await readdir(downloads),['verid-measurement.json']);
+      await briefPreview();await screenshot('brief-review');
+      const name=await text('#brief-name'),anchor=await text('#brief-digest'),shown=await text('#brief-json');
+      await click('[name=approve]');await confirm();await completedDownload(name);
+      const brief=join(downloads,name);
+      assert.equal(await readFile(brief,'utf8'),shown);
+      assert.deepEqual(await readFile(db),frozen);
+      const args=['check-brief',brief,'--expect-sha256',anchor,'--approve'];
+      assert.equal(command(...args).replayed,false);
+      await inspect(5);await toggle('withdrawn after brief');
+      const result=command(...args,'--package',file,'--package-sha256',digest,'--approve-originals');
+      assert.equal(result.replayed,true);assert.equal(result.current_status,'unknown');
+      assert.equal(await readFile(file,'utf8'),raw);assert.equal(await readFile(brief,'utf8'),shown);
+      assert.equal(await readFile(cal,'utf8'),csv);
+      for(const [i,path] of [left,right].entries())assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
+      out.push(brief,anchor,'brief',file,digest);
+      console.log('PASS minimal preview cancel, exact export, withdrawal, full bytes retained',anchor);return;
+    }
     const series=[csv,csv.replace('right,','left,'),csv.split('\n').slice(0,2).join('\n'),
       csv.replace('2026-02-01','2026-01-03').replace('10,12,1','10,11,1')];
     const paths=[cal];

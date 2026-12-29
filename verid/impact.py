@@ -160,6 +160,9 @@ def _pinned(db, state, data, left, right, key):
         if type(data.get("calibration_file")) is not int or data.get("approve_calibrations") is not True:
             raise Problem("consent_required", 403)
         result["calibration_scope"] = data["calibration_file"]
+    if "brief_fields" in data and ("baseline" in data or tracing or data.get("lab") not in ("preview", "download")
+                                   or type(data.get("revision")) is not int or data.get("approve_lab")):
+        raise Problem("consent_required", 403)
     if "baseline" in data:
         if not tracing or data.get("prior_package") is not None:
             raise Problem("renewal_scope")
@@ -191,6 +194,9 @@ def _pinned(db, state, data, left, right, key):
                 from .measurement import assemble
                 originals = [db.get(f["objects"]["original"]) for f in files]
                 package, summary = assemble(raw, originals, data.get("calibration"))
+                if "brief_fields" in data:
+                    from .measurement import brief_export
+                    return brief_export(summary, result["mapping"], data)
                 if mode == "download":
                     if data.get("approve_lab") is not True or data.get("lab_digest") != summary["digest"]:
                         raise Problem("consent_required", 403)

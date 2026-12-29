@@ -116,3 +116,5 @@ value 列需要声明数值单位才能核对可比性，样本量独立计数�
 ## 归属
 
 Verid 原创部分 © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com)。参见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和[软件物料清单](SBOM.json)。第三方材料保留原作者和对应许可。
+
+开发预览 · [精简测量审阅](docs/COLUMN.md#minimal-measurement-review) 可选择披露哪些判断，不附原件。0.1.14 尚未包含此功能，摘要也应保密。

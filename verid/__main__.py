@@ -33,6 +33,7 @@ def parser():
         ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-brief", "Inspect selected flags or compare with a separately authorized measurement package."),
         ("check-tree", "Inspect a branching report history and optionally replay authorized packages."),
         ("check-chain", "Check ordered report links without originals or replay."),
         ("check-link", "Inspect a report link and optionally replay authorized packages."),
@@ -47,6 +48,14 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-brief":
+            sub.add_argument("brief", type=Path)
+            sub.add_argument("--expect-sha256", required=True)
+            sub.add_argument("--approve", action="store_true", required=True)
+            sub.add_argument("--package", type=Path)
+            sub.add_argument("--package-sha256")
+            sub.add_argument("--approve-originals", action="store_true")
+            continue
         if name == "check-tree":
             sub.add_argument("--edge", nargs=2, metavar=("FILE", "SHA256"), action="append", required=True)
             sub.add_argument("--package", type=Path, action="append", default=[])
@@ -180,6 +189,17 @@ def read_regular(source, limit):
 
 
 def execute(args):
+    if args.command == "check-brief":
+        from .measurement import BRIEF_LIMIT, LIMIT, check_brief
+        raw = read_regular(args.brief, BRIEF_LIMIT)
+        digest = args.expect_sha256.lower()
+        result = check_brief(raw, digest)
+        if args.package or args.package_sha256 is not None or args.approve_originals:
+            if not (args.package and args.package_sha256 and args.approve_originals):
+                raise Problem("consent_required", 403)
+            return check_brief(raw, digest, read_regular(args.package, LIMIT), args.package_sha256.lower(),
+                               approved=True)
+        return result
     if args.command == "check-tree":
         from .measurement import LINK_LIMIT, LIMIT, check_tree
         if len(args.edge) > 32:

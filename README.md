@@ -116,3 +116,5 @@ The value column must have an explicit measurement unit for comparable claims. C
 ## Ownership
 
 Original Verid work © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com). See [LICENSE](LICENSE), [NOTICE](NOTICE) and [software inventory](SBOM.json). Third-party material retains its own rights and terms.
+
+Development preview · [Minimal measurement review](docs/COLUMN.md#minimal-measurement-review) lets you disclose selected flags without embedding originals. Not included in 0.1.14. Even the digest is sensitive.

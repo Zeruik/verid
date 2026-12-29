@@ -511,6 +511,73 @@ class Statistics(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "link_mismatch_at_3"):
             execute(parser().parse_args(options + options[-3:]))
 
+    def test_minimal_review(self):
+        import io
+        import zipfile
+        from verid import fixtures
+        from verid.measurement import HEADER, check_brief
+        # Different row values, same variance. Unused cells and OOXML metadata are private.
+        rows = [(k, "synthetic-path/lab", str(v), "unused-marker") for k, v in zip("CAB", (18, 22, 20))]
+        with patch.object(fixtures, "_HEADERS", ("site", "private", "length", "memo")), patch.object(fixtures, "_ROWS", rows):
+            buf = io.BytesIO(fixtures._workbook())
+        with zipfile.ZipFile(buf, "a") as archive:
+            archive.writestr("docProps/core.xml", '<coreProperties><creator>synthetic-owner</creator></coreProperties>')
+        source = buf.getvalue()
+        f = self.act("import", files=[upload("instrument.xlsx", source, unit="cm")])["outcome"]["files"][0]
+        a, b = self.save(claimed="8/3"), self.save(file=f, column=3, claimed="8/3")
+        cfg = dict(left=a, right=b, key_column=1, consent=True)
+        cfg.update(expect=self.act("reconcile", **cfg)["review_sha256"], include_originals=True,
+                   calibration=(HEADER + "\nleft," + sha(self.raw) + ",1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0\n"
+                                + "right," + sha(source) + ",1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0\n"))
+        frozen = self.path.read_bytes()
+        full = self.act("reconcile", **cfg, lab="preview")
+        packet = self.act("reconcile", **cfg, lab="download", approve_lab=True, lab_digest=full["digest"])["raw"].encode()
+        import base64
+        embedded = base64.b64decode(json.loads(packet)["originals"][1])
+        self.assertEqual(embedded, source)
+        with zipfile.ZipFile(io.BytesIO(embedded)) as archive:
+            self.assertIn(b"synthetic-owner", archive.read("docProps/core.xml"))
+            self.assertIn(b"synthetic-path/lab", archive.read("xl/worksheets/sheet1.xml"))
+        for fields in ([], ["rows_differ"]*2, ["file"], [None]):
+            with self.assertRaisesRegex(Problem, "brief_fields"):
+                self.act("reconcile", **cfg, lab="preview", brief_fields=fields)
+        cfg.update(brief_fields=["statistic_differs", "rows_differ"])
+        view = self.act("reconcile", **cfg, lab="preview")
+        self.assertEqual(view["local_anchor"], sha(packet))
+        save = dict(cfg, lab="download", brief_digest=view["digest"], lab_digest=view["local_anchor"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **save)
+        save["approve_brief"] = True
+        for changed in (dict(brief_fields=["rows_differ"]), dict(calibration=cfg["calibration"].replace("01-03","01-04"))):
+            with self.assertRaisesRegex(Problem, "consent_required"):
+                self.act("reconcile", **dict(save, **changed))
+        result = self.act("reconcile", **save)
+        self.assertEqual(set(result), {"raw", "digest"})
+        raw = result["raw"].encode()
+        self.assertEqual(raw, b'{"flags":{"rows_differ":true,"statistic_differs":false},"format":"verid-measurement-brief/1"}')
+        self.assertFalse(check_brief(raw, sha(raw))["replayed"])
+        self.assertTrue(check_brief(raw, sha(raw), packet, sha(packet), approved=True)["replayed"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            check_brief(raw, sha(raw), packet, sha(packet))
+        wrong = raw.replace(b"true", b"false")
+        with self.assertRaisesRegex(Problem, "anchor_mismatch"):
+            check_brief(wrong, sha(raw))
+        with self.assertRaisesRegex(Problem, "brief_mismatch"):
+            check_brief(wrong, sha(wrong), packet, sha(packet), approved=True)
+        for value in (b"1", b'false,"rows_differ":true', b'true,"path":"leak"', b'null'):
+            bad = raw.replace(b"true", value)
+            with self.assertRaisesRegex(Problem, "brief_invalid"):
+                check_brief(bad, sha(bad))
+        self.assertEqual(frozen, self.path.read_bytes())
+        self.act("toggle-stat", stat=a, enabled=False, reason="withdraw")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **save)
+        self.assertEqual(check_brief(raw, sha(raw), packet, sha(packet), approved=True)["current_status"], "unknown")
+        self.act("toggle-stat", stat=a, enabled=True, reason="restore")
+        with self.assertRaisesRegex(Problem, "revision_changed"):
+            perform(self.path, "reconcile", dict(save, study=self.sid, revision=view["preview_revision"]))
+        self.assertEqual(self.act("reconcile", **cfg, lab="preview")["raw"], result["raw"])
+
     def test_measurement(self):
         from verid.measurement import HEADER, verify_lab
         raw = b"site,length\nC,220\nB,210\nA,180\n"
