@@ -202,9 +202,16 @@ class Attempt(Receipt):
     def record(self, **fields):
         data = (json.dumps(fields, separators=(",", ":"), ensure_ascii=True) + "\n").encode("ascii")
         try:
-            if self.stream.write(data) != len(data):
+            # A complete terminal line is the viewer's commit marker. Keep its
+            # closing brace and newline until sync succeeds, so even a generic
+            # JSON reader cannot parse the pending payload as a success.
+            terminal = "end" in fields
+            payload = data[:-2] if terminal else data
+            if self.stream.write(payload) != len(payload):
                 raise OSError
             os.fsync(self.stream.fileno())
+            if terminal and self.stream.write(data[-2:]) != 2:
+                raise OSError
         except OSError as exc:
             self.failed = True
             raise Problem("attempt_write_failed") from exc

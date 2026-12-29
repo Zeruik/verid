@@ -89,3 +89,15 @@ The optional log is plaintext, unsigned and linkable. It contains digests, local
 Controlled Windows x64 and Ubuntu WSL x64 source trials used fresh synthetic workspaces. An exclusive database transaction did not block separate archive verification. Exclusive ZIP access on Windows and a missing ZIP on Ubuntu stopped at read. A wrong digest stopped at identity. A test harness exited 91 just before the worker call, leaving no stdout or stderr and an unfinished replay marker for event 14. This was an injected parent exit, not an observed worker crash. Reusing the same log was refused. Reopening the ledger and approving a fresh replay retained the original hashes. These outcomes discriminate potential triggers without reproducing the historical incident.
 
 受控反例仅解释各自触发条件。两端持有合成库排他事务仍能核验独立包。Windows ZIP 独占和 Ubuntu WSL 缺包停在 read，错误摘要停在 identity。测试夹具在调用工作进程前结束父进程，退出 91，双流空，仅留下未结束的 replay 14。未观测到真实子进程崩溃。旧记录拒绝覆盖。重开复核事件头、另行授权重算后，库和 ZIP 摘要不变。
+
+### Comparing two private attempts / 对照两次本地尝试（开发版）
+
+In Audit, open a receipt, select attempt A and optionally attempt B (two original JSONL files). A ZIP is optional. Its digest is compared separately with each observed digest in the browser. Expand each record for the recorded steps. A and B indicate selection order only. Identical records cannot establish independent executions. No file is submitted and opening a record never starts a replay.
+
+在审计页打开回执，选 A 和可选的 B。对照需两份原始 JSONL，可加选 ZIP 在浏览器内分别核对实测摘要。展开查看阶段、事件号和耗时。A、B 是选择顺序，内容相同无法证明是两次独立执行。读取被拒时只有预期摘要，不能据此认定读过同一份文件。查看不会上传或执行。
+
+An unfinished phase has unknown outcome. Check file access, available storage and the earlier process before deciding to retry. First use a fresh attempt file without `--replay` to inspect. Approve replay only with another new file and a trusted digest. Exclusive creation protects a single output name. Different names may allow repeated work. A valid inspect result does not indicate a completed replay. Unsigned logs may omit or misrepresent events even when structurally consistent.
+
+末行必须有换行。写入结束记录时，先同步主体，成功后才追加右花括号与换行。同步失败时可能已做完计算，记录仍未完成。不要手补断尾。先核实旧进程停止、文件访问和存储状态，再用新文件仅核验。需要复算时另选新文件并显式加 `--replay`。防覆盖仅限同一路径，换名可能重复执行。界面按记录的图表事件、模式和跳过清单核对成功行，无法识别全部伪造或遗漏。明文完整包和可关联的诊断记录均需私下保管。
+
+Run `python -I -B -X utf8 tools/attempt_probe.py --approve` from the source root for one bounded synthetic study in a new local directory. Windows additionally holds the ZIP open exclusively. Both systems inject parent exit 91 before worker invocation, reject a concurrent same-name launch, exercise a real isolated worker with a test-only 1 ms deadline, reopen the study and separate inspection from an approved replay of event 14. Check results.json locally. The deadline is artificial. No historical cause or power-loss durability follows from these checks.

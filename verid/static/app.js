@@ -364,6 +364,7 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
   if(action==='receipt'){
     show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 或 --attempt 的 JSONL 记录。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON from verify --receipt or JSONL from --attempt. Local viewing only. No upload, database writes or replay.')}</p>
       <label>${t('回执','Receipt')} · JSON / JSONL<input type="file" name="receiptFile" required></label>
+      <label>${t('可选：对照另一次尝试（两份均需 JSONL）','Optional second attempt (both must be JSONL)')}<input type="file" name="attemptB"></label>
       <label>${t('可选：核对证据包摘要','Optional archive for digest comparison')} · ZIP<input type="file" name="archiveFile"></label>`,
       'receipt',t('查看','Inspect'));return;
   }
@@ -485,7 +486,13 @@ function readAttempt(raw){
   valid(header.format==='verid-attempt/1'&&digest(header.expected)&&
     ['inspect','compatible','strict'].includes(header.mode)&&
     [header.version,header.python,header.platform].every(v=>typeof v==='string'&&/^[\w.\-]{1,36}$/.test(v)));
-  const steps=[];
+  const steps=[],charts=[],numbers=new Set(),originals=new Set();
+  const next={
+    read:['identity'],identity:['container'],container:['manifest'],manifest:['ledger'],ledger:['graph'],
+    graph:['original','numeric','render'],original:['parse','original','numeric','render'],
+    parse:['original','numeric','render'],numeric:['numeric','chart','render'],chart:['numeric','render'],
+    render:['compatibility'],compatibility:['replay'],replay:['replay']
+  };
   let observed=null,end=null;
   for(const line of lines){
     const row=parse(line);
@@ -496,10 +503,13 @@ function readAttempt(raw){
       observed=row.observed;
       if(row.status==='ok'){
         const replay=steps.filter(s=>s.phase==='replay').map(s=>s.id);
-        valid(observed===header.expected&&steps.some(s=>s.phase==='compatibility')&&
-          JSON.stringify(replay)===JSON.stringify(row.replayed)&&
-          Array.isArray(row.skipped)&&row.skipped.every(n=>Number.isSafeInteger(n)&&n>0)&&
-          (header.mode!=='inspect'||!replay.length)&&(header.mode!=='strict'||!row.skipped.length));
+        valid(observed===header.expected&&['compatibility','replay'].includes(steps.at(-1).phase)&&
+          JSON.stringify(replay)===JSON.stringify(row.replayed)&&Array.isArray(row.skipped));
+        const skipped=new Set(row.skipped);
+        valid(skipped.size===row.skipped.length&&row.skipped.every(n=>charts.includes(n))&&
+          (header.mode==='compatible'||!skipped.size));
+        const required=header.mode==='inspect'?[]:charts.filter(n=>!skipped.has(n));
+        valid(JSON.stringify(required)===JSON.stringify(replay));
       }else valid(row.replayed===null&&row.skipped===null);
       end=row;
       continue;
@@ -515,12 +525,24 @@ function readAttempt(raw){
       observed=row.observed;
     }else valid(row.observed===null);
     valid(row.step<3||observed!==null);
+    valid(typeof row.phase==='string'&&Object.hasOwn(next,row.phase)&&(!steps.length||next[steps.at(-1).phase].includes(row.phase)));
+    if(['original','parse','numeric','chart','replay'].includes(row.phase)){
+      valid(Number.isSafeInteger(row.item)&&row.item>0);
+      if(row.phase==='parse'||row.phase==='chart')valid(row.item===steps.at(-1).id);
+      if(row.phase==='original'||row.phase==='numeric'){
+        const seen=row.phase==='original'?originals:numbers;
+        valid(!seen.has(row.item));seen.add(row.item);
+      }
+      if(row.phase==='chart')charts.push(row.item);
+      if(row.phase==='replay')valid(header.mode!=='inspect'&&charts.includes(row.item));
+    }else valid(row.item===null);
     const step={phase:row.phase};
     if(row.item!==null)step.id=row.item;
     steps.push(step);
   }
   if(!steps.length)steps.push({phase:'pending'});
   const status=end?end.status:'incomplete';
+  valid(typeof status==='string'&&/^[a-z][a-z0-9_]{0,63}$/.test(status)&&(!end||status!=='incomplete'));
   Object.assign(steps.at(-1),{ms:end?end.last_ms:null,status});
   return {format:'verid-check/1',archive_sha256:observed,steps,status,header,end};
 }
@@ -536,8 +558,14 @@ async function inspectReceipt(form){
     ['replay',t('隔离复算','Isolated replay')]
   ]);
   const file=form.elements.receiptFile.files[0],archive=form.elements.archiveFile.files[0];
+  const second=form.elements.attemptB.files[0];
+  const current=()=>form.isConnected&&$('#modal').open&&file===form.elements.receiptFile.files[0]&&
+    archive===form.elements.archiveFile.files[0]&&second===form.elements.attemptB.files[0];
   if(!file||file.size>512*1024||archive?.size>66*1024*1024)throw Error('limit');
   const raw=await file.text(),attempt=raw.startsWith('{"format":"verid-attempt/1",');
+  if(second&&(!attempt||second.size>512*1024))throw Error('pair');
+  const other=second?await second.text():null;
+  const b=second?readAttempt(other):null;
   const doc=attempt?readAttempt(raw):JSON.parse(raw),r=doc.receipt??doc,steps=r.steps;
   const incomplete=attempt&&!r.end;
   if(incomplete&&steps.length===1&&steps[0].phase==='pending'){
@@ -549,18 +577,52 @@ async function inspectReceipt(form){
      steps.some((s,i)=>!phases.has(s.phase)||(!(incomplete&&i===steps.length-1)&&(!Number.isSafeInteger(s.ms)||s.ms<0))||
        ('id' in s&&(!Number.isSafeInteger(s.id)||s.id<1))||s.status!==(i===steps.length-1?r.status:'ok')))throw Error('invalid');
   const last=steps.at(-1),label=s=>phases.get(s.phase)+(s.id?' · #'+s.id:'');
-  let match='';
+  let hex=null;
   if(archive){
-    if(!r.archive_sha256)match=t('回执无摘要，无法比对。','No recorded digest to compare.');
-    else{
-      const hash=await crypto.subtle.digest('SHA-256',await archive.arrayBuffer());
-      const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
-      match=hex===r.archive_sha256?t('原包摘要相同','Archive digest matches'):t('原包摘要不符，请重新选择。','Archive digest mismatch. Check your selection.');
-    }
+    const hash=await crypto.subtle.digest('SHA-256',await archive.arrayBuffer());
+    hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
   }
+  const matchFor=x=>!archive?'':!x.archive_sha256?t('回执无摘要，无法比对。','No recorded digest to compare.'):
+    hex===x.archive_sha256?t('原包摘要相同','Archive digest matches'):t('原包摘要不符，请重新选择。','Archive digest mismatch. Check your selection.');
+  const match=matchFor(r);
+  if(!current())return;
   const title=incomplete?t('缺少结束记录，结果未知','Missing final record · outcome unknown'):
     r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
     r.status==='cancelled'?t('已取消','Cancelled'):t('核验失败','Verification failed');
+  const overview=x=>{
+    const stop=x.steps.at(-1);
+    const mode={inspect:t('仅核验','Inspect only'),strict:t('严格复算','Strict replay'),compatible:t('兼容复算','Compatible replay')}[x.header.mode];
+    const outcome=!x.end?t('未结束，结果未知','Unfinished, outcome unknown'):
+      x.status==='cancelled'?t('取消','Cancelled'):x.status!=='ok'?t('失败','Failed'):
+      x.end.skipped.length?t('有跳过项','Some runs skipped'):x.end.replayed.length?t('已复算','Replayed'):t('未复算','No replay');
+    const prior=x.steps.filter(s=>s.phase==='replay'&&s.status==='ok').map(s=>s.id);
+    return `<p>${mode} · <strong>${outcome}</strong> · <code>${h(x.status)}</code></p>
+      <p>${label(stop)} · ${stop.ms===null?'—':stop.ms+' ms'}</p>
+      <p>${t('记录已完成的复算','Recorded completed replays')} · ${prior.join(', ')||'—'}</p>
+      ${x.end?.skipped?.length?`<p>${t('跳过','Skipped')} · ${x.end.skipped.join(', ')}</p>`:''}
+      ${x.status==='replay_timeout'||x.status==='parser_timeout'?`<p>${t('已超时。检查本机资源，确认进程已停止后再决定是否重新授权。','Timed out. Check resources and confirm the process has stopped before considering a new approval.')}</p>`:''}
+      ${x.status==='archive_access_denied'?`<p>${t('读取被拒。确认文件权限和占用情况。','Read denied. Check permissions and file use.')}</p>`:''}`;
+  };
+  if(b){
+    const relation=raw===other?t('两份记录字节相同，不能判定为两次尝试。','Identical records cannot establish two attempts.'):
+      r.header.expected!==b.header.expected?t('预期摘要不同，请分别核对版本。','Expected digests differ. Check versions separately.'):
+      !r.archive_sha256||!b.archive_sha256?t('缺少实测摘要，无法确认读取了同一原包。','Missing observed digest. Same input unknown.'):
+      r.archive_sha256!==b.archive_sha256||r.archive_sha256!==r.header.expected?
+        t('记录的实测摘要与预期不一致。','Observed and expected digests disagree.'):
+        t('两次记录的实测摘要与预期一致。','Both observed digests match the expected digest.');
+    show(t('对照两份尝试记录','Compare two attempts'),`<section id="attempt-pair">
+      <p class="warning" role="status">${relation}</p>
+      ${[r,b].map((x,i)=>`<article><h3>${i?'B':'A'} · Verid ${h(x.header.version)} · ${h(x.header.platform)}</h3>
+        ${overview(x)}${archive?`<p>${matchFor(x)}</p>`:''}
+        <details><summary>${t('摘要和步骤','Digests and steps')}</summary>
+          <p class="hash">${t('预期','Expected')}<code>${h(x.header.expected)}</code></p>
+          <p class="hash">${t('实测','Observed')}<code>${h(x.archive_sha256||'—')}</code></p>
+          <ol>${x.steps.map(s=>`<li>${label(s)} · ${s.ms===null?'—':s.ms+' ms'} · ${h(s.status)}</li>`).join('')}</ol>
+        </details></article>`).join('')}
+      <p>${t('A、B 仅为选择顺序。记录未经认证，不能证明当前权限或研究真实性。不会自动执行。确认旧进程停止后，新尝试须重新授权并另存，可能重复执行。','A and B reflect selection order only. Unsigned records cannot prove permission or validity. No automatic execution. Confirm the earlier process has stopped. Authorize any new attempt separately and use a fresh file. Work may repeat.')}</p>
+      ${btn('receipt',t('重新选择文件','Choose files again'),'','outline')}</section>`);
+    return;
+  }
   show(title,`<p role="status"><strong>${label(last)}</strong> · <code>${h(r.status)}</code></p>
     <p class="warning">${t('外部回执未经认证。仅显示记录的步骤，不能证明研究真实。','Unverified receipt. Only recorded steps are shown. Research validity is not established.')}</p>
     ${attempt?`<section id="attempt-detail">
@@ -1485,7 +1547,7 @@ async function submit(form){
     }
     if(op==='receipt'){
       try{await inspectReceipt(form);}
-      catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON/JSONL ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON/JSONL ≤ 512 KiB, ZIP ≤ 66 MiB).');}
+      catch{$('#dialog-error').textContent=t('请检查阶段顺序、复算清单和文件格式。对照需两份 JSONL（JSON/JSONL ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check phase order, replay list and format. Comparison requires two JSONL files (JSON/JSONL ≤ 512 KiB, ZIP ≤ 66 MiB).');}
       return;
     }
     if(op==='summary'){

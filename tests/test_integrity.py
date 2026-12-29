@@ -233,6 +233,32 @@ class Integrity(unittest.TestCase):
         self.assertEqual(err.getvalue().strip(), "Verid · attempt_write_failed")
         self.assertNotIn(b'"end":', target.read_bytes())
 
+    def test_final_sync_failure_never_commits_success(self):
+        import contextlib
+        from verid.__main__ import Attempt, main
+        target = self.root / "terminal.jsonl"
+        source = self.root / "terminal.zip"
+        source.write_bytes(self.raw)
+        original = Attempt.complete
+
+        def fail_final(attempt, *args, **kwargs):
+            with patch("verid.__main__.os.fsync", side_effect=OSError):
+                return original(attempt, *args, **kwargs)
+
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(Attempt, "complete", fail_final), contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(err):
+            rc = main(["verify", str(source), "--attempt", str(target), "--receipt",
+                       "--expect-sha256", sha(self.raw), "--replay"])
+        self.assertEqual(rc, 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("attempt_write_failed", err.getvalue())
+        complete, pending = target.read_bytes().rsplit(b"\n", 1)
+        with self.assertRaises(json.JSONDecodeError):
+            json.loads(pending)
+        self.assertNotIn(b'"end":', complete)
+        self.assertEqual(json.loads(complete.splitlines()[-1])["phase"], "replay")
+
     def test_attempt_survives_abrupt_exit_before_worker(self):
         import subprocess
         import sys

@@ -117,6 +117,12 @@ await run(async({until,find,click,press,type,attach,screenshot,viewport,text,exp
   assert.match(await text(modal),/outcome unknown/);
   assert.match(await text('dialog [role=status]'),/Isolated parsing · #2 · incomplete/);
   await act('receipt',modal);
+  await attach([join(folder,'incomplete.jsonl')],'input[name=receiptFile]');
+  await attach([join(folder,'cancelled.jsonl')],'input[name=attemptB]');
+  await click('#confirm');await find('#attempt-pair');
+  assert.match(await text('#attempt-pair'),/outcome unknown/);
+  assert.match(await text('#attempt-pair'),/cancelled/);
+  await act('receipt',modal);
   for(const [code,stage] of [['archive_resource_limit','Read file'],['archive_identity_mismatch','Archive digest'],
     ['bundle_invalid','ZIP structure'],['cancelled','Isolated parsing · #2'],
     ['parser_unavailable','Isolated parsing · #2'],['parser_timeout','Isolated parsing · #2']]){
