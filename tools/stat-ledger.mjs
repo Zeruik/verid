@@ -215,6 +215,9 @@ finally:
     }else if(process.env.VERID_IMPACT==='shared'){
       assert.match(result,/7\/2[\s\S]*17\/2[\s\S]*2→3, 5→2[\s\S]*单位未知[\s\S]*撤销状态/);
     }else if(process.env.VERID_IMPACT==='cohort'){
+      assert.match(result,/分项随顺序变化/);
+      await click('.order-check > summary');await click('.order-check > details:last-of-type > summary');
+      assert.match(await text('.order-check > details:last-of-type'),/Δ 16/);
       assert.match(result,/64\/3[\s\S]*4 → 36[\s\S]*4\/3[\s\S]*32[\s\S]*-12/);
     }else assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
     assert.ok(result.includes(digest));assert.doesNotMatch(result,/draw\.csv|omit-/);
@@ -791,11 +794,24 @@ finally:
       await act('impact');await select('target',index);await select('pairKey',1);
       await click('[name=assume]');await click('[name=consent]');await confirm();await find('#impact-result');
     };
+    if(cohort){
+      await act('impact');await click('[name=assume]');await click('[name=consent]');
+      await select('target',0);
+      assert.ok(await expression('!document.querySelector("[name=consent]").checked&&!document.querySelector("[name=assume]").checked'));
+      await click('[name=consent]');await select('pairKey',1);
+      assert.ok(await expression('!document.querySelector("[name=consent]").checked'));
+      await close();assert.deepEqual(await readFile(db),before);
+    }
     await compareVersion(1);assert.match(await text('#impact-result'),cohort?/空白行号 · 2[\s\S]*数值行号 · 3/:/重复键/);
     assert.equal(await expression('!!document.querySelector("#confirm")'),false);await close();
     const preview=async()=>{
       await compareVersion(0);
       assert.match(await text('#impact-result'),cohort?/4→2[\s\S]*4 → 36[\s\S]*4\/3[\s\S]*32[\s\S]*-12[\s\S]*64\/3/:/F4 v2[\s\S]*4→2[\s\S]*104\/9[\s\S]*80\/9/);
+      if(cohort){
+        await click('.order-check > summary');
+        await click('.order-check > details:last-of-type > summary');
+        assert.match(await text('.order-check > details:last-of-type'),/Δ 7\/3[\s\S]*分母 4[\s\S]*Δ 16[\s\S]*Δ 3[\s\S]*64\/3/);
+      }
       await confirm();await find('#impact-json');
     };
     await preview();await click('[name=approve]');await close();
@@ -810,7 +826,8 @@ finally:
     const result=command(...verify);
     if(cohort){
       assert.deepEqual([result.cohort.remove,result.cohort.paired,result.cohort.add],['4/3','32','-12']);
-      assert.ok(!json.includes('"cohort"'));
+      assert.doesNotMatch(json,/cohort|order_check/);
+      assert.equal(result.order_check.paths.length,6);
     }
     assert.equal(result.delta,cohort?'64/3':'80/9');assert.deepEqual(result.mapping.changed,[[4,2]]);
     assert.throws(()=>command(...verify.slice(0,2),source,wrong,...verify.slice(4)),e=>e.status===2);

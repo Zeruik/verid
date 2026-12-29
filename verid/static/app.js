@@ -286,7 +286,7 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
       <label>${t('可选 · 我选择以下列作为两版稳定键','Optional · Use this column as a stable key across versions')}
         <select name="pairKey"><option value="">${t('仅按位置，不配对','Positions only, no pairing')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
-      <p>${t('按解析后的文本精确匹配。两版键须唯一且非空。统计覆盖各版全部行，含未配对的行。','Exact parsed text only. Keys must be unique and nonempty in each version. Statistics include all rows, even unmatched ones.')}</p>
+      <p>${t('按解析后的文本精确匹配。两版键须唯一且非空。统计覆盖各版全部行，含未配对的行。配对后可比较移除、更新和加入的六种假设顺序。','Exact parsed text only. Keys must be unique and nonempty in each version. Statistics include all rows, even unmatched ones. Pairing allows six hypothetical orders of removal, update and addition.')}</p>
       ${sharedSelection(s)}
       <label id="unit-assumption" class="agree" ${selected.unit==='unknown'?'':'hidden'}><input type="checkbox" name="assume">${t('当前文件单位未知，允许假设沿用','Unit unknown. Allow assuming')} ${h(unit)}</label>
       <label class="agree"><input required type="checkbox" name="consent">${t('批准本次只读对照','Approve this read-only comparison')}</label>`,
@@ -1028,6 +1028,19 @@ function sharedResults(group,why,line,request){
   if(eligible.length)approvedPreviews.set($('#dialog-form'),{eligible,request});
 }
 
+function orderDetails(r,unit){
+  const check=r.order_check;
+  if(!check)return '';
+  const labels={remove:t('移除旧行','Remove old-only'),paired:t('更新共同键','Update shared'),add:t('加入新行','Add new-only')};
+  return `<details class="order-check"><summary>${t('比较六种顺序','Compare six orders')} · ${check.sensitive.length?t('分项随顺序变化','Order-sensitive terms'):t('本例分项相同','Same terms in this example')}</summary>
+    <p>${t('以下是混合两版行的假设步骤，未生成新原件。每条路径从原表出发，总差相同。','Hypothetical mixtures of rows from both versions. No new original is created. Each path starts at the original and has the same total.')}</p>
+    <p>${t('起点','Start')} · ${h(r.original.value)} ${unit} · n=${r.original.n} · ${t('分母','divisor')} ${r.original.divisor}</p>
+    ${check.paths.map((steps,i)=>`<details><summary>${i+1} · ${steps.map(s=>labels[s.action]).join(' → ')}</summary>
+      <ol>${steps.map(s=>`<li>${labels[s.action]} · Δ ${h(s.delta)} ${unit}<br>${t('结果','Result')} ${h(s.value)} · n=${s.n} · ${t('分母','divisor')} ${s.divisor}</li>`).join('')}</ol>
+      <p>${t('合计','Total')} · ${h(check.total)} ${unit}</p></details>`).join('')}
+  </details>`;
+}
+
 function cohortDetails(r){
   const c=r.cohort,bad=r.invalid_rows;
   const sources=r.source_digests?`<details><summary>${t('两版原件摘要 · 原件 → 对照','Source SHA-256 · original → comparison')}</summary>
@@ -1046,6 +1059,7 @@ function cohortDetails(r){
     <li>${t('共同键测量值变化','Change readings on shared keys')} · ${h(c.paired)}</li>
     <li>${t('加入新版独有行','Add comparison-only rows')} · ${h(c.add)}</li></ol>
     <p>${t('合计','Total')} · ${h(r.delta)} ${unit}</p>
+    ${orderDetails(r,unit)}
     <p>${t('按此顺序计算，换序可能改变各项。仅本地解释，不是因果推断，不替代全表结论。','Order affects the terms. Local explanation only. No causal inference or replacement of full-table results.')}</p>
   </section>`;
 }

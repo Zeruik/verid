@@ -388,3 +388,18 @@ With an explicitly chosen key, inspect the version hashes and pairs first. The l
 合成例以 cm 为假设单位。原版 A=18、B=20、C=22，对照 C=30、A=18、D=24。总体方差依次为 8/3、4、36、24 cm²，全表差 64/3 cm²。若对照改为 C=20、A=18、D=22，三段分别为 4/3、−3、5/3，总差为零。配对键和单位的真实含义仍需核实。数值型缺失码可能被当作数字。
 
 The v1 report bytes and disclosure scope are unchanged. The breakdown is recomputed locally by `check-impact` with both approved originals. The report alone cannot establish the intermediate values. Opening or cancelling a trial does not change the active source. An earlier download survives withdrawal. Hashes and exact statistics are linkable. No automatic upload. To exercise the synthetic two-workspace flow on Windows set `$env:VERID_IMPACT='cohort'` in a temporary shell and run `node tools/stat-ledger.mjs`.
+
+### 换序复核 / Checking order sensitivity
+
+在「全表差值拆解」展开「比较六种顺序」。主视图保留移除旧版独有行、更新共同键、加入新版独有行的顺序。每条路径都从旧版完整表开始，每步只做一个操作。所有中间行集均为数学假设，不写回文件或证据图。只有共同键足够计算时才展示六条路径。即使某个其他顺序暂时有足够行，仍不为共同键不足的声明选择性展示结果。
+
+For valid paired trials, inspect `order_check.paths` in the local CLI result. Each step gives its action, row count, divisor, resulting value and signed change from the preceding state. Compare the same named action across all six permutations. `sensitive` lists actions whose increments differ. The sum telescopes to the full delta on every path. Even means can be order-sensitive when denominators change. The six orders concern three grouped operations, not permutations of individual observations. No path establishes independent causal effects, real identities or correct units.
+
+| 顺序 / Order | 第一步 / First | 第二步 / Second | 第三步 / Third | 总差 / Total |
+|---|---:|---:|---:|---:|
+| 移除 → 更新 → 加入 / remove → update → add | 4/3 | 32 | −12 | 64/3 |
+| 加入 → 更新 → 移除 / add → update → remove | 7/3 | 16 | 3 | 64/3 |
+
+上例总体方差的第二条路径依次为 8/3、5、21、24，分母为 3、4、4、3。总差为零的另一例中，更新步骤从 −3 变为 −3/4。分项不随顺序变化也不能证明底层记录未变，仍应检查行号。离线复验必须另行批准两份原件。旧版报告不包含这些中间量。
+
+To check independently, sum squared pairwise differences over ordered pairs and divide by twice the row count times the variance divisor. The tests use this alternative identity for synthetic CSV and XLSX. The report alone carries no path values.

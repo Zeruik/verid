@@ -37,6 +37,38 @@ class Statistics(unittest.TestCase):
         result = self.act("column", **args)
         return self.act("save-stat", **args, digest=result["digest"])["outcome"]["stat"]
 
+    def check_orders(self, result, left, right):
+        # Independent oracle: pairwise squared distances instead of centering.
+        from fractions import Fraction
+        from itertools import permutations
+        actions = ("remove", "paired", "add")
+        paths = result["order_check"]["paths"]
+        self.assertEqual([tuple(s["action"] for s in p) for p in paths], list(permutations(actions)))
+        for steps in paths:
+            rows = left.copy()
+            last = Fraction(result["original"]["value"])
+            for step in steps:
+                if step["action"] == "remove":
+                    for k in left.keys() - right.keys():
+                        del rows[k]
+                elif step["action"] == "paired":
+                    rows.update({k: right[k] for k in left.keys() & right.keys()})
+                else:
+                    rows.update({k: right[k] for k in right.keys() - left.keys()})
+                n = len(rows)
+                divisor = n - int(result["recipe"] == SAMPLE)
+                self.assertEqual((step["n"], step["divisor"]), (n, divisor))
+                values = list(rows.values())
+                if result["recipe"] in (POPULATION, SAMPLE):
+                    value = Fraction(sum((x-y)**2 for x in values for y in values), 2*n*divisor)
+                else:
+                    value = Fraction(sum(values), n)
+                self.assertEqual((step["value"], step["delta"]), (str(value), str(value-last)))
+                last = value
+            self.assertEqual(rows, right)
+            self.assertEqual(sum(Fraction(s["delta"]) for s in steps), Fraction(result["delta"]))
+        self.assertEqual(result["order_check"]["total"], result["delta"])
+
     def test_cohort(self):
         z = self.save(claimed="8/3")
         sample = self.save(recipe=SAMPLE)
@@ -48,6 +80,9 @@ class Statistics(unittest.TestCase):
         self.assertNotIn("cohort", self.act("impact", **args))
         r = self.act("impact", **args, also=[sample, mean], key_column=1)
         a, b, c = r["results"]
+        for item in (a, b, c):
+            self.check_orders(item, dict(A=18, B=20, C=22), dict(C=20, A=18, D=22))
+        self.assertEqual(a["order_check"]["paths"][-1][1]["delta"], "-3/4")
         self.assertEqual(a["source_digests"], [sha(self.raw), sha(raw)])
         self.assertEqual(a["delta"], "0")
         self.assertEqual(a["cohort"], dict(n=2, divisor=2, reason=None, pinned="4",
@@ -59,6 +94,7 @@ class Statistics(unittest.TestCase):
             f = self.add(b"site,length\n" + raw)
             r = self.act("impact", stat=sample, current=f, consent=True, key_column=1)
             self.assertEqual(r["cohort"]["reason"], reason)
+            self.assertNotIn("order_check", r)
             self.assertIsNotNone(r["trial"])
         f = self.add(b"site,length\nA,\nB,NA\nC,0\n")
         r = self.act("impact", stat=z, current=f, consent=True, key_column=1)
@@ -160,6 +196,12 @@ class Statistics(unittest.TestCase):
         self.assertNotRegex(json.dumps(r), 'sample-C|private-note|"001"')
         m = self.act("impact", stat=other, current=current, consent=True, key_column=1)["mapping"]
         self.assertEqual(m, dict(reason="duplicate", first=2, row=3, source="pinned"))
+        self.assertFalse(r["order_check"]["sensitive"])
+        replacement = workbook(["sample-C", "001", "new"], [30, 10, 17])
+        changed = self.act("impact", stat=z, current=replacement, consent=True, key_column=1)
+        self.check_orders(changed, {"001": 10, "1": 14, "sample-C": 18},
+                          {"sample-C": 30, "001": 10, "new": 17})
+        self.assertIn("paired", changed["order_check"]["sensitive"])
         one = workbook(["001"], [10])
         self.assertEqual(self.act("impact", stat=z, current=one, consent=True, key_column=1)["blocked"], "sample")
 

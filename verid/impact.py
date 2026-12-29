@@ -443,19 +443,56 @@ def impact(path, data):
         return result
 
 
-def _cohort(prior, table, index, pairs, recipe, before, after):
-    """One fixed arithmetic path. Never substitute a subset for the full trial."""
+def _cohort(prior, table, index, mapping, recipe, before, after):
+    """Compare the six arithmetic paths through eight possible row sets."""
+    from itertools import permutations
     from statistics import mean, pvariance, variance
     from .column import MEAN, POPULATION, SAMPLE
+    pairs = mapping["pairs"]
     n = len(pairs)
     if not n or (recipe == SAMPLE and n < 2):
-        return dict(n=n, reason="sample" if n else "no_overlap")
+        return dict(n=n, reason="sample" if n else "no_overlap"), None
     calculate = {MEAN: mean, POPULATION: pvariance, SAMPLE: variance}[recipe]
-    x = calculate(decimal(prior[i-1][index]) for i, _ in pairs)
-    y = calculate(decimal(table[j-1][index]) for _, j in pairs)
-    return dict(reason=None, n=n, divisor=n-1 if recipe == SAMPLE else n,
-                pinned=str(x), current=str(y), remove=str(x-Fraction(before)),
-                paired=str(y-x), add=str(Fraction(after)-y))
+    old = [decimal(prior[i-1][index]) for i, _ in pairs]
+    new = [decimal(table[j-1][index]) for _, j in pairs]
+    removed = [decimal(prior[i-1][index]) for i in mapping["removed"]]
+    added = [decimal(table[j-1][index]) for j in mapping["added"]]
+    actions = ("remove", "paired", "add")
+    cache = {}
+
+    def measure(done):
+        key = frozenset(done)
+        if key not in cache:
+            rows = list(new if "paired" in key else old)
+            if "remove" not in key:
+                rows.extend(removed)
+            if "add" in key:
+                rows.extend(added)
+            cache[key] = calculate(rows), len(rows)
+        return cache[key]
+
+    start, finish = Fraction(before), Fraction(after)
+    if measure(())[0] != start or measure(actions)[0] != finish:
+        raise Problem("projection_mismatch")
+    paths = []
+    terms = {a: set() for a in actions}
+    for order in permutations(actions):
+        previous = start
+        steps = []
+        for pos, action in enumerate(order, 1):
+            value, count = measure(order[:pos])
+            delta = value - previous
+            terms[action].add(delta)
+            steps.append(dict(action=action, n=count, divisor=count-int(recipe == SAMPLE),
+                              value=str(value), delta=str(delta)))
+            previous = value
+        paths.append(steps)
+    fixed = paths[0]
+    cohort = dict(n=n, divisor=fixed[0]["divisor"], reason=None,
+                  pinned=fixed[0]["value"], current=fixed[1]["value"],
+                  **{step["action"]: step["delta"] for step in fixed})
+    return cohort, dict(paths=paths, sensitive=[a for a in actions if len(terms[a]) > 1],
+                        total=str(finish-start))
 
 
 def _compare(report, prior, table, doc, new):
@@ -505,8 +542,11 @@ def _compare(report, prior, table, doc, new):
                               if decimal(prior[i-1][index]) != decimal(table[j-1][index])]
     measured = _measure(trial)
     if paired:
-        report["cohort"] = _cohort(prior, table, index, mapping["pairs"], report["recipe"],
-                                   report["original"]["value"], measured["value"])
+        cohort, orders = _cohort(prior, table, index, mapping, report["recipe"],
+                                 report["original"]["value"], measured["value"])
+        report["cohort"] = cohort
+        if orders:
+            report["order_check"] = orders
     return dict(report, trial=measured, changed_rows=changed,
                 extra_positions=max(0, len(table)-len(prior)),
                 delta=str(Fraction(measured["value"]) - Fraction(report["original"]["value"])))
