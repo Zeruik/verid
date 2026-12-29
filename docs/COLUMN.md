@@ -146,7 +146,7 @@ python -I -B launch.py check-impact verid-impact.json original.csv comparison.cs
 使用另行授权的两份合成原件（也支持 XLSX），顺序为锁定版、对照版。无需数据库。命令检查报告字节、原件摘要和解析器版本，重新计算行配对与全列统计。摘要不能验证发布者身份。版本标签、单位、稳定键假设、撤销状态与真实科研结论须另查。
 Supply two separately authorized synthetic originals in order (also supports XLSX). No database is needed. This verifies report bytes, source hashes, parser version, pairing and arithmetic. It cannot authenticate the publisher or verify version labels, units, identity assumptions, later withdrawal or scientific validity.
 
-## 接收方界面 / Receiving a report (development branch)
+## 接收方界面 / Receiving a report
 
 已发行的 0.1.9 可使用上面的命令行。0.1.10 还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，先点击“核对报告摘要”。核对两个预期摘要及报告所列版本后，再按顺序选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
 
@@ -173,9 +173,9 @@ Only add `--assume-unit` if justified for the primary unit. A measured column ca
 
 ## 两张表的统计量相同，数据也相同吗？ / Equal statistics, different observations
 
-开发分支中，在同一研究分别记录两份不同名称的合成 CSV 或 XLSX 声明。在证据图打开第一条声明，选「跨来源逐行核对」，指定另一条声明和左表的稳定键，核实两份原件的权限后批准。本例中的编号应换成工作区内的实际编号。
+在同一研究分别记录两份不同名称的合成 CSV 或 XLSX 声明。在证据图打开第一条声明，选「跨来源逐行核对」，指定另一条声明和左表的稳定键，核实两份原件的权限后批准。本例中的编号应换成工作区内的实际编号。
 
-In the development branch, record a statistic on each of two differently named synthetic CSV or XLSX sources in one study. Open the first claim in the graph, choose **Check rows across sources**, then select the second claim and a stable key from the first table. Confirm permission for both originals. Replace the example IDs below.
+Record a statistic on each of two differently named synthetic CSV or XLSX sources in one study. Open the first claim in the graph, choose **Check rows across sources**, then select the second claim and a stable key from the first table. Confirm permission for both originals. Replace the example IDs below.
 
 ```sh
 python -I -B launch.py reconcile --data-dir ./demo --study 1 --left 3 --right 5 --key-column 1 --approve
@@ -198,3 +198,21 @@ python -I -B launch.py reconcile --data-dir ./demo --study 1 --left 3 --right 5 
 先审阅输出中的 conversion、sides 和 mapping。确认后在原命令末尾加 `--confirm-conversion` 和该次 `conversion.digest` 值。直接执行首条命令不会换算。研究修订或来源变化后须重审。终端含可关联摘要和精确值，不应直接外发。旧下载不能召回。
 
 Review conversion, sides and mapping before appending `--confirm-conversion` and the exact `conversion.digest` to the same command. The initial command performs no conversion. Recheck after any revision. Digests bind the inputs, not the reviewer’s identity, permission or scientific validity. Terminal values and hashes can be linked. Old downloads cannot be recalled.
+
+## 双来源离线复验 / Offline two-source review
+
+在跨来源结果中选择“预览双来源报告”。若任一声明已撤销、锁定的文件已有更新、没有共同键或核对受阻，则只供本地查看。核实两条声明的披露许可后，单独批准下载 verid-cross.json。该文件含量纲、精确值、配对位置、版本标签及原件和解析器摘要，不含原始文件、表头、键值、路径、人员或工作区编号。独立传递可信 SHA-256。
+
+Open **Preview two-source report** after comparison. Withdrawn or superseded claims, blocked comparisons and disjoint keys remain local. Check disclosure rights for both claims before saving verid-cross.json. This snapshot includes units, exact statistics, row positions, version labels and source and parser digests. It excludes files, headers, key values, paths and workspace IDs. Provide SHA-256 separately.
+
+接收方在“审计历史 → 复验差异报告”核对摘要，检查字段和换算规则，按序选择另行授权的两份合成原件。命令行请先审阅 JSON，将下列 DIGEST 替换为独立获取的摘要。0.1.10 无法读取新报告，旧换版报告仍可用。
+
+In **Event history → Verify comparison report**, check the digest, fields and conversion before choosing the authorized left and right sources. For CLI replay, inspect the JSON first and replace DIGEST with the independently obtained hash. Version 0.1.10 cannot read the new format. Existing version-comparison reports remain supported.
+
+```sh
+python -I -B launch.py check-impact verid-cross.json clock.csv logger.xlsx --expect-sha256 DIGEST --approve --approve-cross
+```
+
+示例左表用秒记录 1.1、1.2、1.3。右表按第三、第一、第二次顺序记录 1300、1130、1200 毫秒。均值相差 1/100 秒，第一条配对行相差 3/100 秒。离线复算不能核验来源库、撤销状态或原始单位的真实性。
+
+For example, compare 1.1, 1.2 and 1.3 seconds against 1300, 1130 and 1200 milliseconds in third, first, second order. The means differ by 1/100 second. The first matched observation differs by 3/100 second. Offline replay does not check the source ledger, withdrawal or actual measurement units.

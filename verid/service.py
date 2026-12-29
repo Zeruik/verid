@@ -430,7 +430,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
             if not 0 < len(content) <= MAX_BYTES:
                 raise Problem("upload_limit")
             originals.append((item["suffix"], content))
-        return verify_review(raw.encode("ascii"), digest, originals)
+        return verify_review(raw.encode("ascii"), digest, originals, approve_cross=data.get("approve_cross"))
     if op == "inspect-column":
         from .column import inspect_column
         return inspect_column(data.get("raw"), data.get("digest"), show_values=True)

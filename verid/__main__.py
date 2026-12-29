@@ -44,6 +44,8 @@ def parser():
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
         if name == "check-impact":
+            sub.add_argument("--approve-cross", action="store_true",
+                             help="Approve replay of the two claims and any reviewed physical conversion")
             for field in ("review", "original", "comparison"):
                 sub.add_argument(field, type=Path)
             sub.add_argument("--expect-sha256", required=True)
@@ -146,7 +148,8 @@ def execute(args):
         from .formats import MAX_BYTES
         raw = read_regular(args.review, 65536)
         return verify_review(raw, args.expect_sha256.lower(),
-                             [(f.suffix.lower(), read_regular(f, MAX_BYTES)) for f in (args.original, args.comparison)])
+                             [(f.suffix.lower(), read_regular(f, MAX_BYTES)) for f in (args.original, args.comparison)],
+                             approve_cross=args.approve_cross)
     if args.command == "updates":
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)

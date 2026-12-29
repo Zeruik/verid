@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.11 · Cross-source replay / 跨来源复验
+
+[Check two sources by key](docs/COLUMN.md) from the evidence graph. Equal averages can conceal swapped measurements. Inspect both pinned claims and review physical units before approving conversion. Variance uses the squared scale. Preview and approve a local JSON report only for two current, active claims. Recipients need a separate digest, permission for both synthetic originals and explicit approval for replay. Exact values and row positions are linkable. Replay cannot establish identity, scientific validity or current permissions. Withdrawal cannot recall copies.
+
+在证据图中[按键核对两份来源](docs/COLUMN.md)。均值相同也可能存在测量错配。核对两条锁定声明和物理单位后再批准换算，方差使用平方系数。仅两条当前有效声明可预览并授权下载本地 JSON。接收方需另行取得摘要和两份合成原件的使用权，明确批准后复算。精确值和行号可关联研究。复算不证明身份、科研真实性或当前授权，撤销无法召回旧副本。
+
 ## 0.1.10 · Shared sources and offline review / 同源复核与离线重放
 
 [Compare several claims on one table](docs/COLUMN.md) in the evidence graph. Inspect conflicts, missing values and withdrawn history locally. Choose one eligible claim, review the exact JSON and approve its download. In a separate workspace use Event history → Verify comparison report with a separately obtained digest and two authorized synthetic originals. Exact values and row positions can link studies. Replay cannot establish current authorization, withdrawal, identity or scientific validity.

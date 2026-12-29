@@ -453,6 +453,7 @@ function reconciliation(r,request){
     key_header:t('键表头缺失、重复或与测量列重合','Missing, duplicate or overlapping key header'),
     duplicate:t('重复键','Duplicate key'),empty:t('空键','Empty key'),ambiguous:t('键拼写有歧义','Ambiguous spelling')
   };
+  const remote=r.format==='verid-cross-review/1';
   const c=r.conversion,preview=c&&!c.applied;
   const dimensions={length:t('长度','Length'),time:t('时间','Time'),mass:t('质量','Mass')};
   const scale=c?`<article id="scale">
@@ -464,16 +465,16 @@ function reconciliation(r,request){
     ${preview?`<label class="agree"><input required name="consent" type="checkbox">${t('确认测量字段、量纲、配对键及声明单位，批准本次换算。原件不变。','I confirm the fields, dimension, key and declared units for this conversion only. Originals remain unchanged.')}</label>`:
       `<p>${t('换算后右表统计量','Scaled right statistic')} · ${h(b.value)} × ${h(c.statistic_factor)} = ${h(c.value)} ${h(a.power===2?statUnit(a.unit):a.unit)}</p>`}
     <details><summary>${t('核对换算依据','Check conversion details')}</summary>
-      <p>${h(c.method)}</p><div class="hash">SHA-256<code id="scale-digest">${h(c.digest)}</code></div>
+      <p>${h(c.method)}</p>${remote?'':`<div class="hash">SHA-256<code id="scale-digest">${h(c.digest)}</code></div>`}
     </details></article>`:'';
-  const details=r.sides.map(x=>`<article>
-    <h3>Z${x.stat} · F${x.file} v${x.version} · ${h(x.kind.toUpperCase())} · C${x.column}
+  const details=r.sides.map((x,i)=>`<article>
+    <h3>${remote?t('来源','Source')+' '+(i+1):`Z${x.stat} · F${x.file}`} v${x.version} · ${h(x.kind.toUpperCase())} · C${x.column}
       ${x.withdrawn?t('已撤销','Withdrawn'):''} ${x.active!==x.file?t('当前为','Current')+' F'+x.active:''}</h3>
     <p>${h(x.recipe)} · ${h(x.stated)} → ${h(x.value)} ${h(x.power===2?statUnit(x.unit):x.unit)} · ${statusLabel(x.verdict)}
       · n=${x.n} · ${t('分母','Divisor')} ${x.divisor}</p>
     <p>${x.file_unit==='unknown'?t('文件单位未知，仅依据声明。','File unit unknown. Claim unit only.'):t('文件单位','File unit')+' · '+h(x.file_unit)}</p>
     <details><summary>${t('原件和解析器摘要','Source and parser hashes')}</summary>
-      <div class="hash">F${x.file}<code>${h(x.source_sha256)}</code></div>
+      <div class="hash">${remote?t('来源','Source')+' '+(i+1):'F'+x.file}<code>${h(x.source_sha256)}</code></div>
       <div class="hash">${t('解析器','Parser')}<code>${h(x.parser_sha256)}</code></div>
     </details></article>`).join('');
   const rows=xs=>xs.join(', ')||'—';
@@ -485,14 +486,18 @@ function reconciliation(r,request){
     ${r.delta==='0'&&(r.differences.length||m.added.length||m.removed.length)?`<p class="warning">${t('统计值相同，但逐行不一致。','Equal statistics hide row differences.')}</p>`:''}
     <p>${t('左行 → 右行（右减左）','Left → right rows (right minus left)')} · ${h(a.unit)} · ${rows(r.differences.map(([i,j,d])=>i+'→'+j+' ('+h(d)+')'))}</p>
     <details><summary>${t('全部配对行号','All paired rows')}</summary>${rows(m.pairs.map(([i,j])=>i+'→'+j))}</details>`;
-  show(t('跨来源核对结果','Cross-source results'),`<section id="reconciled">
+  show(t('跨来源核对结果','Cross-source results'),`<section id="${remote?'verified-impact':'reconciled'}">
+    ${remote?`<p id="offline-status" class="warning">${t('已按原件重算。当前状态未知，未核对来源库、版本标签或撤销状态。撤销无法召回旧下载。','Rebuilt from originals. Current status unknown. Ledger, version labels and withdrawal unverified. Copies cannot be recalled.')}</p>
+      <div class="hash">SHA-256<code>${h(r.digest)}</code></div>`:''}
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
     ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
     ${preview?'':outcome}
     <p>${t('仅核对所选列。单位来自声明，未验证。配对不能证明身份、独立性或科学真实性。行号和差值可关联，未保存或分享。','Selected columns only. Units are declared, unverified. Matching cannot prove identity, independence or scientific validity. Positions and differences are linkable. Nothing saved or shared.')}</p>
-  </section>`,preview?'scale':'',preview?t('确认换算','Apply conversion'):'',true);
+  </section>`,preview?'scale':r.review_sha256?'preview-cross':'',
+    preview?t('确认换算','Apply conversion'):r.review_sha256?t('预览双来源报告','Preview two-source report'):'',true);
+  if(r.review_sha256)approvedPreviews.set($('#dialog-form'),{request,expect:r.review_sha256});
   if(preview)approvedPreviews.set($('#dialog-form'),{...request,confirm_conversion:c.digest});
 }
 
@@ -580,16 +585,23 @@ async function previewImpact(form,data){
     if(!valid())return;
     reason=t('摘要相符，但报告格式或版本不受支持。未读取原件。','Digest matches but the report format or version is unsupported. No originals read.');
     const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),doc=JSON.parse(raw);
-    if(doc.format!=='verid-impact-review/1'||!Array.isArray(doc.sources)||doc.sources.length!==2||
+    const cross=doc.format==='verid-cross-review/1';
+    if((!cross&&doc.format!=='verid-impact-review/1')||!Array.isArray(doc.sources)||doc.sources.length!==2||
        doc.sources.some(s=>!['csv','xlsx'].includes(s.kind)||!Number.isSafeInteger(s.version)||s.version<1||
          typeof s.sha256!=='string'||!/^[0-9a-f]{64}$/.test(s.sha256))||
-       doc.sources[0].version===doc.sources[1].version)fail('invalid_slice');
+       (!cross&&doc.sources[0].version===doc.sources[1].version))fail('invalid_slice');
+    if(cross&&(!Array.isArray(doc.claims)||doc.claims.length!==2||!doc.conversion))fail('invalid_slice');
     const inputs=doc.sources.map((s,i)=>`<label>${i+1} · ${i?t('对照原件','Comparison original'):t('锁定原件','Pinned original')} · v${s.version} · ${s.kind.toUpperCase()}
       <span class="hash">SHA-256<code>${s.sha256}</code></span>
       <input type="file" name="${i?'secondSource':'firstSource'}" required accept=".${s.kind}"></label>`).join('');
     show(t('报告摘要相符，尚未复算','Report digest matches · not yet recomputed'),`
       <p id="report-scope">${t('版本标签来自报告。摘要只用于比对字节，不能验证发件人。请逐项核对两份原件的授权。','Version labels come from the report. Digests check bytes only and cannot authenticate the sender. Check permission for each original.')}</p>
       <details><summary>${t('报告 SHA-256','Report SHA-256')}</summary><div class="hash"><code>${expected}</code></div></details>
+      ${cross?`<p>${t('报告声明，尚未验证','Unverified report claims')} · ${doc.claims.map(x=>`C${h(x.column)} · ${h(x.recipe)} · ${h(x.unit)}`).join(' ← ')}
+        · ${t('键','Key')} C${h(doc.key_column)} → C${h(doc.right_key)}</p>
+        <label class="agree"><input required type="checkbox" name="cross">
+        ${t('批准按上述字段和键复算两条声明','Approve both claims with these fields and keys')}
+        ${doc.conversion.method?` · ${h(doc.conversion.source)} → ${h(doc.conversion.target)} · ${t('行值','Rows')} × ${h(doc.conversion.row_factor)} · ${t('统计量','Statistic')} × ${h(doc.conversion.statistic_factor)}`:''}</label>`:''}
       ${inputs}
       <p>${t('两份原件摘要都相符后才交给本机解析器。不会写入研究或对外发送。','Both files must match before local parsing. No study writes or external transfer.')}</p>
       <label class="agree"><input required type="checkbox" name="consent">${t('我有权使用这两份合成原件，批准本次本地复算','I have permission for both synthetic originals and approve this local calculation')}</label>`,
@@ -623,8 +635,9 @@ async function inspectImpact(form,data){
     }
     if(!valid())return;
     reason=t('未能复现报告，请核对解析器版本、配对和统计值。','Could not reproduce the report. Check parser versions, pairing and statistics.');
-    const r=await api('inspect-impact',{raw,digest:expected,inputs,consent:true});
+    const r=await api('inspect-impact',{raw,digest:expected,inputs,consent:true,approve_cross:data.cross==='on'});
     if(!valid())return;
+    if(r.format==='verid-cross-review/1')return reconciliation(r);
     const line=(x,i)=>`v${r.versions[i]} · ${h(x.value)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor} · ${statusLabel(x.verdict)}`;
     show(t('离线复算结果','Offline calculation'),`<section id="verified-impact">
       <p>${t('报告与两份原件摘要相符。统计和行号差异已复现。','Report and both original digests match. Statistics and row differences reproduced.')}</p>
@@ -696,6 +709,28 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(op==='preview-cross'||op==='download-cross'){
+      const saved=approvedPreviews.get(form),save=op==='download-cross';
+      if(!saved||save&&data.approve!=='on')fail('consent_required');
+      const {request,expect}=saved;
+      const result=await api('reconcile',{...request,expect,[save?'download_review':'preview_review']:true});
+      if(!form.isConnected||!$('#modal').open||approvedPreviews.get(form)!==saved)return;
+      if(!result.review||result.review_sha256!==expect)fail('revision_changed');
+      if(save){
+        if(!form.elements.approve.checked||result.review!==saved.raw||$('#impact-json').textContent!==saved.raw||
+           $('#impact-hash').textContent!==expect)fail('consent_required');
+        approvedPreviews.delete(form);
+        download(new Blob([saved.raw],{type:'application/json'}),'verid-cross.json');close();return;
+      }
+      show(t('双来源报告预览','Two-source preview'),`
+        <p>${t('包含两条声明、精确差值、行号、单位与原件摘要，可关联研究。无原件、键值、文件名或批注。撤销无法召回下载。','Both claims, exact deltas, rows, units and hashes are linkable. No originals, key values, filenames or notes. Withdrawal cannot recall a download.')}</p>
+        <p>${t('单独传递摘要。接收方需另获两份原件的使用权。','Keep the digest separate. The recipient needs separate permission for both originals.')}</p>
+        <div class="hash">SHA-256<code id="impact-hash">${expect}</code></div>
+        <pre id="impact-json">${h(result.review)}</pre>
+        <label class="agree"><input type="checkbox" name="approve" required>${t('已核对两条声明，批准本次本地下载','I reviewed both claims and approve this local download')}</label>`,
+        'download-cross',t('下载 JSON','Download JSON'),true);
+      approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;
+    }
     if(op==='preview-impact'||op==='preview-selected'||op==='download-impact'){
       const saved=approvedPreviews.get(form),save=op==='download-impact';
       if(!saved||save&&data.approve!=='on')fail('consent_required');

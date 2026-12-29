@@ -211,6 +211,38 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_cross_replay(self):
+        from verid.impact import verify_review
+        raw = b"site,length\nC,220\nB,210\nA,180\n"
+        g = self.act("import", files=[upload("instrument.csv", raw, unit="mm")])["outcome"]["files"][0]
+        left, right = self.save(claimed="8/3"), self.save(file=g, unit="mm", claimed="200")
+        inputs = [(".csv", self.raw), (".csv", raw)]
+        args = dict(left=left, right=right, key_column=1, consent=True)
+        with self.assertRaises(Problem):
+            self.act("reconcile", **args, download_review=True)
+        args["confirm_conversion"] = self.act("reconcile", **args)["conversion"]["digest"]
+        result = self.act("reconcile", **args)
+        args["expect"] = result["review_sha256"]
+        with self.assertRaises(Problem):
+            self.act("reconcile", **dict(args, expect="0"*64), preview_review=True)
+        packet = self.act("reconcile", **args, preview_review=True)["review"].encode()
+        self.assertNotRegex(packet.decode(), "instrument|site|revision|withdrawn|study")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            verify_review(packet, sha(packet), inputs)
+        for key, wrong in [("statistic_factor", "1/10"), ("row_factor", "10"), ("method", "unknown")]:
+            r = json.loads(packet)
+            r["conversion"][key] = wrong
+            edited = canonical(r)
+            with self.assertRaisesRegex(Problem, "review_result_mismatch"):
+                verify_review(edited, sha(edited), inputs, approve_cross=True)
+        self.act("toggle-stat", stat=right, enabled=False, reason="expired")
+        with self.assertRaises(Problem):
+            self.act("reconcile", **args, download_review=True)
+        verified = verify_review(packet, sha(packet), inputs, approve_cross=True)
+        self.assertEqual((verified["delta"], verified["differences"]), ("2/9", [[3, 3, "1"]]))
+        self.assertEqual(verified["current_status"], "unknown")
+        self.assertNotIn("digest", verified["conversion"])
+
     def test_reconcile_physical_scale(self):
         from verid.units import physical_scale
         from verid.column import MEAN

@@ -1,4 +1,4 @@
-# Building Verid 0.1.10 · 构建指南
+# Building Verid 0.1.11 · 构建指南
 
 TechABJ · zeruik@qq.com · [Source / 源码](https://github.com/Zeruik/verid)
 
@@ -32,7 +32,7 @@ Windows x64 构建需要 .NET Framework 4.x 程序集、带 Roslyn 的 PowerShel
 ```powershell
 py -3.12 -I -B -X utf8 tools/build.py --windows --output .work/rebuild-win
 py -3.12 -B -X utf8 tools/test_windows_install.py --release .work/rebuild-win
-Get-FileHash .work/rebuild-win/Verid-Setup-0.1.10-x64.exe -Algorithm SHA256
+Get-FileHash .work/rebuild-win/Verid-Setup-0.1.11-x64.exe -Algorithm SHA256
 ```
 
 The Windows target adds a portable ZIP and setup executable. The setup embeds the ZIP and its SHA-256. Verid binaries are unsigned. Upstream licenses and the Python SPDX inventory stay with the runtime. Compare two builds using the same source and toolchain, including Roslyn, Python and compression library versions. Different compilers can change bytes.
@@ -46,9 +46,9 @@ The following commands approve synthetic runs. Choose unused study and output pa
 以下命令授权运行合成案例，须使用未占用的工作区和文件名。新建案例会产生新的时间戳。分别核对计算值、证据关系和报告可读性。逐字节比较需用相同软件重复导出同一修订。
 
 ```sh
-python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.10-study.zip
-python3 -I -B launch.py verify .work/verid-0.1.10-study.zip --replay
-python3 -I -B tools/interop_check.py .work/verid-0.1.10-study.zip
+python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.11-study.zip
+python3 -I -B launch.py verify .work/verid-0.1.11-study.zip --replay
+python3 -I -B tools/interop_check.py .work/verid-0.1.11-study.zip
 python3 -B tools/benchmark.py --approve > .work/benchmark.json
 python3 -I -B site/build.py --dist
 python3 -I -B site/build.py --dist --check

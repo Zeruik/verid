@@ -28,7 +28,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     const loadReport=async(path,hash)=>{
       await attach([path],'[name=reportFile]');await type('[name=digest]',hash);await confirm();
     };
+    const cross=process.env.VERID_IMPACT==='exchange';
     const originals=async()=>{
+      if(cross)await click('[name=cross]');
       await attach([original],'[name=firstSource]');await attach([comparison],'[name=secondSource]');
     };
     const refuse=async pattern=>{
@@ -44,7 +46,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await altered('future',doc=>doc.format='verid-impact-review/99');await refuse(/版本不受支持/);
     assert.equal(await expression('!!document.querySelector("[name=firstSource]")'),false);
     await loadReport(report,digest);await find('#report-scope');
-    assert.match(await text('dialog'),/尚未复算[\s\S]*v1[\s\S]*v2/);
+    assert.match(await text('dialog'),cross?/尚未复算[\s\S]*ms → s[\s\S]*v1[\s\S]*v1/:/尚未复算[\s\S]*v1[\s\S]*v2/);
+    if(cross)await click('[name=cross]');
     await attach([original],'[name=firstSource]');await attach([original],'[name=secondSource]');
     await click('[name=consent]');await confirm();await refuse(/对照原件不符/);
     assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
@@ -61,7 +64,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('open-impact');await loadReport(report,digest);await find('#report-scope');await originals();
     await click('[name=consent]');await confirm();await find('#verified-impact');
     const result=await text('#verified-impact');
-    if(process.env.VERID_IMPACT==='shared'){
+    if(cross){
+      assert.match(result,/1210 × 1\/1000 = 121\/100 s[\s\S]*Δ = 1\/100 s[\s\S]*2→3 \(3\/100\)/);
+    }else if(process.env.VERID_IMPACT==='shared'){
       assert.match(result,/7\/2[\s\S]*17\/2[\s\S]*2→3, 5→2[\s\S]*单位未知[\s\S]*撤销状态/);
     }else assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
     assert.ok(result.includes(digest));assert.doesNotMatch(result,/draw\.csv|omit-/);
@@ -129,6 +134,45 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='exchange'){
+    const left=join(folder,'clock.csv'),right=join(folder,'logger.xlsx');
+    await writeFile(left,'trial,duration\nT1,1.1\nT2,1.2\nT3,1.3\n');
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'from pathlib import Path','import sys','from verid import fixtures',
+      'fixtures._HEADERS=("memo","trial","duration","other")',
+      'fixtures._ROWS=[("not-shared",k,str(v),"omit") for k,v in [("T3",1300),("T1",1130),("T2",1200)]]',
+      'Path(sys.argv[1]).write_bytes(fixtures._workbook())'
+    ].join('\n'),right],{windowsHide:true});
+    await upload(left);await record('1.2',false,2,0,4);
+    await tab('files');await upload(right);await record('1200',false,3,0,3);
+    const frozen=await readFile(db);
+    await inspect(3);
+    const review=async()=>{
+      await act('reconcile');await select('right',1);await select('matchKey',1);
+      await click('[name=consent]');await confirm();await find('#scale');
+      assert.match(await text('#scale'),/时间 · ms → s/);
+      await click('[name=consent]');await confirm();
+      await until(async()=>/Δ = 1\/100/.test(await text('#reconciled')),'scaled mean');
+      await confirm();await find('#impact-json');
+    };
+    await review();await click('[name=approve]');await close();
+    assert.deepEqual(await readdir(downloads),[]);
+    await review();
+    const digest=await text('#impact-hash'),json=await text('#impact-json');
+    assert.doesNotMatch(json,/clock|logger|T1|not-shared|study|revision|duration|trial|withdrawn/);
+    await click('[name=approve]');await confirm();await completedDownload('verid-cross.json');
+    const report=join(downloads,'verid-cross.json');
+    assert.equal(await readFile(report,'utf8'),json);
+    assert.deepEqual(await readFile(db),frozen);
+    await inspect(5);await toggle('previous copy');
+    const before=await readFile(db),args=['check-impact',report,left,right,'--approve','--expect-sha256',digest];
+    assert.throws(()=>command(...args),e=>e.status===2);
+    const r=command(...args,'--approve-cross');
+    assert.deepEqual([r.current_status,r.delta,r.differences],['unknown','1/100',[[2,3,'3/100']]]);
+    assert.deepEqual(await readFile(db),before);
+    out.push(report,digest,left,right);
+    console.log('PASS approved seconds/ms exchange, cancelled preview, later withdrawal and independent CLI');return;
+  }
   if(process.env.VERID_IMPACT==='scale'){
     const csv=join(folder,'strips.csv'),xlsx=join(folder,'caliper.xlsx');
     await writeFile(csv,'strip,length\nP,1\nQ,2\nR,3\n');

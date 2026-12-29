@@ -76,7 +76,6 @@ def reconcile(path, data):
             raise Problem("source_mismatch", 409)
         from .formats import parser_sources
         from .service import source_hash
-        from .units import physical_scale
         local = source_hash(parser_sources())
         if any(f["parser_sha256"] != local for f in files):
             raise Problem("source_parser_mismatch", 409)
@@ -93,64 +92,120 @@ def reconcile(path, data):
                               column=scope["column"], unit=scope["unit"], file_unit=f["unit"],
                               recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
                               stated=doc["claim"]["stated"], **_measure(doc)))
-        a, b = sides
         result = dict(format="verid-cross-source/1", study=sid, revision=state["revision"],
                       sides=sides, key_column=key, right_key=None, mapping=None, delta=None,
                       differences=[], blocked=None, historical=any(
                           x["withdrawn"] or x["active"] != x["file"] for x in sides),
                       same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
-        approval = data.get("confirm_conversion")
-        converting = a["unit"] != b["unit"]
-        if not converting and approval is not None:
+        result = _align(result, tables, data.get("confirm_conversion"))
+        wants_report = data.get("preview_review") is True or data.get("download_review") is True
+        if not result["blocked"] and not result["historical"] and result["mapping"]["pairs"]:
+            raw = _cross_receipt(result)
+            result["review_sha256"] = sha(raw)
+            if wants_report:
+                if data.get("expect") != sha(raw):
+                    raise Problem("revision_changed", 409)
+                result["review"] = raw.decode("ascii")
+        elif wants_report:
             raise Problem("consent_required", 403)
-        if a["recipe"] != b["recipe"]:
-            return dict(result, blocked="recipe")
-        factor = Fraction(1)
-        if converting and result["same_bytes"]:
-            return dict(result, blocked="unit_conflict")
-        if converting:
-            dimension, factor = physical_scale(b["unit"], a["unit"])
-            if factor is None:
-                return dict(result, blocked=dimension)
-        i, j = a["column"]-1, b["column"]-1
-        x, y = tables
-        title = x[0][i]
-        if (not title.strip() or title != y[0][j] or x[0].count(title) != 1 or y[0].count(title) != 1):
-            return dict(result, blocked="header")
-        if not converting:
-            result["delta"] = str(Fraction(b["value"]) - Fraction(a["value"]))
-        k = key-1
-        if (k >= len(x[0]) or k == i or not x[0][k].strip()
-                or x[0].count(x[0][k]) != 1 or y[0].count(x[0][k]) != 1):
-            return dict(result, blocked="key_header")
-        m = y[0].index(x[0][k])
-        result["right_key"] = m+1
-        # Project only the two chosen fields, preserving the original row positions.
-        pair = _pair([[row[k], row[i]] for row in x], [[row[m], row[j]] for row in y], 1, 1)
-        result["mapping"] = pair
-        if pair["reason"]:
-            return dict(result, blocked="key")
-        if converting and not pair["pairs"]:
-            return dict(result, blocked="no_overlap")
-        if converting:
-            # Bind approval to both immutable records, parser, revision, mapping and exact rule.
-            rule = dict(method="verid-physical-scale/1", dimension=dimension,
-                        source=b["unit"], target=a["unit"], row_factor=str(factor),
-                        statistic_factor=str(factor ** a["power"]))
-            digest = sha(canonical(dict(review=result, rule=rule)))
-            result["conversion"] = dict(rule, digest=digest, applied=False)
-            if approval is None:
-                return dict(result, blocked="unit")
-            if approval != digest:
-                raise Problem("consent_required", 403)
-            scaled = Fraction(b["value"]) * factor ** a["power"]
-            result["conversion"].update(applied=True, value=str(scaled))
-            result["delta"] = str(scaled - Fraction(a["value"]))
-        for u, v in pair["pairs"]:
-            change = decimal(y[v-1][j]) * factor - decimal(x[u-1][i])
-            if change:
-                result["differences"].append([u, v, str(change)])
         return result
+
+
+CROSS = "verid-cross-review/1"
+
+
+def _cross_receipt(result):
+    sources = [dict(kind=s["kind"], version=s["version"], unit=s["file_unit"],
+                    sha256=s["source_sha256"], parser=s["parser_sha256"]) for s in result["sides"]]
+    fields = ("column", "unit", "recipe", "power", "stated", "value", "n", "divisor", "verdict")
+    claims = [{k: s[k] for k in fields} for s in result["sides"]]
+    conversion = {k: v for k, v in result.get("conversion", {}).items() if k != "digest"}
+    return canonical(dict(format=CROSS, sources=sources, claims=claims, conversion=conversion,
+                          key_column=result["key_column"], right_key=result["right_key"],
+                          mapping=result["mapping"], differences=result["differences"], delta=result["delta"]))
+
+
+def _rebuild_cross(raw, expected, r, tables):
+    sides = []
+    for src, claim, table in zip(r["sources"], r["claims"], tables):
+        col = claim["column"]
+        if type(col) is not int or not 1 <= col <= len(table[0]):
+            raise Problem("source_mismatch")
+        doc = construct(src["sha256"], src["version"], col, claim["unit"],
+                        [row[col-1] for row in table[1:]], claim["stated"], claim["recipe"])
+        check_table({"packet": doc}, table)
+        sides.append(dict(kind=src["kind"], version=src["version"], file_unit=src["unit"],
+                          parser_sha256=src["parser"], source_sha256=src["sha256"], column=col,
+                          recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
+                          unit=claim["unit"], stated=claim["stated"], **_measure(doc)))
+    result = dict(format=CROSS, sides=sides, key_column=r["key_column"], right_key=None,
+                  mapping=None, delta=None, differences=[], blocked=None,
+                  same_bytes=sides[0]["source_sha256"] == sides[1]["source_sha256"])
+    result = _align(result, tables, None, replay=True)
+    if result["blocked"] or not result["mapping"]["pairs"] or _cross_receipt(result) != raw:
+        raise Problem("review_result_mismatch")
+    return dict(result, originals_checked=True, digest=expected, ledger_checked=False,
+                units_checked=False, identity_checked=False, version_labels_checked=False,
+                current_status="unknown", withdrawal_checked=False, report_linkable=True)
+
+
+def _align(result, tables, approval, *, replay=False):
+    from .units import physical_scale
+    a, b = result["sides"]
+    key = result["key_column"]
+    converting = a["unit"] != b["unit"]
+    if not converting and approval is not None:
+        raise Problem("consent_required", 403)
+    if a["recipe"] != b["recipe"]:
+        return dict(result, blocked="recipe")
+    factor = Fraction(1)
+    if converting and result["same_bytes"]:
+        return dict(result, blocked="unit_conflict")
+    if converting:
+        dimension, factor = physical_scale(b["unit"], a["unit"])
+        if factor is None:
+            return dict(result, blocked=dimension)
+    i, j = a["column"]-1, b["column"]-1
+    x, y = tables
+    title = x[0][i]
+    if (not title.strip() or title != y[0][j] or x[0].count(title) != 1 or y[0].count(title) != 1):
+        return dict(result, blocked="header")
+    if not converting:
+        result["delta"] = str(Fraction(b["value"]) - Fraction(a["value"]))
+    k = key-1
+    if (k >= len(x[0]) or k == i or not x[0][k].strip()
+            or x[0].count(x[0][k]) != 1 or y[0].count(x[0][k]) != 1):
+        return dict(result, blocked="key_header")
+    m = y[0].index(x[0][k])
+    result["right_key"] = m+1
+    # Project only the two chosen fields, preserving the original row positions.
+    pair = _pair([[row[k], row[i]] for row in x], [[row[m], row[j]] for row in y], 1, 1)
+    result["mapping"] = pair
+    if pair["reason"]:
+        return dict(result, blocked="key")
+    if converting and not pair["pairs"]:
+        return dict(result, blocked="no_overlap")
+    if converting:
+        # Bind approval to both immutable records, parser, revision, mapping and exact rule.
+        rule = dict(method="verid-physical-scale/1", dimension=dimension,
+                    source=b["unit"], target=a["unit"], row_factor=str(factor),
+                    statistic_factor=str(factor ** a["power"]))
+        digest = sha(canonical(dict(review=result, rule=rule)))
+        result["conversion"] = dict(rule, digest=digest, applied=False)
+        if not replay and approval is None:
+            return dict(result, blocked="unit")
+        if not replay and approval != digest:
+            raise Problem("consent_required", 403)
+        scaled = Fraction(b["value"]) * factor ** a["power"]
+        if replay:
+            del result["conversion"]["digest"]
+        result["conversion"].update(applied=True, value=str(scaled))
+        result["delta"] = str(scaled - Fraction(a["value"]))
+    for u, v in pair["pairs"]:
+        change = decimal(y[v-1][j]) * factor - decimal(x[u-1][i])
+        if change:
+            result["differences"].append([u, v, str(change)])
+    return result
 
 
 def impact(path, data):
@@ -288,7 +343,7 @@ def _receipt(result, old, new):
                           **{name: result[name] for name in fields}))
 
 
-def verify_review(raw, expected, originals):
+def verify_review(raw, expected, originals, *, approve_cross=False):
     """Rebuild all arithmetic and row correspondences without a study database."""
     from .service import prepare, source_hash
     from .formats import parser_sources
@@ -302,10 +357,17 @@ def verify_review(raw, expected, originals):
 
     try:
         r = json.loads(raw.decode("ascii"))
-        require(canonical(r) == raw and r["format"] == "verid-impact-review/1")
-        col, key = r["column"], r["key_column"]
-        require(type(col) is int and 1 <= col <= 1024)
-        require(key is None or type(key) is int and 1 <= key <= 1024)
+        require(canonical(r) == raw and r["format"] in ("verid-impact-review/1", CROSS))
+        cross = r["format"] == CROSS
+        key = r["key_column"]
+        if cross:
+            if approve_cross is not True:
+                raise Problem("consent_required", 403)
+            require(type(r["claims"]) is list and len(r["claims"]) == 2)
+        else:
+            col = r["column"]
+            require(type(col) is int and 1 <= col <= 1024)
+        require((not cross and key is None) or type(key) is int and 1 <= key <= 1024)
         require(len(r["sources"]) == len(originals) == 2)
         # Check both authorizations before starting either parser.
         for source, (suffix, content) in zip(r["sources"], originals):
@@ -316,11 +378,14 @@ def verify_review(raw, expected, originals):
             raise Problem("review_parser_mismatch")
         files, tables = [], []
         for source, (suffix, content) in zip(r["sources"], originals):
-            require(unit_name(source["unit"]) in ("unknown", r["unit"]))
+            claim = r["claims"][len(files)] if cross else r
+            require(unit_name(source["unit"]) in ("unknown", claim["unit"]))
             meta, parts = prepare("source"+suffix, content, {"unit": source["unit"]})
             meta.update(version=source["version"], objects={"original": sha(content)})
             files.append(meta)
             tables.append(json.loads(parts["preview"])["table"])
+        if cross:
+            return _rebuild_cross(raw, expected, r, tables)
         old, new = files
         require(old["kind"] == new["kind"] and old["version"] != new["version"])
         prior, table = tables
@@ -339,7 +404,7 @@ def verify_review(raw, expected, originals):
                     current_status="unknown", withdrawal_checked=False, report_linkable=True)
     except Problem as exc:
         # Problem inherits ValueError. Preserve actionable, path-free stage failures.
-        if exc.code in ("review_parser_mismatch", "review_result_mismatch", "parser_timeout",
+        if exc.code in ("consent_required", "review_parser_mismatch", "review_result_mismatch", "parser_timeout",
                         "parser_start_failed", "parser_unavailable", "source_mismatch"):
             raise
         raise Problem("source_mismatch") from exc
