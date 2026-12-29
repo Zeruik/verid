@@ -4,8 +4,8 @@
     "Reproducible evidence review"
   ],
   "description": [
-    "用 Verid 在本机追溯报告声明、原始数据、分析代码与图表，复算双组均值差并记录人工审查。",
-    "Use Verid to trace a reported claim to the original observations, analysis code and figure. Recompute group means and document your review locally."
+    "在本机追溯原件和声明，比较两版表格的六种差值拆解顺序，复核中断的研究档案核验记录。",
+    "Trace claims to originals, compare two table revisions in six operation orders and review interrupted verification attempts locally."
   ],
   "skip": [
     "跳至正文",

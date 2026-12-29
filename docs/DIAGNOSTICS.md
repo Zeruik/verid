@@ -55,9 +55,9 @@ Windows x64 安装副本对 0.1.11 合成归档副本做独占读试验。只读
 
 ## V51 · Interrupted attempts / 中断后的核验记录
 
-Development branch only. The published 0.1.15 binary has no `--attempt` option. Use synthetic evidence in a private directory. Replace SHA with a trusted 64-character SHA-256. Choose a new name per invocation. The first command checks without replay. Run the second only after explicitly approving a fresh replay.
+Available in 0.1.16. The published 0.1.15 binary has no `--attempt` option. Use synthetic evidence in a private directory. Replace SHA with a trusted 64-character SHA-256. Choose a new name per invocation. The first command checks without replay. Run the second only after explicitly approving a fresh replay.
 
-仅限开发分支。已发行 0.1.15 不含此选项。请在私有目录用合成档案，将 SHA 替换为独立取得的 64 位十六进制摘要。每次使用新文件名。第一条不重放，第二条仅在明确批准重新执行后运行。
+0.1.16 起提供。已发行 0.1.15 不含此选项。请在私有目录用合成档案，将 SHA 替换为独立取得的 64 位十六进制摘要。每次使用新文件名。第一条不重放，第二条仅在明确批准重新执行后运行。
 
 ```sh
 python -I -B launch.py verify sample.zip --expect-sha256 SHA --attempt inspect.jsonl --receipt
@@ -90,7 +90,7 @@ Controlled Windows x64 and Ubuntu WSL x64 source trials used fresh synthetic wor
 
 受控反例仅解释各自触发条件。两端持有合成库排他事务仍能核验独立包。Windows ZIP 独占和 Ubuntu WSL 缺包停在 read，错误摘要停在 identity。测试夹具在调用工作进程前结束父进程，退出 91，双流空，仅留下未结束的 replay 14。未观测到真实子进程崩溃。旧记录拒绝覆盖。重开复核事件头、另行授权重算后，库和 ZIP 摘要不变。
 
-### Comparing two private attempts / 对照两次本地尝试（开发版）
+### Comparing two private attempts / 对照两次本地尝试（0.1.16）
 
 In Audit, open a receipt, select attempt A and optionally attempt B (two original JSONL files). A ZIP is optional. Its digest is compared separately with each observed digest in the browser. Expand each record for the recorded steps. A and B indicate selection order only. Identical records cannot establish independent executions. No file is submitted and opening a record never starts a replay.
 
@@ -102,7 +102,7 @@ An unfinished phase has unknown outcome. Check file access, available storage an
 
 Run `python -I -B -X utf8 tools/attempt_probe.py --approve` from the source root for one bounded synthetic study in a new local directory. Windows additionally holds the ZIP open exclusively. Both systems inject parent exit 91 before worker invocation, reject a concurrent same-name launch, exercise a real isolated worker with a test-only 1 ms deadline, reopen the study and separate inspection from an approved replay of event 14. Check results.json locally. The deadline is artificial. No historical cause or power-loss durability follows from these checks.
 
-### Committed results / 结束凭据（开发版）
+### Committed results / 结束凭据（0.1.16）
 
 New logs use `verid-attempt/2`. The last field of a complete terminal line is `commit_sha256`. Compute SHA-256 over the original file bytes up to but excluding the comma introducing this field. Require the closing brace and LF, the expected phase sequence and the corresponding replay list. This covers the header, timings and terminal outcome. It detects accidental changes, including a mixed ending with a different prefix. Anyone can rewrite the file and recompute this unsigned checksum. It proves neither execution nor storage durability. The viewer labels v1 records as legacy. Older viewers cannot check v2.
 

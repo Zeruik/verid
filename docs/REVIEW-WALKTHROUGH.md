@@ -1,7 +1,7 @@
 # 两版测量表的独立复核 / Independent review of two table versions
 
-开发分支练习。仅使用下列虚构数据，在空白研究中操作。已发布的 0.1.15 没有六序拆解或尝试记录。
-Development checkout only. Use an empty study and the invented measurements below. The released 0.1.15 predates the six-order view and attempt logs.
+Verid 0.1.16 练习。仅使用下列虚构数据，在空白研究中操作。已发布的 0.1.15 没有六序拆解或尝试记录。
+Verid 0.1.16 walkthrough. Use an empty study and the invented measurements below. The released 0.1.15 predates the six-order view and attempt logs.
 
 ## 1 · 准备原件 / Prepare the originals
 

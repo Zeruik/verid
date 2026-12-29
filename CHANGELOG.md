@@ -1,5 +1,25 @@
 # Verid · Changes / 版本记录
 
+## 0.1.16 · 版本差异与复算记录 / Version comparisons and verification attempts
+
+TechABJ · zeruik@qq.com
+
+**中文**
+
+比较合成表格的两个版本。核对原件、单位和稳定键，分别查看共同键、移除行和新增行。均值、样本方差及总体方差可展开六种运算顺序和逐步分母。示例总体方差总差均为 64/3，更新共同键的分项可从 32 变为 16。分项依赖顺序，不能推断独立因果。下载和接收前均能检查报告范围。复验需另行授权两份原件。
+
+研究 ZIP 核验可用 `--attempt` 另存本地尝试。审计历史可对照两份记录。缺少完整结束记录时保留未知，不自动续跑。0.1.0 的历史间歇退出仍未归因。升级前备份，程序回退不降级数据。0.1.15 不支持新尝试记录或 0.1.16 研究 ZIP。
+
+未签名。明文完整包可能含未选列和元数据。摘要与精确值可关联，不能证明身份、授权或科学真实性。撤回无法召回副本。仅使用合成案例。虚拟 X11 不代表实体桌面，ARM64 仅验核心与安装入口。未验 Wayland、ARM 图形或物理断电。
+
+**English**
+
+Review two synthetic table revisions with explicit keys and units. Inspect common and unmatched rows, exact denominators and six operation orders for means and variances. In the example the total remains 64/3 while the shared-reading increment changes from 32 to 16. These order-dependent terms cannot establish causality. Preview the disclosure before download or local replay. Both originals require separate permission.
+
+Use `--attempt` with a fresh local file when checking a study ZIP. Compare two logs in Event history. An incomplete ending remains unknown. No automatic retry. The historical intermittent exit remains unexplained. Back up before upgrading. Rolling back the program leaves data in place. The 0.1.15 reader lacks attempt logs and rejects 0.1.16 study ZIPs.
+
+Unsigned. Full packages are plaintext and may include unused columns and metadata. Digests and exact values are linkable. Verification cannot authenticate identity, permissions or scientific validity. Withdrawal cannot recall downloads. Synthetic cases only. Virtual X11 does not establish physical desktop support. ARM64 covers core and installation entry only. Wayland, ARM GUI and physical power loss remain untested.
+
 ## 0.1.15 · 接收者审阅 / Recipient review
 
 TechABJ · zeruik@qq.com
