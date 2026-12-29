@@ -7,7 +7,7 @@
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; object-src 'none'">
   <meta name="theme-color" content="#292552">
-  <meta name="description" content="Use Verid to trace a reported claim to the original observations, analysis code and figure. Recompute group means and document your review locally.">
+  <meta name="description" content="Trace claims to originals, compare two table revisions in six operation orders and review interrupted verification attempts locally.">
   <title>Verid · Reproducible evidence review</title>
   <link rel="alternate" hreflang="zh-CN" href="index.html">
   <link rel="alternate" hreflang="en" href="en.html">
@@ -37,7 +37,7 @@
     <section class="hero" aria-labelledby="headline">
       <div class="wrap intro">
         <div class="statement">
-          <p class="kicker"><span class="sigil"></span>Reproducible evidence review<span class="version">v0.1.15</span></p>
+          <p class="kicker"><span class="sigil"></span>Reproducible evidence review<span class="version">v0.1.16</span></p>
           <h1 id="headline">Trace a claim<br>back to its data<span class="accent">.</span></h1>
           <p class="lede">Check reported numbers against their source data on your computer. Verid keeps the code and run history with each comparison.</p>
           <div class="actions">
@@ -123,7 +123,7 @@
           <figure class="capture">
             <span class="screen"><img src="assets/review-en.png" alt="Verid review of two-group measurements. Three of five claims conflict, two match and the independent calibration file is missing." width="1440" height="1029"></span>
             <figcaption>
-              <span>Review · Synthetic data · v0.1.15</span>
+              <span>Review · Synthetic data · v0.1.16</span>
               <span class="text-link">View full image
                 <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg>
               </span>
@@ -185,20 +185,20 @@
             </div>
             <div class="standalone" data-system="win">
               <h3>Windows x64 standalone</h3>
-              <p>Extract <code>Verid-0.1.15-windows-x64.zip</code> to a writable folder and open <code>Verid.exe</code>. CPython is included. The Verid launcher is unsigned.</p>
+              <p>Extract <code>Verid-0.1.16-windows-x64.zip</code> to a writable folder and open <code>Verid.exe</code>. CPython is included. The Verid launcher is unsigned.</p>
             </div>
             <h3>Portable archive or source</h3>
-            <p>Extract <code>verid-0.1.15-portable.zip</code> or use a source checkout. Run from the folder containing launch.py with CPython 3.11 or later. The Windows example uses Python 3.12.</p>
+            <p>Extract <code>verid-0.1.16-portable.zip</code> or use a source checkout. Run from the folder containing launch.py with CPython 3.11 or later. The Windows example uses Python 3.12.</p>
             <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -I -B -X utf8 launch.py serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
             <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -I -B launch.py serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
             <details>
               <summary>Install the wheel in a virtual environment</summary>
               <p>In the folder containing the wheel, create a new environment using CPython 3.11 or later.</p>
               <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps verid_evidence-0.1.15-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps verid_evidence-0.1.16-py3-none-any.whl
 .\.venv\Scripts\python.exe -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
             <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps verid_evidence-0.1.15-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps verid_evidence-0.1.16-py3-none-any.whl
 .venv/bin/python -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="Copied" data-select="Commands selected. Copy the text manually.">Copy commands</button></div>
             </details>
             <p class="step-end">The first launch opens the synthetic study. Choose Recompute, check observations.csv, then select Approve and run. Select a recorded statistic in the graph to compare source versions. Keep the private launch link to yourself.</p>
@@ -220,7 +220,7 @@
   <footer>
     <div class="wrap end">
       <a class="wordmark" href="#top" aria-label="Verid · Back to top"><img src="assets/mark-dark.svg" width="32" height="32" alt="">Verid</a>
-      <span>v0.1.15 · TechABJ</span>
+      <span>v0.1.16 · TechABJ</span>
       <a class="email" href="mailto:zeruik@qq.com">zeruik@qq.com</a>
       <a href="https://github.com/Zeruik/verid">GitHub ↗</a>
     </div>
