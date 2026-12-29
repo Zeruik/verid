@@ -356,3 +356,78 @@ def check_chain(items):
     packages = [node["package"] for node in nodes]
     return dict(connected=True, packages=packages, repeated=len(set(packages)) != len(packages),
                 replayed=False, issuance_verified=False, complete_history_verified=False)
+
+
+def check_tree(items, anchors, packages=(), *, approved=False):
+    """One content-addressed tree. Local assertions stay on their respective edges."""
+    if not 1 <= len(items) <= 32 or len(anchors) != len(items):
+        raise Problem("tree_count")
+    if packages and approved is not True:
+        raise Problem("consent_required", 403)
+    if len(packages) > 8 or sum(map(len, packages)) > 2 * LIMIT:
+        raise Problem("tree_size")
+    if any(type(h) is not str or not re.fullmatch("[0-9a-f]{64}", h) for h in anchors):
+        raise Problem("anchor_mismatch")
+    if len(set(anchors)) != len(items) or set(anchors) != {sha(raw) for raw in items}:
+        raise Problem("anchor_mismatch")
+
+    nodes, children, incoming = {}, {}, {}
+    for raw in items:
+        digest = sha(raw)
+        doc = check_link(raw, digest)["record"]
+        edge = doc.get("edge", doc)
+        for role in ("parent", "child"):
+            node = edge[role]
+            key = node["package"]
+            if nodes.setdefault(key, node) != node:
+                raise Problem("tree_conflict")
+        parent, child = edge["parent"]["package"], edge["child"]["package"]
+        if child in incoming:
+            raise Problem("tree_duplicate" if incoming[child]["parent"] == parent else "tree_merge")
+        children.setdefault(parent, []).append(child)
+        incoming[child] = dict(parent=parent, digest=digest,
+                               snapshot={k: doc[k] for k in ("through", "parent_claims", "child_claims")}
+                               if "edge" in doc else None)
+    roots = set(nodes) - set(incoming)
+    if len(roots) > 1:
+        raise Problem("tree_disconnected")
+    order = []
+
+    def visit(key, depth):
+        order.append((key, depth))
+        for child in sorted(children.get(key, [])):
+            visit(child, depth + 1)
+
+    if roots:
+        visit(next(iter(roots)), 0)
+    if len(order) != len(nodes):
+        raise Problem("tree_cycle")
+    supplied = {sha(p): p for p in packages}
+    if len(supplied) != len(packages) or not supplied.keys() <= nodes.keys():
+        raise Problem("tree_package")
+    verified = {}
+    for key, raw in supplied.items():
+        lab = verify_lab(raw, key, approved=True)
+        if _node(key, lab["review_sha256"], lab["calibration_sha256"], lab["review"]["sides"]) != nodes[key]:
+            raise Problem("link_binding")
+        verified[key] = lab
+    rows = []
+    for key, depth in order:
+        link = incoming.get(key)
+        parent = link and link["parent"]
+        changes = None
+        if key in verified and parent in verified:
+            a, b = verified[parent], verified[key]
+            delta = compare_measurements(a["review"], b["review"], a["checks"], b["checks"])
+            changes = delta["delta_change"]
+        lab = verified.get(key)
+        unit = None
+        if lab:
+            s = lab["inventory"][0]
+            unit = s["unit"] + ("²" if s["power"] == 2 else "")
+        rows.append(dict(node=nodes[key], depth=depth, incoming=link, children=len(children.get(key, [])),
+                         replayed=bool(lab), delta=lab["delta"] if lab else None, unit=unit,
+                         delta_change=changes, warnings=[c["issues"] for c in lab["checks"]] if lab else None))
+    return dict(rows=rows, replayed=len(verified), forks=sum(len(v) > 1 for v in children.values()),
+                complete_history_verified=False, local_events_verified=False, current_status="unknown",
+                issuance_verified=False)

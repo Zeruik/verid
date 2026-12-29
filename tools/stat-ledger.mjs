@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 process.env.VERID_EMPTY='1';
 const incoming=process.argv.slice(2),out=[];
 await run(async({completedDownload,folder,find,until,click,press,type,attach,text,expression,
-                 downloads,screenshot,data,restart,python,flags,apiCount})=>{
+                 downloads,screenshot,data,restart,python,flags,apiCount,viewport})=>{
   const act=name=>click('[data-action="'+name+'"]');
   const tab=name=>click('nav [data-tab="'+name+'"]');
   const db=join(data,'verid.sqlite3');
@@ -19,6 +19,68 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
+  if(process.env.VERID_IMPACT==='branches'){
+    await restart(true);await tab('audit');
+    const before=await readFile(db);
+    const fixture=join(folder,'branch');
+    await mkdir(fixture);
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',`
+import sys
+from pathlib import Path
+from tests.test_stat_records import Statistics
+case=Statistics()
+case.setUp()
+try:
+    for name, raw in case.branch_case().items():
+        (Path(sys.argv[1])/(name+'.json')).write_bytes(raw)
+finally:
+    case.doCleanups()
+`,fixture],{windowsHide:true});
+    const path=name=>join(fixture,name+'.json');
+    const original=await Promise.all(['A','B','C','D','AB','AC','CD'].map(x=>readFile(path(x))));
+    for(const name of ['AC','CD']){
+      const doc=JSON.parse(await readFile(path(name)));
+      await writeFile(path(name+'-min'),JSON.stringify(doc.edge));
+    }
+    const wrong=JSON.parse(original[5]);
+    wrong.edge.parent.sources[0].version=9;
+    await writeFile(path('bad'),JSON.stringify(wrong));
+    const set=async(edges,packages)=>{
+      await attach(edges.map(path),'[name=links]');
+      const hashes=await Promise.all(edges.map(async name=>createHash('sha256').update(await readFile(path(name))).digest('hex')));
+      await type('[name=anchors]',hashes.reverse().join('\n'));
+      if(packages.length)await attach(packages.map(path),'[name=packages]');
+    };
+    const send=async()=>{await click('[name=approve]');await confirm();};
+    await act('open-tree');
+    const all=['CD','AB','AC'];
+    await set(['AB','AC-min','CD-min'],[]);await send();await find('#tree-result');
+    assert.match(await text('#tree-result'),/报告摘要一致，校准摘要不同/);
+    assert.doesNotMatch(await text('#tree-result'),/#10 撤回|已复算 4|校准超期/);
+    assert.match(await text('#tree-result'),/已复算 0 \/ 4/);await close();
+    await act('open-tree');await set(['AB','CD'],[]);await send();
+    await until(async()=>/缺少连接/.test(await text('#dialog-error')),'missing edge');
+    await set(['AB','bad','CD'],[]);await send();
+    await until(async()=>/来源版本或摘要冲突/.test(await text('#dialog-error')),'bad version');
+    await set(all,['D','C','B']);await click('[name=originals]');await send();await find('#tree-result');
+    assert.match(await text('#tree-result'),/已复算 3 \/ 4/);
+    assert.match(await text('#tree-result'),/父子包未齐/);await close();
+    await act('open-tree');await set(all,['C','A','D','B']);
+    assert.equal(await expression('document.querySelector("[name=originals]").checked'),false);
+    await click('[name=originals]');await send();await find('#tree-result');
+    const body=await text('#tree-result');
+    assert.match(body,/分叉点 1 · 已复算 4 \/ 4/);
+    assert.match(body,/#10 撤回 → #11 恢复/);assert.match(body,/#13 撤回/);
+    assert.match(body,/变化量 50\/9 cm²/);assert.match(body,/左侧校准超期/);
+    assert.equal(await expression('document.querySelectorAll("#tree-result > ul > li > ul > li").length'),2);
+    await screenshot('branches');
+    await viewport(390,800);
+    assert.ok(await expression('document.querySelector(".dialog-content").scrollWidth<=document.querySelector(".dialog-content").clientWidth'));
+    await close();assert.deepEqual(await readFile(db),before);
+    assert.deepEqual(await Promise.all(['A','B','C','D','AB','AC','CD'].map(x=>readFile(path(x)))),original);
+    assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS fork, missing, conflicting, retry, partial and full replay, retained files');return;
+  }
   if(incoming.length===7&&incoming[2]==='lab'){
     await restart(true);
     const before=await readFile(db);

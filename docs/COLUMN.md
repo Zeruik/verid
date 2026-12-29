@@ -316,3 +316,20 @@ python launch.py check-chain --approve --edge first.json FIRST_HASH --edge secon
 Provide 1–32 independently anchored files, oldest first. Each child must match the next parent across all node fields. An error suffix identifies the first mismatched edge, counting from one. Repeated package bytes are flagged. Branches can be inspected separately. This command does not read packages or check the local event sequence against a database. For arithmetic, run check-link on each pair with authorized packages.
 
 按顺序指定最多 32 份关系文件和独立摘要。相邻两条必须完整匹配中间节点的全部字段，错链编号从 1 开始。重复出现同一包会提示，分叉请分别核对。不会自动读取原件或历史库。每个关系文件限 32 KiB，本地索引过长时选最小记录。私有索引仅含所选声明保存、撤回和恢复事件号，按事件先后交替记录，不含个人、理由或时间戳。更换索引和摘要、遗漏整段历史或伪造本地事件无法仅凭离线记录排除。
+
+### Revision branches / 审阅修订分支
+
+In Audit, choose **Review revision branches**. Select one link per relationship and paste one independently kept SHA-256 per line. Order does not matter. Start without packages. A shared parent can have multiple children. Repeated report digests with distinct calibration digests are visible even without measurements. No numerical replay or calibration verdict is possible from those hashes. A root means only that its parent is absent from this selection.
+
+在审查页选择“审阅修订分支”，每条关系选一份文件，另填各自独立保管的 SHA-256，顺序不限。先不选完整包。首节点只表示所选记录中没有它的上游。R 编号按本次选择和摘要排序，可能变化，复核请展开完整摘要。相同报告摘要与不同校准摘要可以同时成立。摘要可关联，不能证明来源、样本身份、签发或历史完整性。
+
+To recompute, separately authorize selected unencrypted synthetic packages (including unused cells and metadata). Only edges with both packages have a numeric change. Local claim events are unverified snapshots attached to individual links. The same claim may be restored in one snapshot and withdrawn in another. No database is opened for graph verification. Preserve the originals. Nothing is saved, merged or sent outside the local session by the viewer.
+
+需复算时另行选包并批准读取。完整包未加密，含未选列与元数据。仅相邻两包齐全时计算变化。撤回和恢复仅表示每条关系所附本地快照，不代表当前授权。审阅不会保存、合并或删除历史。若重复、断开、环路、版本冲突或多父合流，停止拼接。补齐关系或按路径分别核对，勿删原件。最多 32 条关系，8 个完整包，每份 3 MiB，合计 6 MiB。
+
+```
+python launch.py check-tree --approve --edge AB.json HASH_AB --edge AC.json HASH_AC --edge CD.json HASH_CD
+python launch.py check-tree --approve --edge AB.json HASH_AB --edge AC.json HASH_AC --edge CD.json HASH_CD --package A.json --package B.json --package C.json --package D.json --approve-originals
+```
+
+The CLI matches the set of hashes to the set of files. It does not authenticate individual filenames. In the synthetic example A → B and A → C both change the variance difference by −32/9 cm². Only B is outside its left calibration window. C → D changes it by 50/9 cm². With A absent only C → D can be compared. An older 0.1.13 reader replays the individual v1 files but has no tree command.

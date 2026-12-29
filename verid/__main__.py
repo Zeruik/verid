@@ -33,6 +33,7 @@ def parser():
         ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-tree", "Inspect a branching report history and optionally replay authorized packages."),
         ("check-chain", "Check ordered report links without originals or replay."),
         ("check-link", "Inspect a report link and optionally replay authorized packages."),
         ("check-lab", "Replay a private measurement snapshot with both embedded synthetic originals."),
@@ -46,6 +47,12 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-tree":
+            sub.add_argument("--edge", nargs=2, metavar=("FILE", "SHA256"), action="append", required=True)
+            sub.add_argument("--package", type=Path, action="append", default=[])
+            sub.add_argument("--approve-originals", action="store_true")
+            sub.add_argument("--approve", action="store_true", required=True)
+            continue
         if name == "check-chain":
             sub.add_argument("--edge", nargs=2, metavar=("FILE", "SHA256"), action="append", required=True)
             sub.add_argument("--approve", action="store_true", required=True)
@@ -173,6 +180,25 @@ def read_regular(source, limit):
 
 
 def execute(args):
+    if args.command == "check-tree":
+        from .measurement import LINK_LIMIT, LIMIT, check_tree
+        if len(args.edge) > 32:
+            raise Problem("tree_count")
+        if args.package and not args.approve_originals:
+            raise Problem("consent_required", 403)
+        if len(args.package) > 8:
+            raise Problem("tree_size")
+        items = [read_regular(Path(name), LINK_LIMIT) for name, _ in args.edge]
+        anchors = [digest.lower() for _, digest in args.edge]
+        tree = check_tree(items, anchors)
+        if not args.package:
+            return tree
+        packages = []
+        for name in args.package:
+            packages.append(read_regular(name, LIMIT))
+            if sum(map(len, packages)) > 2 * LIMIT:
+                raise Problem("tree_size")
+        return check_tree(items, anchors, packages, approved=True)
     if args.command == "check-chain":
         from .measurement import LINK_LIMIT, check_chain
         if len(args.edge) > 32:

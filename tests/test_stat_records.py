@@ -320,6 +320,94 @@ class Statistics(unittest.TestCase):
             self.act("reconcile", **args, calibration_file=foreign)
         self.assertEqual(self.act("reconcile", **args, calibration_file=a)["history"]["calibrations"], later)
 
+    def branch_case(self):
+        from verid.measurement import HEADER
+
+        def add(name, raw):
+            return self.act("import", files=[upload(name, raw, unit="cm")])["outcome"]["files"][0]
+
+        a = self.save(claimed="8/3")
+        other = b"site,length\nA,20\nB,23\nC,26\n"
+        right = self.save(file=add("ruler.csv", other), claimed="6")
+
+        def cal(raw, v, end):
+            return (HEADER + f"\nleft,{sha(raw)},{v},cm,2026-01-02,2026-01-01,2026-01-0{end},1,1,0\n"
+                    + f"right,{sha(other)},1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0\n")
+
+        common = dict(right=right, consent=True, key_column=1)
+        anchor = self.act("reconcile", left=a, **common)["review_sha256"]
+        first = dict(common, left=a, expect=anchor, calibration=cal(self.raw, 1, 3), include_originals=True)
+        preview = self.act("reconcile", **first, lab="preview")
+        root = self.act("reconcile", **first, lab="download", approve_lab=True,
+                        lab_digest=preview["digest"])["raw"].encode()
+        add("cal.csv", first["calibration"].encode())
+        artifacts = {"A": root}
+
+        def renew(parent, child, old, new, text, mode):
+            fid = add("cal.csv", text.encode())
+            args = dict(common, left=new, calibration_file=fid, approve_renewal=True,
+                        approve_calibrations=True, include_originals=True,
+                        baseline=dict(left=old, right=right, conversion=None, digest=sha(artifacts[parent])))
+            preview = self.act("reconcile", **args, lab="preview")
+            result = self.act("reconcile", **args, lab="download", approve_lab=True, reviewed_changes=True,
+                              renewal_digest=preview["renewal_digest"], lab_digest=preview["digest"], link_mode=mode)
+            artifacts[child] = result["raw"].encode()
+            artifacts[parent + child] = result["link"]["raw"].encode()
+
+        changed = b"site,length\nC,24\nA,18\nB,20\n"
+        b = self.save(file=self.add(changed), claimed="56/9")
+        renew("A", "B", a, b, cal(changed, 2, 1), "minimal")
+        self.act("toggle-stat", stat=a, enabled=False, reason="recheck")
+        self.act("toggle-stat", stat=a, enabled=True, reason="restored")
+        renew("A", "C", a, b, cal(changed, 2, 4), "local")
+        self.act("toggle-stat", stat=b, enabled=False, reason="replaced")
+        third = b"site,length\nA,19\nB,20\nC,21\n"
+        d = self.save(file=self.add(third), claimed="2/3")
+        renew("C", "D", b, d, cal(third, 3, 4), "local")
+        return artifacts
+
+    def test_branch_tree(self):
+        from verid.measurement import check_tree
+        files = self.branch_case()
+        before = self.path.read_bytes()
+        items = [files[k] for k in ("CD", "AB", "AC")]
+        packages = [files[k] for k in "ABCD"]
+
+        def check(edges, selected=()):
+            return check_tree(edges, [sha(e) for e in reversed(edges)], selected, approved=True)
+
+        bare = check(items)
+        self.assertEqual((bare["forks"], bare["replayed"]), (1, 0))
+        self.assertEqual(bare, check(items[::-1]))
+        self.assertTrue(all(row["delta"] is None for row in bare["rows"]))
+        partial = check(items, packages[1:])
+        self.assertEqual([r["delta_change"] for r in partial["rows"] if r["delta_change"]], ["50/9"])
+        full = check(items, packages)
+        nodes = {r["node"]["package"]: r for r in full["rows"]}
+        a, b, c, d = [nodes[sha(p)] for p in packages]
+        self.assertEqual([r["delta"] for r in (a, b, c, d)], ["10/3", "-2/9", "-2/9", "16/3"])
+        self.assertNotEqual(b["warnings"], c["warnings"])
+        self.assertIsNone(b["incoming"]["snapshot"])
+        self.assertEqual(len(c["incoming"]["snapshot"]["parent_claims"][0]["toggles"]), 2)
+        self.assertTrue(d["incoming"]["snapshot"]["parent_claims"][0]["withdrawn"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            check_tree(items, list(map(sha, items)), packages)
+        with self.assertRaisesRegex(Problem, "tree_disconnected"):
+            check(items[:2])
+        with self.assertRaisesRegex(Problem, "tree_package"):
+            check(items, [b"unrelated"])
+        ac = json.loads(files["AC"])["edge"]
+        with self.assertRaisesRegex(Problem, "tree_duplicate"):
+            check(items + [canonical(ac)])
+        with self.assertRaisesRegex(Problem, "tree_cycle"):
+            check([canonical(dict(ac, parent=ac["child"], child=ac["parent"])), canonical(ac)])
+        with self.assertRaisesRegex(Problem, "tree_merge"):
+            check(items + [canonical(dict(ac, parent=json.loads(files["AB"])["child"]))])
+        ac["parent"]["sources"][0]["version"] += 1
+        with self.assertRaisesRegex(Problem, "tree_conflict"):
+            check(items[:2] + [canonical(ac)])
+        self.assertEqual(before, self.path.read_bytes())
+
     def test_renewal(self):
         from verid.measurement import HEADER, verify_lab
         def add(name, raw):

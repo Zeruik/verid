@@ -406,6 +406,23 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     if op == "recovery":
         from .recovery import recovery
         return recovery(path, data, readonly=readonly)
+    if op == "inspect-tree":
+        from .measurement import check_tree, LIMIT, LINK_LIMIT
+        if data.get("approve_link") is not True:
+            raise Problem("consent_required", 403)
+        links, anchors, packages = (data.get(k) for k in ("links", "anchors", "packages"))
+        if any(type(v) is not list for v in (links, anchors, packages)):
+            raise Problem("link_invalid")
+        if len(links) > 32 or len(packages) > 8:
+            raise Problem("tree_count")
+
+        def content(value, limit):
+            if type(value) is not str or not value.isascii() or not 0 < len(value) <= limit:
+                raise Problem("link_invalid")
+            return value.encode("ascii")
+
+        return check_tree([content(v, LINK_LIMIT) for v in links], anchors,
+                          [content(v, LIMIT) for v in packages], approved=data.get("approve_lab"))
     if op == "inspect-link":
         from .measurement import check_link
         if data.get("approve_link") is not True:

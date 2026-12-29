@@ -107,6 +107,16 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='open-tree'){
+    show(t('审阅修订分支','Review revision branches'),`
+      <p>${t('选择同一棵树的关系文件，另填各文件独立保管的摘要，顺序不限。摘要可关联。','Choose links from one tree and supply their independently kept hashes in any order. Hashes are linkable.')}</p>
+      <label>${t('关系文件','Links')} · 1–32 JSON<input required multiple type="file" name="links" accept=".json"></label>
+      <label>SHA-256 · ${t('每行一个','one per line')}<textarea name="anchors" rows="4" maxlength="2400" required></textarea></label>
+      <label>${t('完整测量包，可选 · 最多 8 份，合计 6 MiB','Optional measurement packages · up to 8, total 6 MiB')}<input multiple type="file" name="packages" accept=".json"></label>
+      <label class="agree"><input type="checkbox" name="originals">${t('批准复算所选未加密合成包，含未选列、元数据和校准','Replay selected unencrypted synthetic packages including unused columns, metadata and calibration')}</label>
+      <label class="agree"><input required type="checkbox" name="approve">${t('仅在本机核对所选关系和事件','Inspect selected links and events locally')}</label>`,
+      'inspect-tree',t('查看分支','View branches'),true);return;
+  }
   if(action==='open-link'){
     show(t('核对报告关系','Inspect a report link'),`
       <p>${t('仅核对摘要不能复算。两份完整包可选，未加密，含未选列。','A digest alone cannot replay results. Optional unencrypted packages include unused columns.')}</p>
@@ -607,6 +617,39 @@ function renewalPreview(summary,request){
   approvedPreviews.set($('#dialog-form'),{request:{...request,reviewed_changes:true,renewal_digest:summary.renewal_digest},digest:summary.digest,filename});
 }
 
+function treeView(tree){
+  const rows=tree.rows, labels=new Map(rows.map((r,i)=>[r.node.package,'R'+(i+1)]));
+  const history=(snap,role)=>{
+    if(!snap)return '';
+    return snap[role+'_claims'].map((claim,i)=>{
+      if(!claim.toggles.length)return '';
+      const events=claim.toggles.map((id,j)=>'#'+id+' '+(j%2?t('恢复','restored'):t('撤回','withdrawn'))).join(' → ');
+      return `<p>${role==='parent'?t('父包','Parent'):t('子包','Child')} · ${i?t('右','Right'):t('左','Left')} #${claim.saved} · ${events}</p>`;
+    }).join('');
+  };
+  function branch(r){
+    const n=r.node, e=r.incoming, snap=e?.snapshot, kids=rows.filter(x=>x.incoming?.parent===n.package);
+    const peers=rows.filter(x=>e&&x!==r&&x.incoming?.parent===e.parent&&x.node.report===n.report&&
+      x.node.calibration!==n.calibration).map(x=>labels.get(x.node.package));
+    const issues=(r.warnings||[]).flatMap((side,i)=>side.map(x=>
+      (i?t('右侧','Right · '):t('左侧','Left · '))+(x==='outside_window'?t('校准超期','Outside window'):t('超出容差','Outside tolerance'))));
+    const status=r.replayed?`Δ = ${h(r.delta)} ${h(r.unit)} · ${t('已复算','Replayed')} ${issues.length?'<strong class="tree-warning">'+issues.join(' · ')+'</strong>':''}`:t('缺包，未复算','Missing · not replayed');
+    return `<li><article>
+      <h3>${e?labels.get(e.parent)+' → ':''}${labels.get(n.package)} · ${h(n.package.slice(0,12))} ${kids.length>1?t(' · 分支 ',' · Branches ')+kids.length:''}</h3>
+      <p>${t('左右来源','Sources')} v${n.sources[0].version} / v${n.sources[1].version} · ${status}</p>
+      ${peers.length?`<p>${t('报告摘要一致，校准摘要不同','Same report digest, different calibration digest')} · ${peers.join(', ')}</p>`:''}
+      ${e?`<p>${r.delta_change===null?t('父子包未齐，无法比较','Need both packages to compare'):t('相对父包的变化量 ','Change from parent ')+h(r.delta_change)+' '+h(r.unit)}</p>
+      <small>${snap?t('本地记录截至 #','Local record through #')+snap.through:t('最小记录，无事件','Minimal · no events')}</small>
+      ${history(snap,'parent')}${history(snap,'child')}`:''}
+      <details><summary>${t('完整摘要与本地记录','Full hashes and local record')}</summary><pre>${h(JSON.stringify({node:n,incoming:e},null,2))}</pre></details>
+    </article>${kids.length?`<ul>${kids.map(branch).join('')}</ul>`:''}</li>`;
+  }
+  show(t('修订分支','Revision branches'),`<section id="tree-result">
+    <h3>${t('分叉点','Forks')} ${tree.forks} · ${t('已复算','Replayed')} ${tree.replayed} / ${rows.length}</h3>
+    <p>${t('仅显示所选关系。按摘要排列，同一包在不同关系中的本地事件可不同。编号不代表签发顺序。无法证明历史完整、当前权限或科学真实性。','Selected edges only, sorted by hash. Local events can differ by edge. Labels do not imply issue order. History, current rights and validity remain unverified.')}</p>
+    <ul>${branch(rows[0])}</ul></section>`,'','',true);
+}
+
 function linkView(result){
   const doc=result.record, edge=doc.edge||doc;
   const row=(role,title)=>{
@@ -896,7 +939,7 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  if(event.target.closest('form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+  if(event.target.closest('form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     $('#dialog-error').textContent='';
@@ -955,7 +998,7 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(['inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
+    if(['inspect-tree','inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
       if(data.approve!=='on')fail('consent_required');
       const ticket={},saved=approvedPreviews.get(form);
       impactChecks.set(form,ticket);
@@ -964,6 +1007,36 @@ async function submit(form){
         if(!saved||$('#link-json').textContent!==saved.raw||$('#link-digest').textContent!==saved.digest)fail('link_invalid');
         if(!valid())return;
         download(new Blob([saved.raw],{type:'application/json'}),saved.filename);close();return;
+      }
+      if(op==='inspect-tree'){
+        const links=Array.from(form.elements.links.files),packages=Array.from(form.elements.packages.files);
+        const anchors=data.anchors.trim().toLowerCase().split(/\s+/);
+        if(!links.length||links.length>32||links.length!==anchors.length)fail('tree_count');
+        if(packages.length&&data.originals!=='on')fail('consent_required');
+        if(packages.length>8||packages.some(f=>f.size>3145728)||packages.reduce((a,f)=>a+f.size,0)>6291456)fail('tree_size');
+        const payload={links:[],anchors,approve_link:true,packages:[],approve_lab:false};
+        async function read(f){
+          const bytes=new Uint8Array(await f.arrayBuffer());
+          if(!bytes.length||bytes.some(b=>b>127))fail('link_invalid');
+          return new TextDecoder().decode(bytes);
+        }
+        for(const f of links){
+          if(!valid())return;
+          if(f.size>32768)fail('link_invalid');
+          payload.links.push(await read(f));
+        }
+        if(!valid())return;
+        let tree=await api(op,payload);
+        if(packages.length){
+          for(const f of packages){
+            if(!valid()||!form.elements.originals.checked)return;
+            payload.packages.push(await read(f));
+          }
+          if(!valid()||!form.elements.originals.checked)return;
+          tree=await api(op,{...payload,approve_lab:true});
+        }
+        if(valid())treeView(tree);
+        return;
       }
       if(op==='inspect-link'){
         const payload={digest:data.digest.toLowerCase(),approve_link:true,approve_lab:data.originals==='on'};
