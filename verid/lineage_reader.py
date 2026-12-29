@@ -49,7 +49,7 @@ def verify(raw, expected=None):
             require(a["column"]["unit"] == b["column"]["unit"])
         result = dict(groups=groups, format=graph["format"], identity="unknown")
     else:
-        result = _group(graph, 2)
+        result = dict(_group(graph, 2), format="verid-lineage/1")
     return dict(result, sha256=digest, external_digest="matched" if expected else "not supplied")
 
 

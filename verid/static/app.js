@@ -1351,7 +1351,10 @@ const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
   if(event.target.closest('form[data-op="inspect-lineage"],form[data-op="replay-lineage"],form[data-op="inspect-brief"],form[data-op="save-brief"],form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
-    if(event.target.name==='slot')event.target.form.elements.original.value='';
+    if(event.target.name==='slot'){
+      event.target.form.elements.original.value='';
+      $('#approved-slot').textContent=event.target.value?' · '+event.target.value:'';
+    }
     impactChecks.get(event.target.form)?.stop?.('cancel');
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
@@ -1432,14 +1435,15 @@ async function submit(form){
           const options=Object.entries(r.groups).filter(([,g])=>g.source.sha256&&g.column.unit);
           show(t('两表三项 · 只读核对','Two tables, three claims · read only'),`
             ${waitHistory()}<section id="dual-review">
+            <p id="manifest-format">${h(r.format)} · ${t('Verid 自有 JSON，0.1.17 不支持。仅批准核对清单。','Custom Verid JSON, unsupported by 0.1.17. Manifest inspection only.')}</p>
             <p>${t('清单摘要相符，尚未从原件复算。样本关系、身份、当前授权和真实性未知。','Digest matched, no original replay yet. Sample relationship, identity, permissions and validity unknown.')}</p>
             ${Object.entries(r.groups).map(([slot,g])=>`<h3>${slot} · ${g.edges.length} ${t('条依赖','edges')}</h3>
               <p>${t('来源','Source')} · ${g.source.sha256?`v${g.source.version} · C${g.column.columnIndex} · <code>${g.source.sha256}</code>`:t('未披露','Withheld')}</p>
               ${Object.values(g.statistics).map(x=>`<p>${h(x.recipe)} · ${g.column.unit?`${h(x.stated)} → ${h(x.exact)} ${h(g.column.unit)}${x.power==='2'?'²':''} · n=${g.column.rows} · ${t('分母','divisor')} ${x.divisor} · ${h(statusLabel(x.verdict))}`:t('数值未披露','Values withheld')}</p>`).join('')}`).join('')}</section>
             <p>${t('仅可逐表复算披露齐全的组。核对另一表请重新打开清单并另行批准。','Replay one fully disclosed group at a time. Reopen and reapprove for the other table.')}</p>
-            ${options.length?`<label>${t('选择原件组','Select group')}<select name="slot" required><option value="">—</option>${options.map(([slot])=>`<option>${slot}</option>`).join('')}</select></label>
+            ${options.length?`<label>${t('选择原件组','Select group')}<select name="slot" required><option value="">—</option>${options.map(([slot])=>`<option value="${slot}">${slot} · v${r.groups[slot].source.version} · C${r.groups[slot].column.columnIndex} · ${r.groups[slot].source.sha256.slice(0,12)}…</option>`).join('')}</select></label>
             <input type="file" required name="original" accept=".csv,.xlsx">
-            <label class="agree"><input type="checkbox" name="approve" required>${t('只批准选定组的原件读取和复算','Approve original read and replay for this group only')}</label>`:''}`,
+            <label class="agree"><input type="checkbox" name="approve" required>${t('只批准选定组的原件读取和复算','Approve original read and replay for this group only')}<strong id="approved-slot"></strong></label>`:''}`,
             options.length?'replay-lineage':'',options.length?t('复算所选组','Replay selected group'):'',true);
           if(options.length)approvedPreviews.set($('#dialog-form'),{payload,groups:r.groups});
           return;
@@ -1448,6 +1452,7 @@ async function submit(form){
         const absent=t('未披露','Withheld');
         show(t('清单核对结果','Manifest review'),`
           ${waitHistory()}<section id="lineage-review">
+          <p id="manifest-format">${h(r.format)} · ${r.slot?t('本次仅复算来源组 ','Replayed only group ')+h(r.slot):t('单表两项 · 受限映射','One table, two claims · restricted profile')}</p>
           <p>${t('清单摘要相符，依赖关系已核对','Manifest digest matched and dependencies checked')} · ${r.edges.length}</p>
           <p id="lineage-state">${r.slot?r.slot+' · ':''}${r.original_replay==='one_reproduced'?t('一项数值已从原件复算','One value reproduced from original'):r.original_replay==='both_reproduced'?t('两项数值已从原件复算，冲突仍按声明值判定','Both values reproduced from original. Verdicts compare stated values.'):t('未复算，仅核对清单','Manifest only, no replay')}</p>
           <p>${t('来源','Source')} · ${source?`v${r.source.version} · C${r.column.columnIndex} · <code>${h(r.source.sha256)}</code>`:absent}</p>

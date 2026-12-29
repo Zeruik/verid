@@ -125,3 +125,9 @@ A 仍使用上面的 CSV。B 为单工作表 XLSX，列依次为 memo、site、s
 The optional check requires matching unique headers, nonempty unambiguous unique keys, identical sets and non-measurement columns. Both blank leaves the relationship unknown. The key columns, key values and check result stay out of the download. Matching sets say nothing about identity or even value agreement by key. A has mean 20 and population variance 8/3. B has sample variance 4. All three sites have different readings across these two tables. Use the separate row comparison for a paired review.
 
 两列键须同名且表头唯一，不得选测量列。空键、重键、易混拼写或集合不一致会阻止本次检查。两列均不填时关系未知。下载不含键列号、键值或检查结果。A 均值 20、总体方差 8/3，B 样本方差 4。两表读数集合相同，但按键逐项对照三处都不同。需核对逐行差异时另用跨来源核对。该自有封装不适用于 0.1.17，未验证通用 RDF 互操作。
+
+### Reopen and switch / 重开与切组
+
+The reader labels the original single-table array verid-lineage/1 using its versioned vocabulary. This is a display label, not a new property in old files. Verid 0.1.17 can read this array but rejects verid-two-tables/1. The latter is a custom JSON wrapper, not an RDF or RO-Crate export. A future version must be rejected even with a matching external digest.
+
+单表旧清单按词汇版本显示为 verid-lineage/1，不改文件。0.1.17 只支持旧清单，拒绝两表封装。重开 verid-two-tables/1 后先看来源组、版号、列号和完整摘要。选择框的摘要前缀仅便于辨认。A 切到 B 会清空已选原件与批准，复算结果只对应当前组。若未披露摘要或数值，该组只能查看清单。关闭后重开需要重新选择和批准。未知版本即使摘要相符也应拒绝。

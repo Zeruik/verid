@@ -113,7 +113,7 @@ export function errorMessage(code){
     lineage_key_ambiguous:t('键含首尾空格或存在易混写法，未自动归并。','Whitespace or ambiguous keys. No automatic merging.'),
     lineage_key_set:t('两表键集合不同，无法确认完整对应。','Key sets differ. Cannot confirm complete correspondence.'),
     lineage_unit:t('两表须声明相同单位，未进行自动换算。','Declare the same unit for both tables. No automatic conversion.'),
-    lineage_invalid:t('无法读取该版本的两项依赖清单。请检查格式与关系。','Unsupported or inconsistent two-statistic manifest.'),
+    lineage_invalid:t('清单版本不支持或依赖关系有误。仅接受 Verid 单表第 1 版和两表第 1 版。未读取原件。','Unsupported version or invalid dependencies. Only Verid single-table v1 and two-table v1 are accepted. No original read.'),
     lineage_incomplete:t('复算需另获同时披露来源和数值的清单及对应原件。','Replay requires a manifest disclosing both groups and a separately authorized original.'),
     projection_mismatch:t('列数值或行序与记录原件不符。','Values or row order differ from the recorded original.'),
     read_only:t('当前为只读会话。','This session is read-only.'),

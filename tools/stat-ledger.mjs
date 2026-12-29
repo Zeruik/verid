@@ -19,6 +19,47 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
+  async function compatibility(path,source,legacy){
+    const bytes=await readFile(path,'utf8'),doc=JSON.parse(bytes);
+    const old=legacy||join(folder,'single.jsonld'),unknown=join(folder,'unknown.json');
+    if(!legacy)await writeFile(old,JSON.stringify(doc.A));
+    await writeFile(unknown,bytes.replace('verid-two-tables/1','verid-two-tables/99'));
+    const inspect=async file=>{
+      const digest=createHash('sha256').update(await readFile(file)).digest('hex');
+      await act('open-lineage');await attach([file],'[name=manifest]');await type('[name=digest]',digest);
+      await click('[name=approve]');await confirm();
+    };
+    await inspect(old);await find('#lineage-review');
+    assert.match(await text('#manifest-format'),/verid-lineage\/1/);await close();
+    await inspect(unknown);await until(async()=>Boolean(await text('#dialog-error')),'unsupported version');
+    assert.match(await text('#dialog-error'),/版本不支持/);
+    assert.equal(await expression('!!document.querySelector("dialog [name=original]")'),false);await close();
+    await inspect(path);await find('#dual-review');
+    assert.match(await text('#manifest-format'),/verid-two-tables\/1.*0\.1\.17/);
+    const choose=async i=>{
+      for(let j=0;j<10&&await expression('document.activeElement.name')!=='slot';j++)await press('Tab',9);
+      assert.equal(await expression('document.activeElement.name'),'slot');
+      await press('Home',36);
+      for(let j=0;j<i;j++)await press('ArrowDown',40);
+
+    };
+    await choose(1);await attach([source],'[name=original]');await click('[name=approve]');
+    assert.match(await text('#approved-slot'),/· A/);
+    await choose(2);
+    assert.equal(await expression('document.querySelector("[name=original]").files.length'),0);
+    assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+    await close();await inspect(path);await find('#dual-review');
+    assert.equal(await expression('document.querySelector("[name=slot]").value'),'');
+    assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+    await close();assert.equal(await readFile(path,'utf8'),bytes);
+    console.log('PASS single v1, dual v1, unknown wrapper rejected, A to B clears input and approval, reopen empty');
+  }
+  if(incoming[0]==='compat'){
+    await restart(true);await tab('audit');
+    const frozen=await readFile(db);
+    await compatibility(...incoming.slice(1).map(x=>resolve(x)));
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);return;
+  }
   if(process.env.VERID_IMPACT==='branches'){
     await restart(true);await tab('audit');
     const before=await readFile(db);
@@ -813,6 +854,7 @@ finally:
     const path=join(downloads,'verid-two-tables.json');
     assert.equal(createHash('sha256').update(await readFile(path)).digest('hex'),hash);
     await restart(true);await tab('audit');
+    await compatibility(path,source);
     for(const [i,file] of [[1,source],[2,second]]){
       await act('open-lineage');await attach([path],'[name=manifest]');await type('[name=digest]',hash);
       await click('[name=approve]');await confirm();await find('#dual-review');
@@ -824,7 +866,8 @@ finally:
         assert.match(await text('#dialog-error'),/不匹配/);
       }
       await attach([file],'[name=original]');await click('[name=approve]');await confirm();await find('#lineage-state');
-      assert.match(await text('#lineage-state'),i===1?/A · 两项/:/B · 一项/);await close();
+      assert.match(await text('#lineage-state'),i===1?/A · 两项/:/B · 一项/);
+      assert.match(await text('#manifest-format'),i===1?/verid-two-tables\/1.*A$/:/verid-two-tables\/1.*B$/);await close();
     }
     assert.deepEqual(await readFile(db),frozen);assert.equal(await readFile(source,'utf8'),raw);
     assert.deepEqual(await readFile(first),before);assert.deepEqual(await readFile(second),body);

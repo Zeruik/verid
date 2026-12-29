@@ -487,7 +487,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 slot = data.get("slot")
                 if slot not in ("A", "B"):
                     raise Problem("consent_required", 403)
-                report = dict(report["groups"][slot], slot=slot)
+                report = dict(report["groups"][slot], slot=slot, format=report["format"], sha256=digest)
             elif "slot" in data:
                 raise Problem("lineage_invalid")
             if "withheld" in report["disclosure"].values():
