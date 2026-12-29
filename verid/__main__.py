@@ -73,6 +73,8 @@ def parser():
         if name == "restore":
             sub.add_argument("--expect-head", help="Require the independently retained event head before writing")
         if name == "reconcile":
+            sub.add_argument("--confirm-conversion", metavar="SHA256",
+                             help="Approve the exact physical scale and inputs shown by the previous check")
             for option in ("study", "left", "right", "key-column"):
                 sub.add_argument("--"+option, type=int, required=True)
             sub.add_argument("--approve", action="store_true", required=True)
@@ -210,7 +212,8 @@ def execute(args):
     if args.command == "reconcile":
         from .impact import reconcile
         return reconcile(path, dict(study=args.study, left=args.left, right=args.right,
-                                    key_column=args.key_column, consent=args.approve))
+                                    key_column=args.key_column, consent=args.approve,
+                                    confirm_conversion=args.confirm_conversion))
     if args.command == "impact":
         from .impact import impact
         return impact(path, dict(study=args.study, stat=args.stat, current=args.current, also=args.also,

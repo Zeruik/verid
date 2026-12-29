@@ -80,6 +80,17 @@ def _convert(value: Fraction, source: str, target: str) -> Fraction:
     return value * _SCALE[source][1] / _SCALE[target][1]
 
 
+def physical_scale(source: str, target: str):
+    """Exact multiplicative scale for physical measurements, excluding ratios and counts."""
+    status = _status(_unit(source), _unit(target))
+    if status in ("unknown", "incompatible"):
+        return status, None
+    dimension = _SCALE[source][0]
+    if dimension not in ("length", "mass", "time"):
+        return "unsupported", None
+    return dimension, _convert(Fraction(1), source, target)
+
+
 def compare(value: Fraction, source_unit: str, claim_unit: str,
             asserted: str, tolerance: str) -> dict:
     """Compare one observation in the claim's unit with an inclusive absolute tolerance."""

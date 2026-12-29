@@ -181,6 +181,20 @@ In the development branch, record a statistic on each of two differently named s
 python -I -B launch.py reconcile --data-dir ./demo --study 1 --left 3 --right 5 --key-column 1 --approve
 ```
 
-结果 verid-cross-source/1 只在本地显示。测量列、键列按唯一同名表头识别，允许列序不同。声明单位或方法不同时只显示各自复算，不换算。空键、重复或近似拼写歧义阻止配对。全列统计差按右减左计算，含未配对记录。逐行差只列数值不同的配对，单边行号另列。旧版或已撤销声明仅供历史核对。精确差值和行号仍可关联，不证明身份、独立性、科学真实性或当前授权。旧下载无法召回。
+结果 verid-cross-source/1 只在本地显示。测量列、键列按唯一同名表头识别，允许列序不同。声明单位不同时默认仅显示各自复算，可用的换算需另行确认。方法不同时不换算。空键、重复或近似拼写歧义阻止配对。全列统计差按右减左计算，含未配对记录。逐行差只列数值不同的配对，单边行号另列。旧版或已撤销声明仅供历史核对。精确差值和行号仍可关联，不证明身份、独立性、科学真实性或当前授权。旧下载无法召回。
 
-The local verid-cross-source/1 view requires unique matching measurement and key headers but permits reordered columns. Different declared units or methods prevent subtraction. Empty, duplicate or ambiguous keys block pairing. The all-row difference uses right minus left, including unmatched rows. Paired differences list unequal values only. Unmatched positions appear separately. Superseded or withdrawn inputs are historical. Exact deltas and positions are linkable. They establish neither identity, independence, scientific validity nor current permission. Previous downloads cannot be recalled.
+The local verid-cross-source/1 view requires unique matching measurement and key headers but permits reordered columns. Different methods prevent subtraction. Different units require a separate confirmation where supported. Empty, duplicate or ambiguous keys block pairing. The all-row difference uses right minus left, including unmatched rows. Paired differences list unequal values only. Unmatched positions appear separately. Superseded or withdrawn inputs are historical. Exact deltas and positions are linkable. They establish neither identity, independence, scientific validity nor current permission. Previous downloads cannot be recalled.
+
+## V34 · 跨来源物理单位 / Physical units across sources
+
+在跨来源核对中，若两个声明的单位不同，先核对两份原件的字段、声明、单位、统计方法和键。文件没有单位时，只能依据声明，无法核实就取消。支持长度、质量和时间。右表换算到左表，原始行和均值使用一次系数，方差用平方系数。仅在无重复、空键、歧义且存在配对时显示可确认的规则。两份原件字节相同却声明不同单位时拒绝换算。两边统计包含各自全部记录，行差只计算配对项。
+
+When units differ, inspect both fields, methods, units and the stable key. An unknown file unit leaves only the claim as evidence. Cancel if unsure. Length, mass and time support exact conversion from right to left. Row values and means use the linear factor. Variance uses its square. Unique, nonempty, unambiguous keys with some overlap are required. Identical bytes with different unit declarations block conversion. Each statistic covers its entire column. Row deltas cover matched observations only.
+
+```sh
+python -I -B launch.py reconcile --data-dir ./demo --study 1 --left 3 --right 5 --key-column 1 --approve
+```
+
+先审阅输出中的 conversion、sides 和 mapping。确认后在原命令末尾加 `--confirm-conversion` 和该次 `conversion.digest` 值。直接执行首条命令不会换算。研究修订或来源变化后须重审。终端含可关联摘要和精确值，不应直接外发。旧下载不能召回。
+
+Review conversion, sides and mapping before appending `--confirm-conversion` and the exact `conversion.digest` to the same command. The initial command performs no conversion. Recheck after any revision. Digests bind the inputs, not the reviewer’s identity, permission or scientific validity. Terminal values and hashes can be linked. Old downloads cannot be recalled.

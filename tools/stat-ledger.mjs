@@ -107,8 +107,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     for(let k=0;k<i;k++)await press('ArrowDown',40);
     assert.equal(await expression('document.activeElement.selectedIndex'),i);
   };
-  const record=async(claim,cancel=false,column=2,recipe=2)=>{
-    await act('column');await select('column',column);await select('unit',6);await select('recipe',recipe);
+  const record=async(claim,cancel=false,column=2,recipe=2,unit=6)=>{
+    await act('column');await select('column',column);await select('unit',unit);await select('recipe',recipe);
     await type('[name=claimed]',claim);await click('[name=consent]');await confirm();
     await find('#column-json');
     const hash=await text('#slice-hash');
@@ -129,6 +129,47 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='scale'){
+    const csv=join(folder,'strips.csv'),xlsx=join(folder,'caliper.xlsx');
+    await writeFile(csv,'strip,length\nP,1\nQ,2\nR,3\n');
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'from pathlib import Path','import sys','from verid import fixtures',
+      'fixtures._HEADERS=("memo","strip","length","other")',
+      'fixtures._ROWS=[("omit",k,str(v),"omit") for k,v in [("R",30),("P",12),("Q",20)]]',
+      'Path(sys.argv[1]).write_bytes(fixtures._workbook())'
+    ].join('\n'),xlsx],{windowsHide:true});
+    await upload(csv);await record('2/3');
+    await tab('files');await upload(xlsx);await record('200/3',false,3,2,5);
+    const args=['reconcile','--data-dir',data,'--study','1','--left','3','--right','5','--key-column','1','--approve'];
+    const preview=async()=>{
+      await act('reconcile');await select('right',1);await select('matchKey',1);
+      await click('[name=consent]');await confirm();await find('#scale');
+      const view=await text('#reconciled');
+      assert.match(view,/文件单位未知[\s\S]*200\/3 → 488\/9 mm² · 冲突[\s\S]*长度 · mm → cm[\s\S]*× 1\/10 · 统计量 × 1\/100/);
+      assert.doesNotMatch(view,/Δ =/);
+      assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+      await click('#scale summary');
+      return text('#scale-digest');
+    };
+    await inspect(3);
+    const initial=await preview(),n=apiCount();
+    await click('[name=consent]');await close();assert.equal(apiCount(),n);
+    assert.equal(command(...args).conversion.digest,initial);
+    await inspect(5);await toggle('recheck instrument');
+    const frozen=await readFile(db);
+    await restart(true);await inspect(3);
+    const digest=await preview();
+    assert.notEqual(digest,initial);
+    assert.throws(()=>command(...args,'--confirm-conversion',initial),e=>e.status===2);
+    await click('[name=consent]');await confirm();
+    await until(async()=>/Δ =/.test(await text('#reconciled')),'scaled comparison');
+    assert.match(await text('#reconciled'),/仅历史核对[\s\S]*488\/9 × 1\/100 = 122\/225 cm²[\s\S]*Δ = -28\/225 cm²[\s\S]*2→3 \(1\/5\)/);
+    await screenshot('scaled');await close();
+    const r=command(...args,'--confirm-conversion',digest);
+    assert.deepEqual([r.conversion.applied,r.delta,r.differences],[true,'-28/225',[[2,3,'1/5']]]);
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS cm and mm, squared factors, cancelled preview, withdrawal, stale consent, exact GUI/CLI');return;
+  }
   if(process.env.VERID_IMPACT==='cross'){
     const csv=join(folder,'field.csv'),xlsx=join(folder,'office.xlsx'),later=join(other,'field.csv');
     await writeFile(csv,'gauge,height\nA,12\nB,15\nC,18\nD,21\n');

@@ -111,6 +111,7 @@ export function errorMessage(code){
     parser_start_failed:t('无法启动隔离解析器，整批未保存。','Could not start isolated parser. Nothing saved.'),
     review_parser_mismatch:t('本机解析器与报告记录不符，未解析原件。请核对报告及受信任的软件版本。','Local parser differs from the report. No originals were parsed. Check the report and trusted software version.'),
     review_result_mismatch:t('摘要相符，但无法从两份原件重建报告。请核对声明、计算方法和行配对。','Digests match but the report could not be rebuilt. Check the claim, method and row pairs.'),
+    source_parser_mismatch:t('原件记录的解析器与本机版本不同。未解析或换算。','Pinned parser differs from this build. No parsing or conversion.'),
     parser_unavailable:t('隔离解析器中断或不可用，整批未保存。','Isolated parser interrupted or unavailable. Nothing saved.'),
     document_rejected:t('文件未通过受限解析。请检查格式、大小、公式和外部链接。整批均未写入。','Import refused. Check file type, size, formulas and external links. Nothing in this batch was saved.'),
     invalid_unit:t('不支持该单位。','Unsupported unit.'),

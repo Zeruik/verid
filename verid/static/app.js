@@ -166,14 +166,14 @@ async function operate(action,el){
         ${x.enabled?'':t('已撤销','Withdrawn')} ${src.active?'':t('旧版','Earlier version')}`;
     };
     show(t('跨来源逐行核对','Check rows across sources'),`
-      <p>${label(s)}</p>
+      <p>${label(s)} · ${h(header[s.packet.projection.scope.column-1])}</p>
       <label>${t('另一个来源的声明','Claim on a different source')}
         <select required name="right"><option value="">${t('请选择','Choose')}</option>
         ${candidates.map(x=>`<option value="${x.id}">${label(x)}</option>`).join('')}</select></label>
       <label>${t('左表稳定键','Stable key in the left table')}
         <select required name="matchKey"><option value="">${t('请选择','Choose')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
-      <p>${t('按唯一同名表头找右表键列，精确匹配非空键。复算两份锁定原件的全部行。只比较同名测量列、同单位和同方法。','The right key must have the same unique header. Match exact nonempty keys. Recompute all rows of both pinned originals. Measurement headers, units and methods must agree.')}</p>
+      <p>${t('按唯一同名表头找右表键列，精确匹配非空键。复算两份锁定原件的全部行。同名测量列及方法须一致。不同物理单位需另行确认换算。','The right key must have the same unique header. Match exact nonempty keys. Recompute all rows of both pinned originals. Measurement headers and methods must agree. Physical conversion requires separate approval.')}</p>
       <label class="agree"><input required name="consent" type="checkbox">${t('我有权核对这两份合成原件，批准仅在本地读取','I may check both synthetic originals and approve this local read')}</label>`,
       'reconcile',t('核对两份原件','Check both originals'),true);
     approvedPreviews.set($('#dialog-form'),{left:id,revision,study:study.id});return;
@@ -439,20 +439,43 @@ function statTrace(r,unit){
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
 }
 
-function reconciliation(r){
+function reconciliation(r,request){
   const [a,b]=r.sides,m=r.mapping;
   const issue={
     unit:t('单位不同，未换算','Units differ. No conversion'),
+    no_overlap:t('两表没有共同键，未换算','No shared keys. No conversion.'),
+    unit_conflict:t('同一原件字节对应不同声明单位，需先核实','Identical bytes with conflicting unit declarations'),
+    incompatible:t('量纲不兼容，未换算','Incompatible dimensions. No conversion'),
+    unsupported:t('仅支持长度、质量和时间换算','Only length, mass and time conversions are supported'),
+    unknown:t('单位未知，未换算','Unknown unit. No conversion'),
     recipe:t('统计方法或版本不同','Different methods or versions'),
     header:t('测量列表头不同、为空或不唯一','Measurement headers differ, are empty or ambiguous'),
     key_header:t('键表头缺失、重复或与测量列重合','Missing, duplicate or overlapping key header'),
     duplicate:t('重复键','Duplicate key'),empty:t('空键','Empty key'),ambiguous:t('键拼写有歧义','Ambiguous spelling')
   };
+  const c=r.conversion,preview=c&&!c.applied;
+  const dimensions={length:t('长度','Length'),time:t('时间','Time'),mass:t('质量','Mass')};
+  const scale=c?`<article id="scale">
+    <h3>${dimensions[c.dimension]} · ${h(c.source)} → ${h(c.target)}</h3>
+    <p>${t('测量列','Measurements')} C${a.column} ← C${b.column} · ${t('键列','Key')} C${r.key_column} → C${r.right_key}
+      · ${t('已配对','Paired')} ${m.pairs.length} · ${t('仅左 / 仅右','Left / right only')} ${m.removed.length} / ${m.added.length}</p>
+    <p>${t('右表行值','Right row values')} × ${h(c.row_factor)} · ${t('统计量','Statistic')} × ${h(c.statistic_factor)}
+       ${b.power===2?t('（方差使用平方系数）','(squared for variance)'):''}</p>
+    ${preview?`<label class="agree"><input required name="consent" type="checkbox">${t('确认测量字段、量纲、配对键及声明单位，批准本次换算。原件不变。','I confirm the fields, dimension, key and declared units for this conversion only. Originals remain unchanged.')}</label>`:
+      `<p>${t('换算后右表统计量','Scaled right statistic')} · ${h(b.value)} × ${h(c.statistic_factor)} = ${h(c.value)} ${h(a.power===2?statUnit(a.unit):a.unit)}</p>`}
+    <details><summary>${t('核对换算依据','Check conversion details')}</summary>
+      <p>${h(c.method)}</p><div class="hash">SHA-256<code id="scale-digest">${h(c.digest)}</code></div>
+    </details></article>`:'';
   const details=r.sides.map(x=>`<article>
     <h3>Z${x.stat} · F${x.file} v${x.version} · ${h(x.kind.toUpperCase())} · C${x.column}
       ${x.withdrawn?t('已撤销','Withdrawn'):''} ${x.active!==x.file?t('当前为','Current')+' F'+x.active:''}</h3>
     <p>${h(x.recipe)} · ${h(x.stated)} → ${h(x.value)} ${h(x.power===2?statUnit(x.unit):x.unit)} · ${statusLabel(x.verdict)}
-      · n=${x.n} · ${t('分母','Divisor')} ${x.divisor}</p></article>`).join('');
+      · n=${x.n} · ${t('分母','Divisor')} ${x.divisor}</p>
+    <p>${x.file_unit==='unknown'?t('文件单位未知，仅依据声明。','File unit unknown. Claim unit only.'):t('文件单位','File unit')+' · '+h(x.file_unit)}</p>
+    <details><summary>${t('原件和解析器摘要','Source and parser hashes')}</summary>
+      <div class="hash">F${x.file}<code>${h(x.source_sha256)}</code></div>
+      <div class="hash">${t('解析器','Parser')}<code>${h(x.parser_sha256)}</code></div>
+    </details></article>`).join('');
   const rows=xs=>xs.join(', ')||'—';
   const outcome=r.blocked?`<p class="warning">${issue[m?.reason||r.blocked]} ${m?.row?'F'+(m.source==='pinned'?a:b).file+' · '+rows([m.first,m.row].filter(Boolean)):''}
     · ${t('未确认行对应关系','Row correspondence unknown')}</p>`:`
@@ -465,11 +488,12 @@ function reconciliation(r){
   show(t('跨来源核对结果','Cross-source results'),`<section id="reconciled">
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
-    ${details}
+    ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
-    ${outcome}
+    ${preview?'':outcome}
     <p>${t('仅核对所选列。单位来自声明，未验证。配对不能证明身份、独立性或科学真实性。行号和差值可关联，未保存或分享。','Selected columns only. Units are declared, unverified. Matching cannot prove identity, independence or scientific validity. Positions and differences are linkable. Nothing saved or shared.')}</p>
-  </section>`,'','',true);
+  </section>`,preview?'scale':'',preview?t('确认换算','Apply conversion'):'',true);
+  if(preview)approvedPreviews.set($('#dialog-form'),{...request,confirm_conversion:c.digest});
 }
 
 function sharedSelection(s){
@@ -626,7 +650,7 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  if(event.target.closest('form[data-op="reconcile"]')){
+  if(event.target.closest('form[data-op="reconcile"],form[data-op="scale"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
   }
@@ -702,12 +726,14 @@ async function submit(form){
         'download-impact',t('下载 JSON','Download JSON'),true);
       approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;
     }
-    if(op==='reconcile'){
+    if(op==='reconcile'||op==='scale'){
       const scope=approvedPreviews.get(form),ticket={};
       if(!scope||data.consent!=='on')fail('consent_required');
       impactChecks.set(form,ticket);
-      const r=await api(op,{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true});
-      if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r);
+      const request=op==='scale'?scope:{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true};
+      if(op==='scale'&&request.confirm_conversion!==$('#scale-digest').textContent)fail('consent_required');
+      const r=await api('reconcile',request);
+      if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r,request);
       return;
     }
     if(op==='impact'){

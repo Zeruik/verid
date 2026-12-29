@@ -211,6 +211,60 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_reconcile_physical_scale(self):
+        from verid.units import physical_scale
+        from verid.column import MEAN
+        def add(name, rows):
+            raw = ("strip,length\n"+rows).encode()
+            return self.act("import", files=[upload(name, raw, unit="unknown")])["outcome"]["files"][0]
+        f = add("bench.csv", "P,1\nQ,2\nR,3\n")
+        g = add("ruler.csv", "R,30\nP,12\nQ,20\n")
+        left = self.save(file=f, claimed="2/3")
+        right = self.save(file=g, unit="mm", claimed="200/3")
+        grams = self.save(file=g, unit="g", claimed="488/9")
+        avg = self.save(file=f, recipe=MEAN, claimed="2")
+        avg_mm = self.save(file=g, recipe=MEAN, unit="mm", claimed="21")
+        args = dict(left=left, right=right, key_column=1, consent=True)
+        def check(**kw):
+            return self.act("reconcile", **{**args, **kw})
+        self.assertEqual(physical_scale("unknown", "cm"), ("unknown", None))
+        self.assertEqual(check(right=grams)["blocked"], "incompatible")
+        for label, rows, reason in [("empty", "P,12\n,20\nR,30\n", "empty"),
+                                    ("dup", "P,12\nP,20\nR,30\n", "duplicate")]:
+            bad = self.save(file=add(label+".csv", rows), unit="mm", claimed="488/9")
+            result = check(right=bad)
+            self.assertEqual(result["mapping"]["reason"], reason)
+            self.assertNotIn("conversion", result)
+        unrelated = self.save(file=add("separate.csv", "S,12\nT,20\nU,30\n"), unit="mm", claimed="488/9")
+        no_overlap = check(right=unrelated)
+        self.assertEqual((no_overlap["blocked"], no_overlap["delta"]), ("no_overlap", None))
+        self.assertNotIn("conversion", no_overlap)
+        before = self.path.read_bytes()
+        preview = check()
+        self.assertEqual((preview["delta"], preview["differences"], preview["blocked"]), (None, [], "unit"))
+        rule = preview["conversion"]
+        self.assertEqual((rule["row_factor"], rule["statistic_factor"], rule["applied"]), ("1/10", "1/100", False))
+        for wrong in ("10", True, "0"*64):
+            with self.assertRaisesRegex(Problem, "consent_required"):
+                check(confirm_conversion=wrong)
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            check(left=right, right=left, confirm_conversion=rule["digest"])
+        with patch("verid.impact._table", side_effect=AssertionError), patch("verid.formats.parser_sources", return_value={}):
+            with self.assertRaisesRegex(Problem, "source_parser_mismatch"):
+                check()
+        result = check(confirm_conversion=rule["digest"])
+        self.assertEqual((result["delta"], result["conversion"]["value"]), ("-28/225", "122/225"))
+        self.assertEqual(result["differences"], [[2, 3, "1/5"]])
+        self.assertEqual(result["sides"][1]["verdict"], "conflict")
+        inverse = dict(left=avg_mm, right=avg)
+        digest = check(**inverse)["conversion"]["digest"]
+        self.assertEqual(check(**inverse, confirm_conversion=digest)["delta"], "-2/3")
+        self.assertEqual(before, self.path.read_bytes())
+        self.act("toggle-stat", stat=right, enabled=False, reason="historical")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            check(confirm_conversion=rule["digest"])
+        self.assertTrue(check()["historical"])
+
     def test_reconcile_pinned_sources(self):
         raw = b"gauge,height\nA,12\nB,15\nC,18\nD,21\n"
         def save(name, body, **kw):
@@ -234,7 +288,7 @@ class Statistics(unittest.TestCase):
         self.assertEqual(compare(right=duplicate)["mapping"]["reason"], "duplicate")
         self.assertEqual(compare(key_column=2)["blocked"], "key_header")
         for name, body, options, issue in [
-            ("unit.csv", raw, dict(unit="mm"), "unit"),
+            ("unit.csv", raw, dict(unit="mm"), "unit_conflict"),
             ("method.csv", raw, dict(recipe=SAMPLE), "recipe"),
             ("heading.csv", raw.replace(b"height", b"depth"), {}, "header"),
         ]:

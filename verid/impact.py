@@ -74,6 +74,12 @@ def reconcile(path, data):
         files = [find(state["files"], r["file"]) for r in records]
         if files[0]["name"].casefold() == files[1]["name"].casefold():
             raise Problem("source_mismatch", 409)
+        from .formats import parser_sources
+        from .service import source_hash
+        from .units import physical_scale
+        local = source_hash(parser_sources())
+        if any(f["parser_sha256"] != local for f in files):
+            raise Problem("source_parser_mismatch", 409)
         sides, tables = [], []
         for f, record in zip(files, records):
             scope = validate_packet(f, record)["scope"]
@@ -82,6 +88,7 @@ def reconcile(path, data):
             tables.append(table)
             doc = record["packet"]
             sides.append(dict(stat=record["id"], file=f["id"], version=f["version"], kind=f["kind"],
+                              parser_sha256=f["parser_sha256"], source_sha256=f["objects"]["original"],
                               active=record["current_file"], withdrawn=not record["enabled"],
                               column=scope["column"], unit=scope["unit"], file_unit=f["unit"],
                               recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
@@ -92,15 +99,26 @@ def reconcile(path, data):
                       differences=[], blocked=None, historical=any(
                           x["withdrawn"] or x["active"] != x["file"] for x in sides),
                       same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
-        for field in ("unit", "recipe"):
-            if a[field] != b[field]:
-                return dict(result, blocked=field)
+        approval = data.get("confirm_conversion")
+        converting = a["unit"] != b["unit"]
+        if not converting and approval is not None:
+            raise Problem("consent_required", 403)
+        if a["recipe"] != b["recipe"]:
+            return dict(result, blocked="recipe")
+        factor = Fraction(1)
+        if converting and result["same_bytes"]:
+            return dict(result, blocked="unit_conflict")
+        if converting:
+            dimension, factor = physical_scale(b["unit"], a["unit"])
+            if factor is None:
+                return dict(result, blocked=dimension)
         i, j = a["column"]-1, b["column"]-1
         x, y = tables
         title = x[0][i]
         if (not title.strip() or title != y[0][j] or x[0].count(title) != 1 or y[0].count(title) != 1):
             return dict(result, blocked="header")
-        result["delta"] = str(Fraction(b["value"]) - Fraction(a["value"]))
+        if not converting:
+            result["delta"] = str(Fraction(b["value"]) - Fraction(a["value"]))
         k = key-1
         if (k >= len(x[0]) or k == i or not x[0][k].strip()
                 or x[0].count(x[0][k]) != 1 or y[0].count(x[0][k]) != 1):
@@ -112,8 +130,24 @@ def reconcile(path, data):
         result["mapping"] = pair
         if pair["reason"]:
             return dict(result, blocked="key")
+        if converting and not pair["pairs"]:
+            return dict(result, blocked="no_overlap")
+        if converting:
+            # Bind approval to both immutable records, parser, revision, mapping and exact rule.
+            rule = dict(method="verid-physical-scale/1", dimension=dimension,
+                        source=b["unit"], target=a["unit"], row_factor=str(factor),
+                        statistic_factor=str(factor ** a["power"]))
+            digest = sha(canonical(dict(review=result, rule=rule)))
+            result["conversion"] = dict(rule, digest=digest, applied=False)
+            if approval is None:
+                return dict(result, blocked="unit")
+            if approval != digest:
+                raise Problem("consent_required", 403)
+            scaled = Fraction(b["value"]) * factor ** a["power"]
+            result["conversion"].update(applied=True, value=str(scaled))
+            result["delta"] = str(scaled - Fraction(a["value"]))
         for u, v in pair["pairs"]:
-            change = decimal(y[v-1][j]) - decimal(x[u-1][i])
+            change = decimal(y[v-1][j]) * factor - decimal(x[u-1][i])
             if change:
                 result["differences"].append([u, v, str(change)])
         return result
