@@ -472,7 +472,7 @@ function outcome(op,r){
     claim:t('声明已添加','Claim added'),select:t('当前版本已切换','Active version changed')
   })[op]||t('已保存','Saved');
 }
-function readAttempt(raw){
+async function readAttempt(raw){
   const lines=raw.split('\n'),tail=lines.pop();
   const valid=ok=>{if(!ok)throw Error('invalid attempt');};
   const parse=line=>{
@@ -483,7 +483,8 @@ function readAttempt(raw){
   const digest=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
   const timing=n=>Number.isSafeInteger(n)&&n>=0;
   const header=parse(lines.shift());
-  valid(header.format==='verid-attempt/1'&&digest(header.expected)&&
+  const bound=header.format==='verid-attempt/2';
+  valid((bound||header.format==='verid-attempt/1')&&digest(header.expected)&&
     ['inspect','compatible','strict'].includes(header.mode)&&
     [header.version,header.python,header.platform].every(v=>typeof v==='string'&&/^[\w.\-]{1,36}$/.test(v)));
   const steps=[],charts=[],numbers=new Set(),originals=new Set();
@@ -498,6 +499,14 @@ function readAttempt(raw){
     const row=parse(line);
     valid(!end);
     if('end' in row){
+      if(bound){
+        const suffix=',"commit_sha256":"'+row.commit_sha256+'"}\n';
+        if(!digest(row.commit_sha256)||!raw.endsWith(suffix))throw Error('commit');
+        const bytes=new TextEncoder().encode(raw.slice(0,-suffix.length));
+        const hash=await crypto.subtle.digest('SHA-256',bytes);
+        const hex=Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');
+        if(hex!==row.commit_sha256)throw Error('commit');
+      }else valid(!('commit_sha256' in row));
       valid(row.end===steps.length&&steps.length&&timing(row.last_ms)&&!tail);
       valid(row.observed===observed||(steps.at(-1).phase==='identity'&&digest(row.observed)));
       observed=row.observed;
@@ -562,11 +571,11 @@ async function inspectReceipt(form){
   const current=()=>form.isConnected&&$('#modal').open&&file===form.elements.receiptFile.files[0]&&
     archive===form.elements.archiveFile.files[0]&&second===form.elements.attemptB.files[0];
   if(!file||file.size>512*1024||archive?.size>66*1024*1024)throw Error('limit');
-  const raw=await file.text(),attempt=raw.startsWith('{"format":"verid-attempt/1",');
+  const raw=await file.text(),attempt=raw.startsWith('{"format":"verid-attempt/');
   if(second&&(!attempt||second.size>512*1024))throw Error('pair');
   const other=second?await second.text():null;
-  const b=second?readAttempt(other):null;
-  const doc=attempt?readAttempt(raw):JSON.parse(raw),r=doc.receipt??doc,steps=r.steps;
+  const b=second?await readAttempt(other):null;
+  const doc=attempt?await readAttempt(raw):JSON.parse(raw),r=doc.receipt??doc,steps=r.steps;
   const incomplete=attempt&&!r.end;
   if(incomplete&&steps.length===1&&steps[0].phase==='pending'){
     phases.set('pending',t('尚无阶段记录','No phase recorded'));
@@ -589,6 +598,9 @@ async function inspectReceipt(form){
   const title=incomplete?t('缺少结束记录，结果未知','Missing final record · outcome unknown'):
     r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
     r.status==='cancelled'?t('已取消','Cancelled'):t('核验失败','Verification failed');
+  const commitment=x=>!x.end?t('缺少完整提交。可能仍在运行、写入失败或文件截断。请核对退出码，保留原记录。','No complete commit. Check for a live process, write failure or truncation. Keep this record and check the exit code.'):
+    x.end.commit_sha256?t('结束记录与阶段摘要核对一致。','Commit digest matches recorded steps.'):
+    t('旧版记录无提交摘要，仅供参考。','Legacy record without commit digest. Reference only.');
   const overview=x=>{
     const stop=x.steps.at(-1);
     const mode={inspect:t('仅核验','Inspect only'),strict:t('严格复算','Strict replay'),compatible:t('兼容复算','Compatible replay')}[x.header.mode];
@@ -613,7 +625,7 @@ async function inspectReceipt(form){
     show(t('对照两份尝试记录','Compare two attempts'),`<section id="attempt-pair">
       <p class="warning" role="status">${relation}</p>
       ${[r,b].map((x,i)=>`<article><h3>${i?'B':'A'} · Verid ${h(x.header.version)} · ${h(x.header.platform)}</h3>
-        ${overview(x)}${archive?`<p>${matchFor(x)}</p>`:''}
+        ${overview(x)}<p>${commitment(x)}</p>${archive?`<p>${matchFor(x)}</p>`:''}
         <details><summary>${t('摘要和步骤','Digests and steps')}</summary>
           <p class="hash">${t('预期','Expected')}<code>${h(x.header.expected)}</code></p>
           <p class="hash">${t('实测','Observed')}<code>${h(x.archive_sha256||'—')}</code></p>
@@ -626,6 +638,7 @@ async function inspectReceipt(form){
   show(title,`<p role="status"><strong>${label(last)}</strong> · <code>${h(r.status)}</code></p>
     <p class="warning">${t('外部回执未经认证。仅显示记录的步骤，不能证明研究真实。','Unverified receipt. Only recorded steps are shown. Research validity is not established.')}</p>
     ${attempt?`<section id="attempt-detail">
+      <p>${commitment(r)}</p>
       <p>Verid ${h(r.header.version)} · ${h(r.header.platform)} · Python ${h(r.header.python)} · ${h(r.header.mode)}</p>
       <p class="hash">${t('事先提供的摘要','Expected digest')}<code>${h(r.header.expected)}</code></p>
       <p>${r.archive_sha256===null?t('未记录实测摘要，不能认定原包。','No observed digest. Archive identity unknown.'):
@@ -1547,7 +1560,8 @@ async function submit(form){
     }
     if(op==='receipt'){
       try{await inspectReceipt(form);}
-      catch{$('#dialog-error').textContent=t('请检查阶段顺序、复算清单和文件格式。对照需两份 JSONL（JSON/JSONL ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check phase order, replay list and format. Comparison requires two JSONL files (JSON/JSONL ≤ 512 KiB, ZIP ≤ 66 MiB).');}
+      catch(err){if(!form.isConnected)return;
+        $('#dialog-error').textContent=err.message==='commit'?t('结束摘要缺失或不符。保留原记录，核对原始文件和退出码，不能确认结果。','Missing or mismatched commit digest. Keep the original and check the exit code. Outcome unconfirmed.'):t('请检查阶段顺序、复算清单和文件格式。对照需两份 JSONL（JSON/JSONL ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check phase order, replay list and format. Comparison requires two JSONL files (JSON/JSONL ≤ 512 KiB, ZIP ≤ 66 MiB).');}
       return;
     }
     if(op==='summary'){

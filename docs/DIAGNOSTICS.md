@@ -101,3 +101,13 @@ An unfinished phase has unknown outcome. Check file access, available storage an
 末行必须有换行。写入结束记录时，先同步主体，成功后才追加右花括号与换行。同步失败时可能已做完计算，记录仍未完成。不要手补断尾。先核实旧进程停止、文件访问和存储状态，再用新文件仅核验。需要复算时另选新文件并显式加 `--replay`。防覆盖仅限同一路径，换名可能重复执行。界面按记录的图表事件、模式和跳过清单核对成功行，无法识别全部伪造或遗漏。明文完整包和可关联的诊断记录均需私下保管。
 
 Run `python -I -B -X utf8 tools/attempt_probe.py --approve` from the source root for one bounded synthetic study in a new local directory. Windows additionally holds the ZIP open exclusively. Both systems inject parent exit 91 before worker invocation, reject a concurrent same-name launch, exercise a real isolated worker with a test-only 1 ms deadline, reopen the study and separate inspection from an approved replay of event 14. Check results.json locally. The deadline is artificial. No historical cause or power-loss durability follows from these checks.
+
+### Committed results / 结束凭据（开发版）
+
+New logs use `verid-attempt/2`. The last field of a complete terminal line is `commit_sha256`. Compute SHA-256 over the original file bytes up to but excluding the comma introducing this field. Require the closing brace and LF, the expected phase sequence and the corresponding replay list. This covers the header, timings and terminal outcome. It detects accidental changes, including a mixed ending with a different prefix. Anyone can rewrite the file and recompute this unsigned checksum. It proves neither execution nor storage durability. The viewer labels v1 records as legacy. Older viewers cannot check v2.
+
+新版以原始字节核对从文件头至结束行最后一个字段前的全部内容，不计引入该字段的逗号。必须保留原始换行和顺序。摘要匹配仍需核对模式、实际步骤、退出状态和原包。校验通过的失败记录仍然是失败。旧版记录只供参考。完全相同的前缀不能区分两次独立执行。即使摘要匹配，也不能证明身份、当前权限、科研真实性或物理持久性。明文记录和原包可关联，请勿公开。
+
+Use `python -I -B -X utf8 tools/attempt_probe.py --approve` with synthetic fixtures only. It first injects a failed terminal sync after real computation and checks exit 2. It preserves the incomplete file, exercises a stopped parent and timeout, reopens the ledger, checks without replay and explicitly starts a separate replay. On Windows pass the printed directory name alone to `node tools/attempt-review.mjs attempt-…` for a local browser comparison. The probe issues its test approvals under the initial flag. In normal use, confirm that the earlier process has exited and manually decide whether to approve another replay. Never edit a torn log or infer the earlier result from a later success.
+
+此脚本的一次显式许可包含多次受控合成操作，日常使用不会自动续跑。先保留故障记录和退出码，确认旧进程停止，重开只读核验，再决定是否另行授权复算。原故障退出 2 仍未归因。

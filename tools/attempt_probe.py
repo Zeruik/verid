@@ -62,13 +62,43 @@ def main():
     def record(key, phase, status):
         raw = path(key).read_bytes()
         assert str(base).encode() not in raw and study.name.encode() not in raw
-        rows = [json.loads(row) for row in raw.splitlines()]
+        # Independent reader: ignore a partial last line even if it says ok.
+        complete, tail = raw.rsplit(b"\n", 1)
+        rows = [json.loads(row) for row in complete.splitlines()]
+        assert rows[0]["format"] == "verid-attempt/2"
+        if status == "incomplete":
+            assert "end" not in rows[-1]
+            assert bool(tail) == (key == "sync")
+        else:
+            prefix, separator, suffix = raw.rpartition(b',"commit_sha256":"')
+            assert not tail and separator and suffix == hashlib.sha256(prefix).hexdigest().encode() + b'"}\n'
+            assert rows[-1]["end"] == len(rows) - 2
+            if key == "renewed":
+                assert rows[-1]["replayed"] == [14] and not rows[-1]["skipped"]
         assert rows[0]["expected"] == digest and rows[0]["mode"] == ("inspect" if key == "inspect" else "strict")
         steps = [row for row in rows if "step" in row]
         assert steps[-1]["phase"] == phase and rows[-1].get("status", "incomplete") == status
         assert sum(row["phase"] == "replay" for row in steps) == int(phase == "replay")
         results[key] = dict(phase=phase, status=status, sha256=sha(path(key)))
         print(key, phase, status, flush=True)
+
+    # Finish a real replay but fail the terminal sync, then reopen read-only.
+    fault = PY + ["-c", BOOT + """
+from unittest.mock import patch
+from verid.__main__ import Attempt
+finish = Attempt.complete
+def fail(self, error=None, result=None):
+    assert result["replayed_ids"] == [14]
+    with patch("verid.__main__.os.fsync", side_effect=OSError):
+        finish(self, error, result)
+Attempt.complete = fail
+raise SystemExit(main())
+"""]
+    failure = run(*args("sync"), "--replay", command=fault, rc=2)
+    assert b"attempt_write_failed" in failure
+    record("sync", "replay", "incomplete")
+    assert b"attempt_exists" in run(*args("sync"), "--replay", rc=2)
+    assert sha(study) == digest and sha(db) == original
 
     if os.name == "nt":
         import ctypes

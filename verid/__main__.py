@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -197,6 +198,7 @@ class Attempt(Receipt):
     def __init__(self, stream):
         super().__init__()
         self.stream = stream
+        self.digest = hashlib.sha256()
         self.failed = False
 
     def record(self, **fields):
@@ -206,7 +208,15 @@ class Attempt(Receipt):
             # closing brace and newline until sync succeeds, so even a generic
             # JSON reader cannot parse the pending payload as a success.
             terminal = "end" in fields
-            payload = data[:-2] if terminal else data
+            payload = data
+            if terminal:
+                # Hash the exact bytes before the final comma. This detects
+                # accidental mixing of records, not authorship or permission.
+                payload = data[:-2]
+                self.digest.update(payload)
+                payload += b',"commit_sha256":"' + self.digest.hexdigest().encode("ascii") + b'"'
+            else:
+                self.digest.update(data)
             if self.stream.write(payload) != len(payload):
                 raise OSError
             os.fsync(self.stream.fileno())
@@ -253,7 +263,7 @@ def verify_attempt(args):
     with os.fdopen(fd, "wb", buffering=0) as stream:
         trace = args.trace = Attempt(stream)
         mode = "strict" if args.replay else "compatible" if args.replay_compatible else "inspect"
-        trace.record(format="verid-attempt/1", version=__version__, platform=sys.platform,
+        trace.record(format="verid-attempt/2", version=__version__, platform=sys.platform,
                      python=sys.version.split()[0], expected=digest.lower(), mode=mode)
         try:
             result = verify_source(args, trace)

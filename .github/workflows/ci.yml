@@ -26,6 +26,7 @@ jobs:
       - run: python -I -B -X utf8 launch.py sample .work/sample.zip --data-dir .work/approved --approve
       - run: python -I -B -X utf8 launch.py verify .work/sample.zip --replay
       - run: python -I -B -X utf8 tools/interop_check.py .work/sample.zip
+      - run: python -I -B -X utf8 tools/attempt_probe.py --approve
       - if: runner.os == 'Linux'
         run: python -I -B -X utf8 tools/test_linux_install.py
       - if: runner.os == 'Linux'
