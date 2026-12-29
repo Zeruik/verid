@@ -17,15 +17,16 @@ function notify(text,bad=false){
 }
 function fail(code){throw new Error(code);}
 function message(e){return errorMessage(e.message||'internal_error');}
-async function api(op,payload={},binary=false){
+async function api(op,payload={},binary=false,signal=undefined,onHeaders=undefined){
   if(!key)fail('unauthorized');
   const sid=ui.state?.study.id;
   let response;
   try{
-    response=await fetch('/api/'+op,{method:'POST',credentials:'omit',cache:'no-store',
+    response=await fetch('/api/'+op,{method:'POST',signal,credentials:'omit',cache:'no-store',
       headers:{'Content-Type':'application/json','X-Verid-Key':key},
       body:JSON.stringify({study:sid,revision:ui.state?.revision,...payload})});
   }catch{fail('network');}
+  onHeaders?.();
   if(!response.ok){
     const body=await response.json().catch(()=>({error:'internal_error'}));
     fail(body.error||'internal_error');
@@ -104,12 +105,14 @@ function render({top=false,focus=''}={}){
 }
 
 async function operate(action,el){
-  if(ui.busy)return;
+  if(ui.busy){if(action==='close')cancelLineage();return;}
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
   if(action==='open-lineage'){
     show(t('核对两项依赖清单','Inspect two-statistic manifest'),`
       <p>${t('仅限合成清单。明文可关联，旧下载无法召回。此步骤不读取原件，不生成复算回执。','Synthetic manifests only. Plaintext is linkable and cannot be recalled. No original read or replay receipt here.')}</p>
+      <p>${t('本页仅保留最近五次等待阶段，刷新即清空。取消或超时不保证本地服务已停止。','Last five waits in this page only, cleared on reload. Cancellation or timeout cannot confirm service termination.')}</p>
+      ${waitHistory()}
       <label>JSON-LD<input type="file" name="manifest" required accept=".jsonld"></label>
       <label>${t('另行取得的清单 SHA-256','Separately trusted manifest SHA-256')}<input required autocomplete="off" name="digest" pattern="[a-fA-F0-9]{64}" maxlength="64"></label>
       <label class="agree"><input type="checkbox" required name="approve">${t('批准本地只读核对清单','Approve local read-only inspection')}</label>`,
@@ -1205,6 +1208,79 @@ async function previewImpact(form,data){
   }
 }
 
+// Browser observations only. Never persist file identities or infer server completion.
+const lineageWaits=[];
+function waitHistory(){
+  return '<div id="lineage-waits" role="status">'+lineageWaits.map(row=>
+    '<p>'+row.map(([stage,ms])=>h(stage)+' '+ms+' ms').join(' → ')+'</p>').join('')+'</div>';
+}
+function cancelLineage(){
+  const form=$('#dialog-form');
+  const pending=impactChecks.get(form);
+  if(!pending?.stop)return;
+  pending.stop('cancel');
+  close();
+}
+async function readLineage(form,data,replay,saved,ticket,valid){
+  const started=performance.now(),controller=new AbortController(),events=[];
+  lineageWaits.push(events);
+  if(lineageWaits.length>5)lineageWaits.shift();
+  const mark=stage=>{
+    events.push([stage,Math.round(performance.now()-started)]);
+    if(form.isConnected)form.querySelector('#lineage-waits').outerHTML=waitHistory();
+  };
+  const limit=15000;
+  let timer,stopped=false;
+  const interrupted=new Promise((_,reject)=>{
+    ticket.stop=reason=>{
+      if(stopped)return;
+      stopped=true;
+      form.elements.approve.checked=false;
+      mark(reason==='timeout'?t('超时，结果未知','Timeout, outcome unknown'):t('已取消等待','Wait cancelled'));
+      reject(Error(reason==='timeout'?'lineage_timeout':'cancelled'));
+      controller.abort();
+    };
+    timer=setTimeout(()=>ticket.stop('timeout'),limit);
+  });
+  const active=()=>{
+    if(!stopped&&performance.now()-started>=limit)ticket.stop('timeout');
+    return !stopped&&valid();
+  };
+  async function inspect(){
+    const file=replay?data.original:data.manifest;
+    const suffix=replay&&file.name.match(/\.(csv|xlsx)$/i)?.[0].toLowerCase();
+    if(replay&&(!saved||!suffix||!file.size||file.size>4194304))fail('source_mismatch');
+    if(!replay&&(!file.size||file.size>32768))fail('lineage_invalid');
+    mark(replay?t('读取原件','Read original'):t('读取清单','Read manifest'));
+    const bytes=await file.arrayBuffer();
+    if(!active())return;
+    mark(t('读取完成','Read complete'));
+    const digest=await digestHex(bytes);
+    if(!active())return;
+    if(digest!==(replay?saved.source:data.digest.toLowerCase()))fail(replay?'source_mismatch':'anchor_mismatch');
+    const payload=replay?
+      {...saved.payload,approve_original:true,inputs:[{suffix,data:encodeBytes(new Uint8Array(bytes))}]}:
+      {raw:new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes),digest,consent:true,inputs:[]};
+    mark(t('等待本地响应','Await local response'));
+    const r=await api('inspect-lineage',payload,false,controller.signal,()=>{
+      if(active())mark(t('收到响应头','Headers received'));
+    });
+    if(!active())return;
+    mark(t('已读响应','Response read'));
+    return {payload,r};
+  }
+  try{
+    return await Promise.race([inspect(),interrupted]);
+  }catch(error){
+    if(!stopped)mark(error.message==='network'?t('连接中断，结果未知','Disconnected, outcome unknown'):t('未完成核对','Check incomplete'));
+    if(error.message==='cancelled')return;
+    throw error;
+  }finally{
+    clearTimeout(timer);
+    delete ticket.stop;
+  }
+}
+
 const impactInputs=new WeakMap();
 const impactChecks=new WeakMap();
 async function inspectImpact(form,data){
@@ -1257,6 +1333,7 @@ const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
   if(event.target.closest('form[data-op="inspect-lineage"],form[data-op="replay-lineage"],form[data-op="inspect-brief"],form[data-op="save-brief"],form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+    impactChecks.get(event.target.form)?.stop?.('cancel');
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     const originals=event.target.form.elements.originals;
@@ -1329,29 +1406,13 @@ async function submit(form){
       }
       if(op==='inspect-lineage'||op==='replay-lineage'){
         const replay=op==='replay-lineage';
-        let payload;
-        if(!replay){
-          if(!data.manifest.size||data.manifest.size>32768)fail('lineage_invalid');
-          const bytes=await data.manifest.arrayBuffer();
-          if(!valid())return;
-          const digest=data.digest.toLowerCase();
-          if(await digestHex(bytes)!==digest)fail('anchor_mismatch');
-          payload={raw:new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes),digest,consent:true,inputs:[]};
-        }else{
-          const suffix=data.original.name.match(/\.(csv|xlsx)$/i)?.[0].toLowerCase();
-          if(!saved||!suffix||!data.original.size||data.original.size>4194304)fail('source_mismatch');
-          const bytes=new Uint8Array(await data.original.arrayBuffer());
-          if(!valid())return;
-          if(await digestHex(bytes)!==saved.source)fail('source_mismatch');
-          payload={...saved.payload,approve_original:true,inputs:[{suffix,data:encodeBytes(bytes)}]};
-        }
-        if(!valid())return;
-        const r=await api('inspect-lineage',payload);
-        if(!valid())return;
+        const result=await readLineage(form,data,replay,saved,ticket,valid);
+        if(!result||!valid())return;
+        const {payload,r}=result;
         const source=!!r.source.sha256,numbers=!!r.column.unit,allow=source&&numbers&&!replay;
         const absent=t('未披露','Withheld');
         show(t('清单核对结果','Manifest review'),`
-          <section id="lineage-review">
+          ${waitHistory()}<section id="lineage-review">
           <p>${t('清单摘要相符，依赖关系已核对','Manifest digest matched and dependencies checked')} · ${r.edges.length}</p>
           <p id="lineage-state">${r.original_replay==='both_reproduced'?t('两项数值已从原件复算，冲突仍按声明值判定','Both values reproduced from original. Verdicts compare stated values.'):t('未复算，仅核对清单','Manifest only, no replay')}</p>
           <p>${t('来源','Source')} · ${source?`v${r.source.version} · C${r.column.columnIndex} · <code>${h(r.source.sha256)}</code>`:absent}</p>
@@ -1817,7 +1878,7 @@ document.addEventListener('click',event=>{
 document.addEventListener('submit',event=>{
   event.preventDefault();if(event.target.id==='dialog-form')submit(event.target);
 });
-$('#modal').addEventListener('cancel',event=>{if(ui.busy)event.preventDefault();});
+$('#modal').addEventListener('cancel',event=>{if(ui.busy){event.preventDefault();cancelLineage();}});
 document.addEventListener('change',event=>{
   const el=event.target;
   if(el.name==='file')runMeta();

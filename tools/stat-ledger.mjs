@@ -98,8 +98,56 @@ finally:
     const other=join(folder,'same-values.csv');
     await writeFile(other,before.toString().replace('omit-B','other-note'));
     console.log('Recipient: inspect manifest');
-    await act('open-lineage');await attach([manifest],'[name=manifest]');await type('[name=digest]',hash);
+    const pick=async()=>{
+      await act('open-lineage');await attach([manifest],'[name=manifest]');await type('[name=digest]',hash);
+      assert.equal(await expression('document.querySelector("dialog [name=approve]").checked'),false);
+    };
     const send=async()=>{await click('[name=approve]');await confirm();};
+    const trace=async()=>{
+      const stages=await text('#lineage-waits');
+      assert.doesNotMatch(stages,/csv|jsonld|[a-f0-9]{16}|[/\\]|omit-|8\/3|draw|site|length/i);
+      console.log('Browser waits',stages);
+      return stages;
+    };
+    await pick();
+    const prior=apiCount();
+    // Hold only the selected test file read. Release after the modal closes.
+    await expression(`(()=>{
+      const file=document.querySelector('[name=manifest]').files[0];
+      const read=file.arrayBuffer.bind(file);
+      file.arrayBuffer=()=>new Promise(resolve=>{window.finishRead=()=>resolve(read());});
+    })()`);
+    await send();await until(()=>expression('typeof finishRead==="function"'),'file read entered');
+    await click('dialog .dialog-buttons [data-action=close]');
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'cancel pending read');
+    await expression('finishRead();delete window.finishRead');
+    await pick();
+    assert.match(await trace(),/已取消等待/);assert.equal(apiCount(),prior);
+    await send();await find('#lineage-review');
+    await attach([original],'[name=original]');
+    // Delay delivery to the application AFTER the real service returned both results.
+    await expression(`(()=>{
+      const json=Response.prototype.json;
+      Response.prototype.json=async function(){
+        if(!this.url.endsWith('/api/inspect-lineage'))return json.call(this);
+        Response.prototype.json=json;
+        const body=await json.call(this);
+        if(body.original_replay!=='both_reproduced')throw Error('unexpected replay');
+        return new Promise(resolve=>{window.deliverLate=()=>resolve(body);});
+      };
+    })()`);
+    const beforeWait=apiCount();
+    await send();
+    await until(()=>expression('typeof deliverLate==="function"'),'verified response withheld in test browser');
+    await until(async()=>(await text('#dialog-error')).includes('结果未知'),'application deadline');
+    assert.match(await trace(),/读取原件.*读取完成.*等待本地响应.*收到响应头.*结果未知/);
+    assert.equal(await expression('document.querySelector("dialog [name=approve]").checked'),false);
+    assert.equal(apiCount(),beforeWait+1);
+    await close();await pick();
+    await expression('deliverLate();delete window.deliverLate');
+    assert.match(await trace(),/结果未知/);
+    assert.equal(await expression('!!document.querySelector("#lineage-review")'),false);
+    assert.equal(apiCount(),beforeWait+1);
     await send();await find('#lineage-review');
     assert.match(await text('#lineage-review'),/未复算[\s\S]*8\/3[\s\S]*未知/);
     console.log('Recipient: check mismatched source');
@@ -112,6 +160,8 @@ finally:
     console.log('Recipient: authorized replay');
     await send();await until(async()=>(await text('#lineage-state')).includes('已从原件'),'two-value replay');
     assert.match(await text('#lineage-review'),/8\/3[\s\S]*冲突/);
+    const history=await trace();
+    assert.match(history,/结果未知[\s\S]*读取原件.*读取完成.*等待本地响应.*收到响应头.*已读响应/);
     await close();await restart(true);
     assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readFile(original),before);
     assert.deepEqual(await readdir(downloads),[]);

@@ -87,3 +87,13 @@ Expected explicit default graph only, without entailment. Eight subjects, sixtee
 If a second writer changes even an unused note before save, the local revision check refuses the old preview at confirmation. Close, refresh, review the current version and record new claims explicitly. No background monitoring or revocation of earlier downloads.
 
 即使只改未使用的备注，确认保存时也会检查研究版本。若已换版，旧批准、预览与摘要被清除，保存停用。关闭后刷新，核对新版本并重新记录两项声明。没有后台监控，也不能召回旧下载。
+
+## Interrupted recipient checks / 接收方等待中断
+
+Cancel or Escape stops waiting for a manifest inspection or original replay. After 15 seconds the page treats an outstanding result as unknown. This is a local waiting budget, not a server deadline. It cannot force a blocked renderer to repaint or prove that a worker stopped. Check the launcher before explicitly approving a new read. A late reply must not replace the current review. There is no automatic retry.
+
+接收方核对清单或复算原件时，取消或 Esc 可停止本次等待。超过 15 秒未取得完整结果时显示未知。该时限只约束页面等待，浏览器主线程卡住时提示可能延迟。先检查启动窗口和本地服务，再决定是否重新授权。不会自动重试，也不能据此断言服务已停止。
+
+The last five attempts in this page keep only stage labels and elapsed milliseconds in memory. Reopen the dialog in the same page to review them. Reloading clears them. Read completion refers to browser file bytes. Response headers do not establish that the application consumed the reply. Browser automation timeouts are separate. No receipt or ZIP attempt log is created.
+
+同一页面重开对话框可查看最近五次等待，刷新即清空。仅在内存保留阶段名称和本次耗时，不记录文件名、路径、摘要或内容。读取完成指浏览器已读入文件字节。收到响应头仍不能说明页面取得完整结果。自动化命令超时另算。此记录不写 ZIP 尝试日志，不是成功回执。
