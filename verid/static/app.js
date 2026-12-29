@@ -295,6 +295,26 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
       'impact',t('只读试算','Compare'));
     approvedPreviews.set($('#dialog-form'),{stat:id,current:f.id,revision,study:ui.state.study.id});return;
   }
+  if(action==='lineage'){
+    const s=item(ui.state.statistics,id);
+    const peers=ui.state.statistics.filter(x=>x.enabled&&x.file===s.file&&x.current_file===s.file&&
+      x.packet.result.recipe!==s.packet.result.recipe&&x.packet.result.input_sha256===s.packet.result.input_sha256);
+    show(t('两项统计的依赖清单','Two-statistic provenance'),`
+      <p>Z${id} · ${h(s.packet.result.recipe)} · F${s.file} v${s.packet.projection.scope.version}</p>
+      <p>${t('仅限同一当前合成列、相同单位、不同算法的有效声明。默认只含合成来源类型、方法、关系和本次清单标识。','Active claims on the same current synthetic column and unit with different methods only. Defaults to synthetic source type, methods, relationships and document-scoped IDs.')}</p>
+      ${peers.length?`<label>${t('第二项声明','Second claim')}<select name="peer" required><option value="">—</option>${peers.map(x=>`<option value="${x.id}">Z${x.id} · ${h(x.packet.result.recipe)} · ${h(x.packet.claim.stated)}</option>`).join('')}</select></label>
+      <label class="agree"><input type="checkbox" name="source">${t('附原件 SHA-256、版本和列序号','Include original SHA-256, version and column index')}</label>
+      <label class="agree"><input type="checkbox" name="numbers">${t('附行数、声明单位、幂、分母、精确结果、声明值和判定','Include count, declared unit, powers, divisors, exact results, stated values and verdicts')}</label>
+      <label class="agree"><input required type="checkbox" name="consent">${t('批准本地读取原件并复算以预览明文清单','Approve local original read and replay for plaintext preview')}</label>`:t('请先在同一列记录另一种统计量。','Record another statistic on this column first.')}`,
+      peers.length?'lineage':'',peers.length?t('复算并预览','Replay and preview'):'',true);
+    const form=$('#dialog-form');
+    approvedPreviews.set(form,{anchor:id,revision:ui.state.revision,study:ui.state.study.id});
+    form.addEventListener('input',e=>{
+      impactChecks.delete(form);
+      if(e.target.name!=='consent'&&form.elements.consent)form.elements.consent.checked=false;
+    });
+    return;
+  }
   if(action==='recheck-stat'){
     const stat=item(ui.state.statistics,id);
     show(t('复算记录版本','Recompute recorded version'),`
@@ -1499,6 +1519,28 @@ async function submit(form){
         else reconciliation(r,request);
       }
       return;
+    }
+    if(op==='lineage'||op==='save-lineage'){
+      const saved=approvedPreviews.get(form),saving=op==='save-lineage',ticket={};
+      if(!saved||data.consent!=='on')fail('consent_required');
+      const request=saving?saved.request:{study:saved.study,revision:saved.revision,consent:true,
+        stats:[saved.anchor,Number(data.peer)],fields:['source','numbers'].filter(k=>data[k]==='on')};
+      impactChecks.set(form,ticket);
+      const r=await api('lineage',request);
+      if(!form.isConnected||!$('#modal').open||!form.elements.consent.checked||impactChecks.get(form)!==ticket)return;
+      if(saving){
+        if(saved.raw!==r.raw||$('#lineage-json').textContent!==r.raw||$('#lineage-digest').textContent!==r.digest)fail('column_digest');
+        download(new Blob([r.raw],{type:'application/ld+json'}),'verid-lineage.jsonld');
+        approvedPreviews.delete(form);close();return;
+      }
+      show(t('本地另存前核对','Review before saving locally'),`
+        <p>Z${request.stats.join(' + Z')} · JSON-LD / PROV-O · ${t('Verid 受限映射，未认证','restricted Verid profile, uncertified')}</p>
+        <p>${t('不含原件、行值、路径或审批历史。明文可关联，无法召回。不能独立复算或证明身份、真实性及当前授权。','No originals, row values, paths or approval history. Plaintext, linkable and not recallable. No independent replay, identity, truth or current permission proof.')}</p>
+        <p>${t('另行可信传递清单 SHA-256','Keep manifest SHA-256 on a separate trusted channel')}</p>
+        <code id="lineage-digest">${r.digest}</code><pre id="lineage-json">${h(r.raw)}</pre>
+        <label class="agree"><input required type="checkbox" name="consent">${t('批准再次核对并仅本地另存上述内容','Approve recheck and local save of these exact contents')}</label>`,
+        'save-lineage',t('另存清单','Save manifest'),true);
+      approvedPreviews.set($('#dialog-form'),{raw:r.raw,request:{...request,token:r.token,expect:r.digest}});return;
     }
     if(op==='impact'){
       const req=approvedPreviews.get(form);

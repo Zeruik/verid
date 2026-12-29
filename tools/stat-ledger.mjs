@@ -684,6 +684,28 @@ finally:
     assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS cross-source CSV/XLSX equal variance, swapped measurements, historical reopen, no downloads');return;
   }
+  if(process.env.VERID_IMPACT==='lineage'){
+    await upload(source);await record('20',false,2,0);
+    await tab('files');await record('3',false,2,2);
+    await restart(true);await inspect(3);
+    const frozen=await readFile(db);
+    await act('lineage');await select('peer',1);await click('[name=consent]');await confirm();
+    await find('#lineage-json');
+    assert.doesNotMatch(await text('#lineage-json'),/sha256|exact"|verdict|omit-|draw.csv/);
+    await close();assert.deepEqual(await readdir(downloads),[]);
+    await act('lineage');await select('peer',1);await click('[name=consent]');await click('[name=source]');
+    assert.equal(await expression('document.querySelector("dialog [name=consent]").checked'),false);
+    await click('[name=numbers]');await click('[name=consent]');await confirm();await find('#lineage-json');
+    const view=await text('#lineage-json'),hash=await text('#lineage-digest');
+    assert.ok(view.includes(createHash('sha256').update(raw).digest('hex')));
+    assert.match(view,/8\/3/);assert.match(view,/conflict/);assert.doesNotMatch(view,/omit-|draw.csv|notes/);
+    await screenshot('lineage');await click('[name=consent]');await confirm();
+    await completedDownload('verid-lineage.jsonld');
+    const result=await readFile(join(downloads,'verid-lineage.jsonld'));
+    assert.equal(result.toString(),view);assert.equal(createHash('sha256').update(result).digest('hex'),hash);
+    assert.equal(await readFile(source,'utf8'),raw);assert.deepEqual(await readFile(db),frozen);
+    console.log('PASS lineage preview cancel, renewed approval, exact local download, unchanged DB and original',hash);return;
+  }
   if(process.env.VERID_IMPACT==='shared'){
     const original=join(folder,'survey.csv'),comparison=join(other,'survey.csv');
     await writeFile(original,'station,span,depth\nP,2,7\nQ,4,8\nR,6,9\nS,8,10\n');

@@ -512,7 +512,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return db.verify()
         if type(sid) is not int and op != "create":
             raise Problem("no_study", 404)
-        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice", "column", "recheck-stat"):
+        if op in ("preview", "compare", "image", "raw", "chart", "history", "export", "summary", "slice", "column", "recheck-stat", "lineage"):
             with db.transaction():
                 if op == "chart":
                     return db.run_chart(sid, data.get("run"))
@@ -538,6 +538,10 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                     return compare(before, state)
                 if data.get("consent") is not True:
                     raise Problem("consent_required", 403)
+                if op == "lineage":
+                    from .stat_records import lineage
+                    db.verify()
+                    return lineage(db, state, data)
                 if op == "recheck-stat":
                     from .stat_records import recheck
                     db.verify()

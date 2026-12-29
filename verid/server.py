@@ -22,7 +22,7 @@ BINARY = {"image": "image/png", "raw": "application/octet-stream", "chart": "ima
           "export": "application/zip"}
 ACTIONS = frozenset(("state", "focus", "check", "reconcile", "impact", "inspect-brief", "inspect-tree", "inspect-link", "inspect-lab", "inspect-impact", "recovery", "preview", "compare", "image", "raw", "chart", "export",
                      "create", "run", "import", "select", "claim", "require", "mirror", "history", "updates", "summary", "slice", "inspect-slice", "column", "inspect-column",
-                     "revise", "undo", "review", "save-stat", "toggle-stat", "recheck-stat"))
+                     "revise", "undo", "review", "save-stat", "toggle-stat", "recheck-stat", "lineage"))
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
           "connect-src 'self'; font-src 'self'; frame-ancestors 'none'; object-src 'none'; "
           "base-uri 'none'; form-action 'none'")

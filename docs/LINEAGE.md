@@ -1,0 +1,54 @@
+# Two-statistic provenance / 两项统计的依赖清单
+
+Development profile 1, after 0.1.16. No archive upgrade. / 0.1.16 后的开发功能，原档格式不变。
+
+## Local walkthrough / 本地操作
+
+Save the following synthetic UTF-8 CSV with LF endings and a final newline. Import it as synthetic in a new local study. On column 2 choose cm and save two claims using **Record** after each calculation. Claim mean 20 and population variance 3. Reopen read-only. In the graph select either Z node, choose **Two-statistic manifest** and explicitly select the other claim.
+
+将下表保存为 UTF-8 合成 CSV，使用 LF，末行换行。导入空研究，在第二列选 cm，分别记录均值 20 与总体方差 3。只读重开，在证据图选择一项 Z 声明，点“两项依赖清单”，明确选择另一项。仅接受当前同一合成 CSV/XLSX、同一列及单位、两种不同算法、两项均有效。冲突可保留。撤销、换版或预览后研究发生变更时，需重新审查。
+
+```csv
+site,length,notes
+A,18,omit-A
+B,20,omit-B
+C,22,omit-C
+```
+
+The sender can check (18 + 20 + 22) / 3 = 20 cm. The squared deviations give (4 + 0 + 4) / 3 = 8/3 cm², contradicting 3. With sample variance the divisor would be 2. The manifest alone cannot reconstruct those rows.
+
+发送方可用原件核对均值 20 cm，总体方差为 (4 + 0 + 4) / 3 = 8/3 cm²，与声明 3 冲突。样本方差的分母则是 2。接收方不能从清单恢复这些行。
+
+| Selection / 选择 | Recipient sees / 接收方可见 |
+|---|---|
+| Default / 默认 | Synthetic source type, two versioned methods, document IDs and edges / 合成来源类型、算法版本、文档内标识及依赖 |
+| Source / 来源 | Adds original byte SHA-256, file version and one-based column / 另含原件字节摘要、文件版本和列序号 |
+| Numbers / 数值 | Adds n, declared unit, powers, divisors, exact fractions, statements and verdicts / 另含行数、声明单位、幂、分母、精确值、声明及判定 |
+| Both / 两项都选 | Union of these fields / 合并上述字段 |
+
+Approve local parsing and preview. Inspect the exact bytes and retain the **manifest** SHA-256 separately. Cancel to save nothing. Confirm again to recheck and save locally. Changing choices clears approval. No automatic sharing. The optional **original** hash covers the entire file including excluded columns. Neither hash authenticates a person or proves permission. Even methods or aggregates may identify a study. Revocation cannot recall a saved copy.
+
+批准本地读取并检查明文预览，另行保管**清单摘要**。取消不下载，再次批准后重新核对并本地另存。修改选择清除授权。无自动分享。可选的**原件摘要**覆盖整份文件，包括未选列。清单不嵌入行值、文件名、路径、备注或审批历史。精确数值可能透露个体数据，小样本、算法和摘要可关联。下载无法召回。完整测量包仍为明文且包含原件。
+
+## Independent reader / 独立读取
+
+Copy just the trusted reader and selected manifest to a local Python 3.11+ environment. No Verid installation, database, remote contexts, registry or network required. Replace DIGEST with the separately trusted lowercase manifest SHA-256. Omit the flag for structural review only.
+
+只需可信读取脚本和所选清单。将 DIGEST 替换为通过独立可信途径取得的小写清单摘要。省略该选项时仅核结构与内部一致性。
+
+```text
+python -I -B tools/check-lineage.py verid-lineage.jsonld --expect-sha256 DIGEST
+```
+
+Exit 0 reports nine directed edges and disclosed fields. Exit 1 rejects unreadable, unsupported or inconsistent profiles. Exit 2 indicates digest mismatch. A consistent rewrite with a replacement hash can pass without a trusted anchor. A file hash alone cannot resolve version authority, the accuracy of a declared unit or current consent. Independent replay needs separate permission, original data and method details.
+
+退出码 0 列出九条有向关系及可见字段，1 表示不可读、不支持或内部不一致，2 表示摘要不符。没有可信外部摘要，重写内容后同步重算摘要可能通过。读取器不能证明签发、单位正确、科学真实性或当前授权。独立复算需要另获授权的原件和方法资料。
+
+## Mapping and limits / 映射与限制
+
+- [W3C JSON-LD 1.1 expanded form](https://www.w3.org/TR/json-ld11/#expanded-document-form) with absolute IRIs, no context. The versioned Verid namespace ends in /ns/lineage/1#. IDs are UUID URNs with role fragments. They persist across preview, approval and reopening the saved file. Fresh previews use fresh IDs. Joining by role across manifests is invalid.
+- [W3C PROV-O](https://www.w3.org/TR/prov-o/) Entity for the synthetic input, shared column, results and assessments. The column wasDerivedFrom the input. Each Activity used the column. Each result wasGeneratedBy its calculation and wasDerivedFrom the column. Each assessment wasDerivedFrom its result. The assessment compares the recorded assertion with the result. No assertion of independent issuance or execution time.
+- Verid literals are strings. Exact quantities use reduced rational notation. Percentage variance uses squared percentage points. The local reader accepts only the writer's compact sorted-key JSON up to 32 KiB. Unknown fields, duplicate properties, swapped or missing references and other profiles fail closed. An RDF-equivalent reserialization can fail this byte profile. No RDF canonicalization, external validator or standard certification is implied.
+- [RO-Crate 1.1 root dataset](https://www.researchobject.org/ro-crate/specification/1.1/root-data-entity.html) carries publication metadata. This private selection supplies no publication date or license. For full archive conventions see [Interchange](INTERCHANGE.md). Do not add fabricated metadata to make a private manifest appear published.
+
+采用展开式 JSON-LD 和 PROV-O 词汇的 Verid 受限映射。每次新预览生成新标识，文档内角色稳定，不能跨文档按同名角色认定同源。共享列来自合成原件，两次计算分别使用该列，结果关联计算与输入，判定关联对应结果。没有签发或时间证明。读取器只接受特定字节格式，不保证等价重排后仍可通过。未做第三方 RDF 互操作认证。这里不生成 RO-Crate，也不虚构发布日期或许可。

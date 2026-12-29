@@ -125,3 +125,67 @@ def graph_stats(records, node, link):
                 if value != asserted:
                     link(statement, "conflicts_with", other)
             group.append((statement, value))
+
+
+def lineage(db, state, data):
+    """Expanded JSON-LD. Stable roles within one explicitly scoped local export."""
+    from uuid import UUID, uuid4
+    from .ledger import sha
+    ids, fields = data.get("stats"), data.get("fields")
+    if (type(ids) is not list or len(ids) != 2 or any(type(x) is not int for x in ids)
+            or type(fields) is not list or any(f not in ("source", "numbers") for f in fields)
+            or len(set(fields)) != len(fields)):
+        raise Problem("source_mismatch", 409)
+    records = [find(state.get("statistics", []), i, "no_claim") for i in ids]
+    a, b = records
+    if (any(not r["enabled"] or r["current_file"] != a["file"] or r["file"] != a["file"]
+            for r in records) or a["packet"]["projection"] != b["packet"]["projection"]
+            or a["packet"]["result"]["recipe"] == b["packet"]["result"]["recipe"]):
+        raise Problem("source_mismatch", 409)
+    file = find(state["files"], a["file"])
+    for r in records:
+        checked = validate_packet(file, r)
+        check_original(checked, "." + file["kind"], db.get(file["objects"]["original"]))
+
+    token = data.get("token", str(uuid4()))
+    try:
+        if type(token) is not str or str(UUID(token, version=4)) != token:
+            raise ValueError
+    except ValueError:
+        raise Problem("column_digest", 409) from None
+    prefix = "urn:uuid:" + token + "#"
+    prov = "http://www.w3.org/ns/prov#"
+    ns = "https://zeruik.github.io/verid/ns/lineage/1#"
+    graph = []
+
+    def node(role, kind, links, **values):
+        obj = {"@id": prefix + role, "@type": [prov + kind, ns + role]}
+        for key, ref in links.items():
+            obj[prov + key] = [{"@id": prefix + ref}]
+        for key, value in values.items():
+            obj[ns + key] = [{"@value": str(value)}]
+        graph.append(obj)
+
+    p = a["packet"]["projection"]
+    s = p["scope"]
+    source = "source" in fields
+    exact = "numbers" in fields
+    node("synthetic", "Entity", {}, **(dict(sha256=s["source_sha256"], version=s["version"]) if source else {}))
+    node("column", "Entity", dict(wasDerivedFrom="synthetic"),
+         **(dict(columnIndex=s["column"]) if source else {}),
+         **(dict(unit=s["unit"], rows=len(p["values"])) if exact else {}))
+    for r in sorted(records, key=lambda x: x["packet"]["result"]["recipe"]):
+        result, claim = r["packet"]["result"], r["packet"]["claim"]
+        recipe = result["recipe"]
+        name = {MEAN: "mean", SAMPLE: "sample", POPULATION: "population"}[recipe]
+        node(name + "Calculation", "Activity", dict(used="column"), recipe=recipe)
+        node(name + "Result", "Entity", dict(wasGeneratedBy=name + "Calculation", wasDerivedFrom="column"),
+             **(dict(exact=result.get("variance", result.get("mean")), power=result.get("unit_power", 1),
+                     divisor=result.get("divisor", len(p["values"]))) if exact else {}))
+        node(name + "Assessment", "Entity", dict(wasDerivedFrom=name + "Result"),
+             **(dict(stated=Fraction(claim["stated"]), verdict=claim["status"]) if exact else {}))
+    raw = canonical(graph)
+    digest = sha(raw)
+    if ("token" in data or "expect" in data) and data.get("expect") != digest:
+        raise Problem("column_digest", 409)
+    return dict(token=token, raw=raw.decode("ascii"), digest=digest)

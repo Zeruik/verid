@@ -37,6 +37,69 @@ class Statistics(unittest.TestCase):
         result = self.act("column", **args)
         return self.act("save-stat", **args, digest=result["digest"])["outcome"]["stat"]
 
+    def test_lineage_disclosures_and_independent_reader(self):
+        import runpy
+        reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools" / "check-lineage.py"))
+        verify, ns, prov = reader["verify"], reader["V"], reader["P"]
+        ids = [self.save(), self.save(recipe=SAMPLE)]
+        frozen = self.path.read_bytes()
+        tokens = set()
+        for fields in ([], ["source"], ["numbers"], ["numbers", "source"]):
+            args = dict(study=self.sid, revision=self.state()["revision"], stats=ids, fields=fields, consent=True)
+            saved = perform(self.path, "lineage", args, readonly=True)
+            tokens.add(saved["token"])
+            raw = saved["raw"].encode()
+            self.assertEqual(sha(raw), saved["digest"])
+            report = verify(raw, saved["digest"])
+            self.assertEqual(len(report["edges"]), 9)
+            self.assertEqual(report["source"].get("sha256"), sha(self.raw) if "source" in fields else None)
+            self.assertEqual(report["statistics"]["population"].get("exact"), "8/3" if "numbers" in fields else None)
+            self.assertNotRegex(saved["raw"], r"length|site|csv|study|path|author|@context|packet")
+            again = dict(args, token=saved["token"], expect=saved["digest"], stats=ids[::-1])
+            self.assertEqual(perform(self.path, "lineage", again, readonly=True), saved)
+        self.assertEqual(len(tokens), 4)
+        self.assertEqual(self.path.read_bytes(), frozen)
+        self.assertEqual(verify(raw)["external_digest"], "not supplied")
+        with self.assertRaises(ValueError):
+            verify(raw, "0"*64)
+        for mutate in (
+                lambda g: g.pop(),
+                lambda g: g.__setitem__(7, g[4]),
+                lambda g: g[4].update({prov+"wasDerivedFrom": [{"@id": g[6]["@id"]}]}),
+                lambda g: g[0].update({"@context": "https://example.invalid/"}),
+                lambda g: g[3].update({ns+"note": [{"@value": "omit"}]}),
+                lambda g: g[3][ns+"exact"][0].update({"@value": "1e10000000"}),
+                lambda g: g[3][ns+"exact"][0].update({"@value": "3"}),
+                lambda g: g[4][ns+"verdict"][0].update({"@value": "match"})):
+            graph = json.loads(raw)
+            mutate(graph)
+            other = canonical(graph)
+            with self.assertRaises(ValueError):
+                verify(other, sha(other))
+        with self.assertRaises(ValueError):
+            verify(raw.replace(b'"@value":"cm"', b'"@value":"cm","@value":"cm"'))
+
+    def test_lineage_stale_or_unapproved(self):
+        ids = [self.save(), self.save(recipe=SAMPLE)]
+        args = dict(stats=ids, consent=True, fields=[])
+        preview = self.act("lineage", **args)
+        for change in (dict(consent=False), dict(fields=["values"]), dict(fields=["source"]*2),
+                       dict(stats=ids[:1]*2), dict(stats=[ids[0], 9999]),
+                       dict(token=preview["token"], expect=preview["digest"], fields=["numbers"])):
+            with self.assertRaises(Problem):
+                self.act("lineage", **{**args, **change})
+        revision = self.state()["revision"]
+        self.act("toggle-stat", stat=ids[0], enabled=False, reason="synthetic withdrawal")
+        with self.assertRaisesRegex(Problem, "revision_changed"):
+            perform(self.path, "lineage", dict(args, revision=revision, study=self.sid,
+                                              token=preview["token"], expect=preview["digest"]), readonly=True)
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            self.act("lineage", **args)
+        self.act("toggle-stat", stat=ids[0], enabled=True, reason="fresh review")
+        self.add(self.raw.replace(b"22", b"25"))
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            self.act("lineage", **args)
+
     def check_orders(self, result, left, right):
         # Independent oracle: pairwise squared distances instead of centering.
         from fractions import Fraction

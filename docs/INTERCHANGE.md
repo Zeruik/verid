@@ -87,3 +87,5 @@ Only for the verified example you generated yourself, preserve relative paths wh
 Windows Edge 158.0.4370.61 in headless offline emulation at 1280 × 900 followed these links and opened the 42-node metadata graph. In the revised fixture, markup in a claim appeared as literal text. No HTTP(S) or WebSocket requests from the page, script exceptions or browser security errors were observed. The first 390 × 844 layout split filenames across many lines. The updated table used 768 CSS pixels inside a scrolling region with a bilingual hint. Tab focused the region and right-arrow keys reached the last column without page-wide horizontal overflow.
 
 仅针对自己生成且已核验的合成样例，保留链接相对路径后离线打开报告。沿 C7 → F5 和 C7 → R14 → F2 两条路径，分别检查原声明与输入。窄屏用 Tab 聚焦表格，按右方向键查看末列。这是 Windows 浏览器离线模拟，未验证物理断网、手机硬件、Linux 桌面浏览器或其他辅助技术。离线检查器无法替代浏览器安全隔离或第三方标准认证。
+
+Development · [Two-statistic lineage](LINEAGE.md) is a separate opt-in metadata selection. It leaves the full ZIP, RO-Crate and PROV-N unchanged.

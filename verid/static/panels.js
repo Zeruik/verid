@@ -113,6 +113,7 @@ function statDetail(stat,nodes,traceButton){
     <p class="muted">${t('重读锁定版本的本地原件。复算不证明来源、单位或结论真实。','Reread the pinned local original. Recalculation cannot prove provenance, units or conclusions.')}</p>
     ${ui.state.statistics.some(x=>x.current_file!==stat.current_file)?btn('reconcile',t('跨来源逐行核对','Check rows across sources'),'','outline',idAttr(id)):''}
     ${stat.alternatives?.length?btn('impact',t('换版影响试算','Source change impact'),'','outline',idAttr(id)):''}
+    ${stat.enabled&&!unavailable?btn('lineage',t('两项依赖清单','Two-statistic manifest'),'','outline',idAttr(id)):''}
     ${btn('recheck-stat',t('核对原件并复算','Recompute from original'),'run','outline',idAttr(id))}
     ${btn('toggle-stat',stat.enabled?t('撤销声明','Withdraw'):t('恢复声明','Restore'),'undo','outline',idAttr(id)+noWrite())}
     ${unavailable||!stat.enabled?`<small>${t('仅当前有效声明可单独导出。','Only active, current statements can be downloaded separately.')}</small>`:''}
