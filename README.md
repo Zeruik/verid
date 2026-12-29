@@ -118,3 +118,5 @@ The value column must have an explicit measurement unit for comparable claims. C
 Original Verid work © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com). See [LICENSE](LICENSE), [NOTICE](NOTICE) and [software inventory](SBOM.json). Third-party material retains its own rights and terms.
 
 Development preview · [Minimal measurement review](docs/COLUMN.md#minimal-measurement-review) lets you disclose selected flags without embedding originals. Not included in 0.1.14. Even the digest is sensitive.
+
+Development branch · [Compare one or two minimal disclosures offline](docs/COLUMN.md). Check what another export adds before deciding whether to disclose it. An independent Python checker needs no Verid installation. Full replay requires separate permission and an unencrypted package. Both records and digests may be linkable.

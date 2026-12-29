@@ -511,6 +511,33 @@ class Statistics(unittest.TestCase):
         with self.assertRaisesRegex(Problem, "link_mismatch_at_3"):
             execute(parser().parse_args(options + options[-3:]))
 
+    def test_standalone_brief(self):
+        import subprocess
+        import sys
+        tool = Path(__file__).resolve().parents[1] / "tools" / "check-brief.py"
+        first = self.path.with_name("a.json")
+        second = self.path.with_name("b.json")
+        first.write_bytes(canonical(dict(format="verid-measurement-brief/1", flags=dict(rows_differ=False))))
+        command = [sys.executable, "-I", "-S", "-B", str(tool), str(first), "--approve",
+                   "--expect-sha256", sha(first.read_bytes()), "--compare-brief", str(second)]
+
+        def run(data):
+            second.write_bytes(data)
+            return subprocess.run(command + [sha(data)], cwd=self.path.parent, capture_output=True)
+
+        other = canonical(dict(format="verid-measurement-brief/1", flags=dict(rows_differ=True, statistic_differs=False)))
+        result = run(other)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["added"], ["statistic_differs"])
+        self.assertEqual(report["conflicts"], ["rows_differ"])
+        self.assertEqual(report["withheld"], ["calibration_warning"])
+        self.assertFalse(report["replayed"] or report["permission_verified"] or report["origin_verified"])
+        for invalid in (b'1', b'true,"rows_differ":true', b'true,"memo":"synthetic"'):
+            rejected = run(other.replace(b"true", invalid))
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertFalse(rejected.stdout)
+
     def test_minimal_review(self):
         import io
         import zipfile
@@ -521,8 +548,13 @@ class Statistics(unittest.TestCase):
         with patch.object(fixtures, "_HEADERS", ("site", "private", "length", "memo")), patch.object(fixtures, "_ROWS", rows):
             buf = io.BytesIO(fixtures._workbook())
         with zipfile.ZipFile(buf, "a") as archive:
-            archive.writestr("docProps/core.xml", '<coreProperties><creator>synthetic-owner</creator></coreProperties>')
+            archive.writestr("docProps/core.xml", '<coreProperties><creator>synthetic-owner</creator>'
+                             '<description>synthetic-hidden-note</description></coreProperties>')
         source = buf.getvalue()
+        with zipfile.ZipFile(buf, "a") as archive:
+            archive.writestr("xl/comments1.xml", "<comments><text>synthetic-comment</text></comments>")
+        with self.assertRaisesRegex(Problem, "document_rejected"):
+            self.act("import", files=[upload("unsupported.xlsx", buf.getvalue(), unit="cm")])
         f = self.act("import", files=[upload("instrument.xlsx", source, unit="cm")])["outcome"]["files"][0]
         a, b = self.save(claimed="8/3"), self.save(file=f, column=3, claimed="8/3")
         cfg = dict(left=a, right=b, key_column=1, consent=True)
@@ -538,6 +570,41 @@ class Statistics(unittest.TestCase):
         with zipfile.ZipFile(io.BytesIO(embedded)) as archive:
             self.assertIn(b"synthetic-owner", archive.read("docProps/core.xml"))
             self.assertIn(b"synthetic-path/lab", archive.read("xl/worksheets/sheet1.xml"))
+            self.assertIn(b"unused-marker", archive.read("xl/worksheets/sheet1.xml"))
+            self.assertIn(b"synthetic-hidden-note", archive.read("docProps/core.xml"))
+        from itertools import combinations
+        expected = dict(rows_differ=True, statistic_differs=False, calibration_warning=False)
+        records = []
+        for n in range(1, 4):
+            for keys in combinations(expected, n):
+                params = dict(cfg, brief_fields=list(keys))
+                preview = self.act("reconcile", **params, lab="preview")
+                doc = self.act("reconcile", **params, lab="download", approve_brief=True,
+                               brief_digest=preview["digest"], lab_digest=preview["local_anchor"])
+                blob = doc["raw"].encode()
+                self.assertEqual(blob, canonical(dict(format="verid-measurement-brief/1",
+                                                      flags={k: expected[k] for k in keys})))
+                records.append((blob, sha(blob)))
+        for first in records:
+            for second in records:
+                pair = check_brief(*first, comparison=second)
+                left, right = set(pair["flags"]), set(pair["second_flags"])
+                self.assertEqual(pair["scope"]["added"], sorted(right - left))
+                self.assertEqual(pair["scope"]["withheld"], sorted(expected.keys() - left - right))
+                self.assertEqual(pair["scope"]["overlap"], sorted(left & right))
+                self.assertEqual(pair["scope"]["identical_bytes"], first == second)
+                self.assertFalse(pair["replayed"] or pair["scope"]["common_origin_verified"])
+        with self.assertRaisesRegex(Problem, "anchor_mismatch"):
+            check_brief(*records[0], comparison=(records[1][0], records[0][1]))
+        # A changed calibration window need not change any flag.
+        variant = dict(cfg, calibration=cfg["calibration"].replace("01-03", "01-04"))
+        digest = self.act("reconcile", **variant, lab="preview")["digest"]
+        alternate = self.act("reconcile", **variant, lab="download", approve_lab=True, lab_digest=digest)["raw"].encode()
+        self.assertNotEqual(packet, alternate)
+        for original in (packet, alternate):
+            match = check_brief(*records[-1], original, sha(original), approved=True, comparison=records[0])
+            self.assertTrue(match["replayed"])
+            self.assertFalse(match["origin_verified"])
         for fields in ([], ["rows_differ"]*2, ["file"], [None]):
             with self.assertRaisesRegex(Problem, "brief_fields"):
                 self.act("reconcile", **cfg, lab="preview", brief_fields=fields)

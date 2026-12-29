@@ -329,3 +329,8 @@ input[type=file]::file-selector-button{cursor:pointer;border:0;background:var(--
 #tree-result ul ul ul ul ul article:before{display:none}
 #tree-result pre{white-space:pre-wrap;overflow-wrap:anywhere}
 #tree-result .tree-warning{color:var(--amber-deep);background:var(--amber-bg);padding:2px 6px;border-radius:4px}
+
+#brief-inventory{table-layout:fixed;margin:12px 0}
+#brief-inventory th,#brief-inventory td{min-width:0;padding:8px;overflow-wrap:anywhere}
+#brief-inventory th:first-child{width:36%}
+@media(max-width:520px){#brief-inventory th,#brief-inventory td{padding:4px}}

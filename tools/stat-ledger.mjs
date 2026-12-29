@@ -91,9 +91,9 @@ finally:
     assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS fork, missing, conflicting, retry, partial and full replay, retained files');return;
   }
-  if(incoming.length===5&&incoming[2]==='brief'){
+  if(incoming.length===7&&incoming[2]==='brief'){
     await restart(true);await tab('audit');
-    const [brief,anchor,,full,digest]=incoming,before=await readFile(db);
+    const [brief,anchor,,full,digest,second,secondHash]=incoming,before=await readFile(db);
     const open=async()=>{
       await act('open-brief');await attach([brief],'[name=brief]');await type('[name=digest]',anchor);
     };
@@ -103,6 +103,19 @@ finally:
     assert.match(await text('#brief-scope'),/未披露/);await close();
     const wrong=join(folder,'wrong.json'),body=(await readFile(brief,'utf8')).replace('true','false');
     await writeFile(wrong,body);
+    const compare=async(path,hash)=>{
+      await attach([path],'[name=second]');await type('[name=secondHash]',hash);
+    };
+    await open();await compare(second,anchor);await send();
+    await until(async()=>/记录 B/.test(await text('#dialog-error')),'second digest mismatch');
+    await type('[name=secondHash]',secondHash);await send();await find('#brief-inventory');
+    assert.match(await text('#brief-scope'),/新增披露 · 1/);
+    assert.match(await text('#brief-inventory'),/重复披露/);
+    await screenshot('recipient-inventory');await viewport(390,800);
+    assert.ok(await expression('document.querySelector(".dialog-content").scrollWidth<=document.querySelector(".dialog-content").clientWidth'));
+    await close();await viewport(1440,1000);
+    await open();await compare(wrong,createHash('sha256').update(body).digest('hex'));await send();
+    await find('#brief-inventory');assert.match(await text('#brief-inventory'),/回答不同/);await close();
     await open();await attach([full],'[name=package]');await type('[name=packageHash]',digest);
     await click('[name=originals]');await click('[name=approve]');
     await attach([wrong],'[name=brief]');
@@ -112,6 +125,8 @@ finally:
     await click('[name=originals]');await send();
     await until(async()=>/复算结果与精简记录不一致/.test(await text('#dialog-error')),'contradiction');
     await attach([brief],'[name=brief]');await type('[name=digest]',anchor);
+    await click('[name=originals]');await compare(second,secondHash);
+    assert.equal(await expression('document.querySelector("[name=originals]").checked'),false);
     await click('[name=originals]');await send();await find('#brief-status');
     assert.match(await text('#brief-status'),/披露项一致/);
     assert.match(await text('.dialog-content'),/当前撤回状态未知/);
@@ -376,15 +391,17 @@ finally:
       assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
     assert.match(Buffer.from(doc.originals[0],'base64').toString(),/synthetic-path/);
     if(process.env.VERID_IMPACT==='brief'){
-      const briefPreview=async()=>{
+      const briefPreview=async(second=false)=>{
         await prepare('prepare-brief');
         await attach([cal],'[name=calibration]');
         await click('[name=approve]');await confirm();
         await until(async()=>/至少选择/.test(await text('#dialog-error')),'no automatic flags');
-        await click('[name=rows_differ]');await click('[name=calibration_warning]');
+        await click('[name=rows_differ]');await click(second?'[name=statistic_differs]':'[name=calibration_warning]');
         assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
         await click('[name=approve]');await confirm();await find('#brief-json');
-        assert.equal(await text('#brief-json'),'{"flags":{"calibration_warning":true,"rows_differ":true},"format":"verid-measurement-brief/1"}');
+        assert.equal(await text('#brief-json'),second?
+          '{"flags":{"rows_differ":true,"statistic_differs":true},"format":"verid-measurement-brief/1"}':
+          '{"flags":{"calibration_warning":true,"rows_differ":true},"format":"verid-measurement-brief/1"}');
       };
       await briefPreview();await close();
       assert.deepEqual(await readdir(downloads),['verid-measurement.json']);
@@ -396,13 +413,19 @@ finally:
       assert.deepEqual(await readFile(db),frozen);
       const args=['check-brief',brief,'--expect-sha256',anchor,'--approve'];
       assert.equal(command(...args).replayed,false);
+      await briefPreview(true);
+      const nextName=await text('#brief-name'),nextHash=await text('#brief-digest');
+      await click('[name=approve]');await confirm();await completedDownload(nextName);
+      const second=join(downloads,nextName);
+      assert.equal(createHash('sha256').update(await readFile(second)).digest('hex'),nextHash);
+      assert.deepEqual(command(...args,'--compare-brief',second,nextHash).scope.added,['statistic_differs']);
       await inspect(5);await toggle('withdrawn after brief');
       const result=command(...args,'--package',file,'--package-sha256',digest,'--approve-originals');
       assert.equal(result.replayed,true);assert.equal(result.current_status,'unknown');
       assert.equal(await readFile(file,'utf8'),raw);assert.equal(await readFile(brief,'utf8'),shown);
       assert.equal(await readFile(cal,'utf8'),csv);
       for(const [i,path] of [left,right].entries())assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
-      out.push(brief,anchor,'brief',file,digest);
+      out.push(brief,anchor,'brief',file,digest,second,nextHash);
       console.log('PASS minimal preview cancel, exact export, withdrawal, full bytes retained',anchor);return;
     }
     const series=[csv,csv.replace('right,','left,'),csv.split('\n').slice(0,2).join('\n'),

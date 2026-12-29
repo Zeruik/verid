@@ -50,6 +50,7 @@ def parser():
                              help="Allow one HTTPS request to the project's public GitHub release API")
         if name == "check-brief":
             sub.add_argument("brief", type=Path)
+            sub.add_argument("--compare-brief", nargs=2, metavar=("FILE", "SHA256"))
             sub.add_argument("--expect-sha256", required=True)
             sub.add_argument("--approve", action="store_true", required=True)
             sub.add_argument("--package", type=Path)
@@ -193,12 +194,18 @@ def execute(args):
         from .measurement import BRIEF_LIMIT, LIMIT, check_brief
         raw = read_regular(args.brief, BRIEF_LIMIT)
         digest = args.expect_sha256.lower()
-        result = check_brief(raw, digest)
+        comparison = None
+        if args.compare_brief:
+            name, other = args.compare_brief
+            comparison = (read_regular(Path(name), BRIEF_LIMIT), other.lower())
+        result = check_brief(raw, digest, comparison=comparison)
         if args.package or args.package_sha256 is not None or args.approve_originals:
             if not (args.package and args.package_sha256 and args.approve_originals):
                 raise Problem("consent_required", 403)
+            if result["scope"]["conflicts"]:
+                raise Problem("brief_conflict")
             return check_brief(raw, digest, read_regular(args.package, LIMIT), args.package_sha256.lower(),
-                               approved=True)
+                               approved=True, comparison=comparison)
         return result
     if args.command == "check-tree":
         from .measurement import LINK_LIMIT, LIMIT, check_tree

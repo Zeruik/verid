@@ -111,11 +111,13 @@ async function operate(action,el){
     show(t('核对精简记录','Check minimal record'),`
       <label>${t('精简记录','Minimal record')} JSON<input type="file" required name="brief" accept=".json"></label>
       <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
+      <label>${t('可选记录 B · 比较重复披露','Optional record B · compare disclosures')}<input type="file" name="second" accept=".json"></label>
+      <label>B · SHA-256<input name="secondHash" maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
       <p>${t('仅有记录时只核对格式与独立摘要。可另选获授权的未加密完整测量包，核对所选结果是否相符。','Record alone checks format and a separate digest. Optionally replay a separately authorized unencrypted package to compare disclosed flags.')}</p>
       <label>${t('可选完整包','Optional full package')}<input type="file" name="package" accept=".json"></label>
       <label>${t('完整包独立摘要','Separate package SHA-256')}<input name="packageHash" maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
       <label class="agree"><input type="checkbox" name="originals">${t('有权在本机复算完整合成原件、未选列和校准','Authorize local replay of full synthetic originals, unused columns and calibration')}</label>
-      <label class="agree"><input type="checkbox" required name="approve">${t('批准本机核对精简记录','Approve local record inspection')}</label>`,
+      <label class="agree"><input type="checkbox" required name="approve">${t('批准在本机核对所选精简记录','Approve local inspection of selected records')}</label>`,
       'inspect-brief',t('核对','Check'));return;
   }
   if(action==='open-tree'){
@@ -537,6 +539,26 @@ function briefFields(){
     calibration_warning:t('存在超期或超差校准','A calibration is outside its window or tolerance')
   };
 }
+function recipientScope(result){
+  const {flags:a,second_flags:b,scope:s}=result;
+  const describe=(flags,key)=>!(key in flags)?t('未披露','Withheld'):flags[key]?t('是','Yes'):t('否','No');
+  const mark=k=>s.conflicts.includes(k)?t('回答不同','Disagree'):
+    s.added.includes(k)?t('新增披露','Added'):s.overlap.includes(k)?t('重复披露','Repeated'):
+    k in a?t('仅 A','A only'):t('均未披露','Neither');
+  return `<section id="brief-scope">
+    <h3>${t('可见清单','Disclosure inventory')} · ${s.visible.length} / 3</h3>
+    <p>${t('每份仅含格式和所选判断。依据另行提供的摘要核对字节，摘要来源须自行确认。','Format and selected answers only. Bytes match supplied digests. Confirm their source independently.')}</p>
+    <table id="brief-inventory">
+      <thead><tr><th>${t('问题','Question')}</th><th>A · ${s.sizes[0]} B</th>${b?`<th>B · ${s.sizes[1]} B</th><th>${t('对照','Comparison')}</th>`:''}</tr></thead>
+      <tbody>${Object.entries(briefFields()).map(([k,title])=>`<tr><th scope="row">${title}</th><td>${describe(a,k)}</td>${b?`<td>${describe(b,k)}</td><td>${mark(k)}</td>`:''}</tr>`).join('')}</tbody>
+    </table>
+    ${b?`<p>${s.identical_bytes?t('两份字节相同，不能证明同源。','Identical bytes do not prove common origin.'):t('B 新增披露','Additional flags in B')+' · '+s.added.length}</p>`:''}
+    ${s.conflicts.length?`<p class="warning">${t('两份回答不同，可能来自不同研究或版本。请分开核对，不能合成一个结论。','Answers differ. Versions or studies may differ. Inspect separately without merging conclusions.')}</p>`:''}
+    <p>${t('精简记录不含原件、未选列、隐藏备注、路径、作者、键、行号、精确数值、来源摘要和历史。未披露不等于否。','No originals, extra columns, hidden notes, paths, authors, keys, row numbers, exact values, source hashes or history in the minimal record. Withheld does not mean no.')}</p>
+    <p class="warning">${t('仅 26 种记录。摘要、文件名、重复披露和外部精确统计可能关联研究。无法确认同源、身份、权限或科学真实性。当前撤回状态未知。','Only 26 records are possible. Digests, filenames, repeated disclosures and external statistics may link studies. Origin, identity, rights, validity and current withdrawal are unknown.')}</p>
+  </section>`;
+}
+
 function briefScope(flags){
   return `<section id="brief-scope"><h3>${t('接收者可见范围','Recipient view')}</h3>
     ${Object.entries(briefFields()).map(([key,title])=>`<p>${title} · <strong>${key in flags?(flags[key]?t('是','Yes'):t('否','No')):t('未披露','Withheld')}</strong></p>`).join('')}
@@ -1057,7 +1079,18 @@ async function submit(form){
         if(await digestHex(bytes)!==payload.digest)fail('anchor_mismatch');
         if(!valid())return;
         payload.raw=new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes);
+        if(data.second.name||data.secondHash){
+          if(!data.second.name||!data.secondHash||data.second.size>512)fail('brief_second');
+          const second=await data.second.arrayBuffer();
+          payload.second_digest=data.secondHash.toLowerCase();
+          if(await digestHex(second)!==payload.second_digest)fail('brief_second');
+          if(!valid())return;
+          payload.second=new TextDecoder('utf-8',{ignoreBOM:true}).decode(second);
+        }
+        let result=await api(op,payload);
+        if(!valid())return;
         if(data.package.name||data.packageHash||data.originals){
+          if(result.scope.conflicts.length)fail('brief_conflict');
           if(!data.package.name||!data.packageHash||data.originals!=='on')fail('consent_required');
           if(data.package.size>3145728)fail('lab_limit');
           payload.package_digest=data.packageHash.toLowerCase();
@@ -1066,11 +1099,11 @@ async function submit(form){
           if(!valid())return;
           payload.package=new TextDecoder('utf-8',{ignoreBOM:true}).decode(source);
           payload.approve_lab=true;
+          result=await api(op,payload);
         }
-        const result=await api(op,payload);
         if(valid())show(t('精简记录核对','Minimal record check'),`
           <h3 id="brief-status">${result.replayed?t('另选完整包已复算，披露项一致','Separate package replayed · disclosed flags agree'):t('仅格式与摘要相符，未复算','Format and digest only · no replay')}</h3>
-          ${briefScope(result.flags)}<p>${t('当前撤回状态未知。','Current withdrawal status unknown.')}</p>`);
+          ${recipientScope(result)}`,'','',true);
         return;
       }
       if(op==='save-brief'){

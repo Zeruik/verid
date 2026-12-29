@@ -415,9 +415,15 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
             raise Problem("brief_invalid")
         if package is not None and (type(package) is not str or not package.isascii()):
             raise Problem("lab_invalid")
+        comparison = None
+        if "second" in data or "second_digest" in data:
+            other = data.get("second")
+            if type(other) is not str or not other.isascii():
+                raise Problem("brief_invalid")
+            comparison = (other.encode("ascii"), data.get("second_digest"))
         return check_brief(raw.encode("ascii"), data.get("digest"),
                            package.encode("ascii") if package is not None else None,
-                           data.get("package_digest"), approved=data.get("approve_lab"))
+                           data.get("package_digest"), approved=data.get("approve_lab"), comparison=comparison)
     if op == "inspect-tree":
         from .measurement import check_tree, LIMIT, LINK_LIMIT
         if data.get("approve_link") is not True:

@@ -464,7 +464,7 @@ def brief_export(summary, mapping, data):
     return receipt
 
 
-def check_brief(raw, digest, package=None, package_digest=None, *, approved=False):
+def check_brief(raw, digest, package=None, package_digest=None, *, approved=False, comparison=None):
     if not 0 < len(raw) <= BRIEF_LIMIT:
         raise Problem("brief_invalid")
     if sha(raw) != digest:
@@ -481,11 +481,26 @@ def check_brief(raw, digest, package=None, package_digest=None, *, approved=Fals
         raise Problem("brief_invalid")
     result = dict(flags=flags, replayed=False, current_status="unknown", origin_verified=False,
                   permission_verified=False, anonymous=False)
+    records = [(raw, flags)]
+    if comparison is not None:
+        other = check_brief(*comparison)
+        records.append((comparison[0], other["flags"]))
+        result["second_flags"] = other["flags"]
+    a = set(flags)
+    b = set(result.get("second_flags", {}))
+    conflicts = sorted(k for k in a & b if flags[k] != result["second_flags"][k])
+    result["scope"] = dict(visible=sorted(a | b), withheld=sorted(BRIEF_FIELDS - a - b),
+                           added=sorted(b - a), overlap=sorted(a & b), conflicts=conflicts,
+                           identical_bytes=comparison is not None and raw == comparison[0],
+                           sizes=[len(blob) for blob, _ in records], common_origin_verified=False,
+                           digest_source_verified=False, originals_in_record=False)
     if package is not None or package_digest is not None:
         if approved is not True or package is None or package_digest is None:
             raise Problem("consent_required", 403)
+        if conflicts:
+            raise Problem("brief_conflict")
         full = verify_lab(package, package_digest, approved=True)
-        if selected_flags(full, full["review"]["mapping"], list(flags)) != raw:
+        if any(selected_flags(full, full["review"]["mapping"], list(keys)) != blob for blob, keys in records):
             raise Problem("brief_mismatch")
         result["replayed"] = True
     return result

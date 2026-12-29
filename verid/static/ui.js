@@ -128,6 +128,8 @@ export function errorMessage(code){
     link_version:t('不支持此关系或测量包版本。','Unsupported link or measurement version.'),
     link_parent:t('父包摘要不符，请核对旧文件及顺序。','Parent digest mismatch. Check the prior file and order.'),
     link_child:t('新包摘要不符，请核对新文件及顺序。','Child digest mismatch. Check the newer file and order.'),
+    brief_second:t('请核对记录 B 和独立摘要。','Check record B and its separate digest.'),
+    brief_conflict:t('两份记录回答不同，未读取完整包。请分别核对。','Answers differ. Package not opened. Check each separately.'),
     brief_invalid:t('精简记录格式或字段不符。','Invalid minimal record or fields.'),
     brief_fields:t('请至少选择一个允许披露的问题。','Select at least one question to disclose.'),
     brief_mismatch:t('完整包复算结果与精简记录不一致，请核对版本和来源。','Replay conflicts with this record. Check version and origin.'),

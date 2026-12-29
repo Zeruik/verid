@@ -358,3 +358,23 @@ python launch.py check-brief brief.json --expect-sha256 BRIEF_HASH --approve --p
 The record contains only a format marker and selected booleans. No original bytes, metadata, source hashes, identifiers, keys, rows, values, units, dates, history or local paths. No anonymous or encrypted mode. Only 26 possible records exist. Treat the digest as sensitive too. Multiple exports can expose more in combination. Private v1 packages retain all original content, including unused columns and embedded paths. No automatic sharing. The 0.1.14 reader understands the full package only.
 
 记录只含格式标记及所选布尔值，不带原件、元数据、来源摘要、标识、键、行、数值、单位、日期、历史或本地路径。仅 26 种组合，摘要同样敏感，多次披露可以拼接。两种文件均未加密，不保证匿名。完整包可提取全部未选列和嵌入路径，不自动共享。0.1.14 可逐包复算原有完整包，无法读取精简记录。
+
+## Recipient inventory · 接收者可见清单（development / 开发中）
+
+In **Check minimal record**, choose A and optionally B. Obtain each expected SHA-256 through an independently trusted channel. Approve local inspection. Read each question across both columns. A blank disclosure (withheld) tells you nothing about the answer. Disagreements may reflect different studies or revisions. Check them separately. Even all three matching answers cannot identify a report. Two different calibration windows can yield identical flags.
+
+在“核对精简记录”中选择 A 和可选的 B，分别填入经独立可信渠道取得的 SHA-256，再批准本地核对。按行查看两份回答。未披露不能推断为否。回答不同可能涉及不同研究或版本，请分别核对。即使三项完全相符，也不能识别具体报告，例如调整校准有效期后全部判断都可能保持不变。
+
+Replace SHA_A, SHA_B and SHA_P with actual digests. Omit `--compare-brief B.json SHA_B` for one record. The first command needs only Python and a trusted copy of the checker. It reports conflicts in JSON even on successful inspection. The last command requires separate authorization for every original in P. It refuses conflicting records and requires all disclosed answers to match the replay.
+
+将 SHA_A、SHA_B、SHA_P 换成实际摘要。仅查一份时去掉 `--compare-brief B.json SHA_B`。首条只需 Python 和可信来源的检查脚本。成功读入后仍要检查 JSON 的 conflicts 字段。末条要求有权使用 P 内全部原件，回答互相冲突时拒绝合并复算，每一项都必须与实际复算相符。
+
+```sh
+python -I -S -B tools/check-brief.py A.json --expect-sha256 SHA_A --approve --compare-brief B.json SHA_B
+python -I -B launch.py check-brief A.json --expect-sha256 SHA_A --approve --compare-brief B.json SHA_B
+python -I -B launch.py check-brief A.json --expect-sha256 SHA_A --approve --compare-brief B.json SHA_B --package P.json --package-sha256 SHA_P --approve-originals
+```
+
+Keep console output, filenames and digests private. A supplied digest checks bytes only. Its source, current permission, scientific validity and shared origin remain unverified. File replacement clears approval in the UI. Withdrawal cannot recall downloads. No automatic transmission. Device encryption protects offline storage only while locked. For transfer consider a separately managed, vetted recipient-encrypted container. Verid implements neither protection and both JSON formats are plaintext.
+
+终端结果、文件名、摘要与外部精确统计均可能关联研究。所给摘要仅核对字节，来源、当前权限、科学真实性及是否同源均未证实。换文件后需重新勾选。撤回不能召回既有下载。程序不自动发送。设备加密仅在锁定时保护离线存储，传递时可独立评估由接收方管理、经过审查的加密容器。Verid 未实现这些保护，两种 JSON 都是明文。
