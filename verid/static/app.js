@@ -280,6 +280,8 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
     if(!el.isConnected||ui.state.revision!==revision||$('#modal').open)return;
     show(t('换版影响试算','Source change impact'),`
       <p>Z${id} · ${t('锁定原件','Pinned original')} F${s.file} · v${item(ui.state.files,s.file).version}</p>
+      <p id="impact-method">C${s.packet.projection.scope.column} · ${h(header[s.packet.projection.scope.column-1])} · ${h(statistics()[s.packet.result.recipe])} · ${h(s.packet.result.unit_power===2?statUnit(unit):unit)}</p>
+      <p>${t('请核对两版记录的测量单位和键的含义。锁定文件单位','Check both units and key definitions. Pinned file unit')} · ${h(item(ui.state.files,s.file).unit)}</p>
       <label>${t('只读对照版本（不切换活动文件）','Compare without switching active file')}
         <select autofocus name="target">${choices.map(x=>`<option value="${x.id}" ${x.id===selected.id?'selected':''}>F${x.id} · v${x.version} · ${h(x.unit)} ${x.id===f.id?t('（活动）','(active)'):''}</option>`).join('')}</select></label>
       <p>${t('全库完整性核验后，仅重解析本研究选定的两个合成原件。按相同列位置和唯一表头比较，新增行计入试算。未改变声明或分享数据。','Check ledger integrity, then reparse only the two synthetic originals in this study. Compare the same column position and unique header, including additional rows. No edits or sharing.')}</p>
@@ -1050,7 +1052,7 @@ function cohortDetails(r){
     ${t('请核对原列。未补零、删行或计算子集。','Check the source column. No imputation, row removal or subset calculation.')}</p>`;
   if(!c)return sources;
   if(c.reason)return sources+`<p class="warning">${c.reason==='sample'?t('共同键不足两行，无法拆解样本方差。','Sample variance needs two shared keys.'):t('没有共同键，无法拆解差值。','No shared keys. Breakdown unavailable.')}</p>`;
-  const unit=h(r.unit)+(r.recipe==='arithmetic-mean/exact-1'?'':'²');
+  const unit=h(r.recipe==='arithmetic-mean/exact-1'?r.unit:statUnit(r.unit));
   return sources+`<section class="cohort">
     <h3>${t('全表差值拆解','Full-table difference')} · ${unit}</h3>
     ${r.delta==='0'&&[c.remove,c.paired,c.add].some(v=>v!=='0')?`<p class="warning">${t('总差为零，但各项变化相互抵消。','Nonzero changes offset each other in the total.')}</p>`:''}
@@ -1096,6 +1098,43 @@ async function digestHex(bytes){
   return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
 }
 
+function impactScope(doc,received){
+  // Only validate the reported scope here. The isolated replay still checks both originals.
+  const {column,key_column:key,recipe,unit,original,trial,mapping:m,sources}=doc;
+  const col=x=>Number.isSafeInteger(x)&&x>=1&&x<=1024;
+  const sample=recipe==='sample-variance/exact-1';
+  const validMeasure=x=>x&&Number.isSafeInteger(x.n)&&x.n>(sample?1:0)&&x.n<=256&&x.divisor===x.n-Number(sample);
+  if(!col(column)||!Object.hasOwn(statistics(),recipe)||typeof recipe!=='string'||
+     !['1','%','ms','s','mm','cm','m','g','kg','count'].includes(unit)||
+     sources.some(s=>s.kind!==sources[0].kind||!['unknown',unit].includes(s.unit))||
+     !validMeasure(original)||!validMeasure(trial))fail('invalid_slice');
+  let rows=t('仅按位置，样本对应关系未知。','Positions only. Sample correspondence is unknown.');
+  if(key!==null){
+    if(!col(key)||key===column||!m||m.reason!==null||![m.pairs,m.removed,m.added].every(Array.isArray)||
+       m.pairs.some(p=>!Array.isArray(p)||p.length!==2))fail('invalid_slice');
+    for(const [side,n,extra] of [[0,original.n,m.removed],[1,trial.n,m.added]]){
+      const all=[...extra,...m.pairs.map(p=>p[side])];
+      if(all.length!==n||new Set(all).size!==n||all.some(i=>!Number.isSafeInteger(i)||i<2||i>n+1))fail('invalid_slice');
+    }
+    const enough=m.pairs.length>=(sample?2:1);
+    rows=`${t('键','Key')} C${key} · ${t('共同','Shared')} ${m.pairs.length} · ${t('旧版独有','Original only')} ${m.removed.length} · ${t('新版独有','Comparison only')} ${m.added.length}
+      <details><summary>${t('核对表格行号','Check table rows')}</summary>
+      <p>${t('原件 → 对照','Original → comparison')} · ${m.pairs.map(([i,j])=>i+'→'+j).join(', ')||'—'}</p>
+      <p>${t('移除','Removed')} · ${m.removed.join(', ')||'—'} · ${t('新增','Added')} · ${m.added.join(', ')||'—'}</p></details>
+      <p>${enough?t('六种顺序需用两份原件重建。分项不代表独立因果。','Six orders require both originals. Terms do not establish independent causes.'):
+        t('共同键不足，不能拆解。仅比较全表。','Insufficient shared keys. Full tables only.')}</p>`;
+  }else if(m!==null)fail('invalid_slice');
+  const assumed=sources.some(s=>s.unit==='unknown');
+  return `<section class="impact-scope">
+    <h3>${received?t('报告所列范围，尚未验证','Reported scope, not yet verified'):t('本次保存范围','Scope of this download')}</h3>
+    <p>C${column} · ${h(statistics()[recipe])} · ${h(recipe==='arithmetic-mean/exact-1'?unit:statUnit(unit))}</p>
+    ${[original,trial].map((x,i)=>`<p>v${sources[i].version} · ${h(sources[i].unit)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor}</p>`).join('')}
+    ${rows}
+    <p class="warning">${assumed?t('单位未知，复算沿用报告假设','Unknown unit. Replay assumes the reported unit')+' '+h(unit)+'。 ':''}
+    ${t('请对照记录核实键的含义与单位。键值一致不证明样本身份。','Check key meaning and units against your records. Matching keys cannot prove identity.')}</p>
+  </section>`;
+}
+
 async function previewImpact(form,data){
   const ticket={};
   approvedPreviews.set(form,ticket);
@@ -1115,6 +1154,7 @@ async function previewImpact(form,data){
          typeof s.sha256!=='string'||!/^[0-9a-f]{64}$/.test(s.sha256))||
        (!cross&&doc.sources[0].version===doc.sources[1].version))fail('invalid_slice');
     if(cross&&(!Array.isArray(doc.claims)||doc.claims.length!==2||!doc.conversion))fail('invalid_slice');
+    if(!cross)reason=t('报告范围不一致，请检查列号、单位、分母及配对行号。未读取原件。','Inconsistent report scope. Check columns, units, divisors and row mapping. No originals read.');
     const inputs=doc.sources.map((s,i)=>`<label>${i+1} · ${i?t('对照原件','Comparison original'):t('锁定原件','Pinned original')} · v${s.version} · ${s.kind.toUpperCase()}
       <span class="hash">SHA-256<code>${s.sha256}</code></span>
       <input type="file" name="${i?'secondSource':'firstSource'}" required accept=".${s.kind}"></label>`).join('');
@@ -1126,6 +1166,7 @@ async function previewImpact(form,data){
         <label class="agree"><input required type="checkbox" name="cross">
         ${t('批准按上述字段和键复算两条声明','Approve both claims with these fields and keys')}
         ${doc.conversion.method?` · ${h(doc.conversion.source)} → ${h(doc.conversion.target)} · ${t('行值','Rows')} × ${h(doc.conversion.row_factor)} · ${t('统计量','Statistic')} × ${h(doc.conversion.statistic_factor)}`:''}</label>`:''}
+      ${cross?'':impactScope(doc,true)}
       ${inputs}
       <p>${t('两份原件摘要都相符后才交给本机解析器。不会写入研究或对外发送。','Both files must match before local parsing. No study writes or external transfer.')}</p>
       <label class="agree"><input required type="checkbox" name="consent">${t('我有权使用这两份合成原件，批准本次本地复算','I have permission for both synthetic originals and approve this local calculation')}</label>`,
@@ -1166,7 +1207,7 @@ async function inspectImpact(form,data){
     show(t('离线复算结果','Offline calculation'),`<section id="verified-impact">
       <p>${t('报告与两份原件摘要相符。统计和行号差异已复现。','Report and both original digests match. Statistics and row differences reproduced.')}</p>
       <p id="offline-status" class="warning">${t('当前状态未知。来源库可能已换版或撤销声明，撤销无法召回已下载的报告。引用前请向提供者核对。','Current status unknown. The source may have changed or the claim may have been withdrawn. Withdrawal cannot recall downloads. Ask the provider before citing.')}</p>
-      <p>C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.recipe==='arithmetic-mean/exact-1'?'':'²'}</p>
+      <p>C${r.column} · ${h(r.recipe)} · ${h(r.recipe==='arithmetic-mean/exact-1'?r.unit:statUnit(r.unit))}</p>
       <h3>${t('声明值','Claim')} ${h(r.stated)} · Δ = ${h(r.delta)}</h3>
       <p>${t('锁定原件','Pinned original')} · ${line(r.original,0)}</p>
       <p>${t('对照原件','Comparison original')} · ${line(r.trial,1)}</p>
@@ -1431,6 +1472,7 @@ async function submit(form){
       }
       show(t('核对差异报告','Review comparison report'),`
         <h3 id="preview-claim">Z${result.stat} · C${result.column} · ${h(statistics()[result.recipe])} · Δ = ${h(result.delta)}</h3>
+        ${impactScope(JSON.parse(result.review),false)}
         <p>${t('仅含这一条声明。其他同源声明及其冲突或缺失未包含。','One claim only. Other claims, conflicts and missing values are outside this report.')}</p>
         <p>${t('包含精确统计、声明、配对行号、版本、单位和原件摘要，仍可关联。排除原件、键值、表头、路径和批注。仅保存到本机，撤销无法召回副本。','Exact statistics, claim, paired positions, versions, units and source hashes can be linked. No originals, key values, headers, paths or notes. Download locally only. Withdrawal cannot recall copies.')}</p>
         <p>${t('分开保管摘要。离线复验需另行授权两份合成原件。','Keep this digest separately. Offline verification requires both independently authorized synthetic originals.')}</p>
@@ -1480,7 +1522,7 @@ async function submit(form){
       const line=x=>`${h(x.value)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor} · ${statusLabel(x.verdict)}`;
       if(r.format==='verid-shared-impact/1')return sharedResults(r,why,line,request);
       show(t('换版影响试算','Source change impact'),`<section id="impact-result">
-        <p>S${r.study} · Z${r.stat} · C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.power===2?'²':''}</p>
+        <p>S${r.study} · Z${r.stat} · C${r.column} · ${h(r.recipe)} · ${h(r.power===2?statUnit(r.unit):r.unit)}</p>
         <h3>${t('声明值','Claim')} ${h(r.stated)} · ${r.withdrawn?t('已撤销，仍保留历史','Withdrawn, history retained'):t('未撤销','Not withdrawn')}</h3>
         <p>F${r.pinned} v${r.versions[0]} · ${t('原件','Original')} · ${line(r.original)}</p>
         <p>F${r.current} v${r.versions[1]} · ${t('对照文件单位','Comparison file unit')} ${h(r.current_unit)}</p>

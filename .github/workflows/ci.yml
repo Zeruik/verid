@@ -74,6 +74,31 @@ jobs:
           VERID_IMPACT=brief VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           VERID_IMPACT=branches VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           VERID_IMPACT=timeline VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
+      - name: Installed report and attempt review on virtual X11
+        if: matrix.os == 'ubuntu-24.04'
+        timeout-minutes: 4
+        shell: bash
+        env:
+          VERID_HEADED: '1'
+          XDG_SESSION_TYPE: x11
+        run: |
+          set -euo pipefail
+          export XDG_DATA_HOME="$PWD/.work/column-data"
+          export XDG_STATE_HOME="$PWD/.work/column-state"
+          export XDG_CONFIG_HOME="$PWD/.work/column-config"
+          export VERID_BROWSER="$(command -v google-chrome)"
+          export VERID_PYTHON="$(command -v python)"
+          launcher=$(find "$XDG_DATA_HOME/verid" -name launch.py -type f)
+          test -f "$launcher"
+          test -f "$(dirname "$launcher")/docs/REVIEW-WALKTHROUGH.md"
+          export VERID_LAUNCHER="$launcher"
+          VERID_IMPACT=cohort xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
+          # Reuse this job's single synthetic attempt probe. Never rerun a worker from a log.
+          attempts=(.work/attempt-*/results.json)
+          test "${#attempts[@]}" = 1
+          test -f "${attempts[0]}"
+          attempt=$(basename "$(dirname "${attempts[0]}")")
+          xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/attempt-review.mjs "$attempt"
           python -I -B "$XDG_DATA_HOME/verid/install.py" uninstall
 
   linux-arm64:

@@ -191,7 +191,24 @@ finally:
     };
     await altered('future',doc=>doc.format='verid-impact-review/99');await refuse(/版本不受支持/);
     assert.equal(await expression('!!document.querySelector("[name=firstSource]")'),false);
+    if(process.env.VERID_IMPACT==='cohort'){
+      for(const [key,change] of [
+        ['bad-divisor',d=>d.trial.divisor=0],
+        ['wrong-key',d=>d.key_column=d.column],
+        ['double-row',d=>d.mapping.added[0]=d.mapping.pairs[0][1]],
+        ['wrong-unit',d=>d.sources[1].unit='ms']
+      ]){
+        await altered(key,change);await refuse(/报告范围不一致/);
+        assert.equal(await expression('!!document.querySelector("[name=firstSource]")'),false);
+        assert.equal(apiCount(),count);
+      }
+    }
     await loadReport(report,digest);await find('#report-scope');
+    if(process.env.VERID_IMPACT==='cohort'){
+      await click('.impact-scope summary');
+      assert.match(await text('.impact-scope'),/尚未验证[\s\S]*总体方差[\s\S]*分母 3[\s\S]*共同 2[\s\S]*2→3, 4→2[\s\S]*单位未知/);
+      assert.equal(apiCount(),count);await screenshot('before-originals');
+    }
     assert.match(await text('dialog'),cross?/尚未复算[\s\S]*ms → s[\s\S]*v1[\s\S]*v1/:/尚未复算[\s\S]*v1[\s\S]*v2/);
     if(cross)await click('[name=cross]');
     await attach([original],'[name=firstSource]');await attach([original],'[name=secondSource]');
@@ -795,7 +812,8 @@ finally:
       await click('[name=assume]');await click('[name=consent]');await confirm();await find('#impact-result');
     };
     if(cohort){
-      await act('impact');await click('[name=assume]');await click('[name=consent]');
+      await act('impact');await find('#impact-method');assert.match(await text('#impact-method'),/C2 · length · 总体方差/);
+      await click('[name=assume]');await click('[name=consent]');
       await select('target',0);
       assert.ok(await expression('!document.querySelector("[name=consent]").checked&&!document.querySelector("[name=assume]").checked'));
       await click('[name=consent]');await select('pairKey',1);
@@ -813,6 +831,7 @@ finally:
         assert.match(await text('.order-check > details:last-of-type'),/Δ 7\/3[\s\S]*分母 4[\s\S]*Δ 16[\s\S]*Δ 3[\s\S]*64\/3/);
       }
       await confirm();await find('#impact-json');
+      if(cohort)assert.match(await text('.impact-scope'),/本次保存范围[\s\S]*共同 2 · 旧版独有 1 · 新版独有 1/);
     };
     await preview();await click('[name=approve]');await close();
     assert.deepEqual(await readdir(downloads),[]);

@@ -4,6 +4,8 @@
 
 # Verid 0.1.15
 
+**Development branch** · [Reproduce a table comparison and audit interrupted verification](docs/REVIEW-WALKTHROUGH.md). Six-order review and attempt logs require this checkout. The published 0.1.15 build predates these features.
+
 [Minimal measurement review](docs/COLUMN.md#minimal-measurement-review) lets you disclose selected flags without embedding originals. Not included in 0.1.14. Even the digest is sensitive.
 
 [Compare one or two minimal disclosures offline](docs/COLUMN.md). Check what another export adds before deciding whether to disclose it. An independent Python checker needs no Verid installation. Full replay requires separate permission and an unencrypted package. Both records and digests may be linkable.
