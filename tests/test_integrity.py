@@ -168,6 +168,98 @@ class Integrity(unittest.TestCase):
                 self.assertEqual(data["replayed"], 0)
         self.assertEqual(verify_bundle(self.raw, replay=True)["replayed"], 1)
 
+    def test_private_attempt_checkpoints(self):
+        from verid.__main__ import execute, parser
+        from verid import analysis
+        source = self.root / "private-study.zip"
+        source.write_bytes(self.raw)
+
+        def invoke(name, digest=sha(self.raw)):
+            args = ["verify", str(source), "--attempt", str(self.root/name), "--receipt", "--replay"]
+            if digest is not None:
+                args += ["--expect-sha256", digest]
+            return execute(parser().parse_args(args))
+
+        def rows(name):
+            raw = (self.root/name).read_bytes()
+            self.assertNotIn(source.name.encode(), raw)
+            self.assertNotIn(str(self.root).encode(), raw)
+            return list(map(json.loads, raw.splitlines()))
+
+        with patch.object(analysis, "run_analysis", side_effect=AssertionError):
+            with self.assertRaisesRegex(Problem, "attempt_digest_required"):
+                invoke("no-anchor.jsonl", None)
+            self.assertFalse((self.root/"no-anchor.jsonl").exists())
+            with self.assertRaisesRegex(Problem, "attempt_path"):
+                invoke(source.name)
+            with self.assertRaisesRegex(Problem, "archive_identity_mismatch"):
+                invoke("wrong.jsonl", "0"*64)
+            original = (self.root/"wrong.jsonl").read_bytes()
+            self.assertEqual(rows("wrong.jsonl")[-1]["observed"], sha(self.raw))
+            with self.assertRaisesRegex(Problem, "attempt_exists"):
+                invoke("wrong.jsonl")
+            self.assertEqual((self.root/"wrong.jsonl").read_bytes(), original)
+            with patch("verid.__main__.os.fsync", side_effect=OSError):
+                with self.assertRaisesRegex(Problem, "attempt_write_failed"):
+                    invoke("no-flush.jsonl")
+        with patch.object(analysis, "run_analysis", side_effect=KeyboardInterrupt) as worker:
+            with self.assertRaises(KeyboardInterrupt):
+                invoke("stop.jsonl")
+            worker.assert_called_once()
+        stopped = rows("stop.jsonl")
+        self.assertEqual(stopped[-1]["status"], "cancelled")
+        self.assertEqual(stopped[-2]["phase"], "replay")
+        result = invoke("new.jsonl")
+        saved = rows("new.jsonl")
+        self.assertEqual(saved[-1]["replayed"], result["replayed_ids"])
+        self.assertEqual(saved[-1]["end"], len(result["receipt"]["steps"]))
+        self.assertEqual(saved[-1]["status"], "ok")
+        self.assertEqual(rows("stop.jsonl"), stopped)
+        self.assertEqual(source.read_bytes(), self.raw)
+
+    def test_attempt_storage_failure_is_not_a_replay_receipt(self):
+        import contextlib
+        from verid.__main__ import main
+        target = self.root / "storage.jsonl"
+        source = self.root / "storage.zip"
+        source.write_bytes(self.raw)
+        err = io.StringIO()
+        with patch("verid.__main__.os.fsync", side_effect=OSError), contextlib.redirect_stderr(err), \
+                patch("verid.__main__.verify_bundle") as verify:
+            rc = main(["verify", str(source), "--attempt", str(target), "--receipt",
+                       "--expect-sha256", sha(self.raw), "--replay"])
+        self.assertEqual(rc, 2)
+        verify.assert_not_called()
+        self.assertEqual(err.getvalue().strip(), "Verid · attempt_write_failed")
+        self.assertNotIn(b'"end":', target.read_bytes())
+
+    def test_attempt_survives_abrupt_exit_before_worker(self):
+        import subprocess
+        import sys
+        source = self.root / "interrupt.zip"
+        source.write_bytes(self.raw)
+        log = self.root / "abrupt.jsonl"
+        script = """
+import os, sys
+sys.path.insert(0, os.getcwd())
+from verid import analysis
+from verid.__main__ import main
+def controlled_stop(*args, **kwargs):
+    os._exit(91)
+analysis.run_analysis = controlled_stop
+raise SystemExit(main())
+"""
+        out = subprocess.run([sys.executable, "-I", "-B", "-c", script, "verify", str(source),
+                              "--attempt", str(log), "--expect-sha256", sha(self.raw), "--replay"],
+                             cwd=Path(__file__).resolve().parents[1], capture_output=True, timeout=90)
+        self.assertEqual(out.returncode, 91)
+        self.assertEqual(out.stdout + out.stderr, b"")
+        lines = list(map(json.loads, log.read_bytes().splitlines()))
+        self.assertEqual(lines[-1]["phase"], "replay")
+        self.assertEqual(lines[-1]["item"], self.state["runs"][0]["id"])
+        self.assertFalse(any("end" in row for row in lines))
+        self.assertEqual(source.read_bytes(), self.raw)
+
     def test_real_process_failure_receipts(self):
         import subprocess
         import sys

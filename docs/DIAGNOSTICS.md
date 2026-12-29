@@ -52,3 +52,40 @@ Run `py -3.12 -I -B -X utf8 tools/replay_probe.py RELEASE_DIR` from the project 
 ### V37 · 0.1.12 candidate
 
 Windows x64 安装副本对 0.1.11 合成归档副本做独占读试验。只读阶段失败，退出 2，archive_access_denied。释放句柄后核对 ZIP 摘要再手动重放事件 14 成功。没有自动重试或原件写入。此受控触发不解决历史原因未知的退出。
+
+## V51 · Interrupted attempts / 中断后的核验记录
+
+Development branch only. The published 0.1.15 binary has no `--attempt` option. Use synthetic evidence in a private directory. Replace SHA with a trusted 64-character SHA-256. Choose a new name per invocation. The first command checks without replay. Run the second only after explicitly approving a fresh replay.
+
+仅限开发分支。已发行 0.1.15 不含此选项。请在私有目录用合成档案，将 SHA 替换为独立取得的 64 位十六进制摘要。每次使用新文件名。第一条不重放，第二条仅在明确批准重新执行后运行。
+
+```sh
+python -I -B launch.py verify sample.zip --expect-sha256 SHA --attempt inspect.jsonl --receipt
+python -I -B launch.py verify sample.zip --expect-sha256 SHA --attempt replay-01.jsonl --receipt --replay
+```
+
+Open **Event history → Open receipt** and select the JSONL file. Optionally compare a ZIP in the browser. A complete line records entry before work starts. The next line gives elapsed milliseconds for the preceding step. Only a newline-terminated end record closes the attempt. A missing end, including a partially written last line, leaves the outcome unknown. The process may still be running. A replay marker alone cannot tell if a worker started or completed. Never assume it is safe to repeat work. Confirm the previous process has stopped and inspect its exit code and separate output streams. Preserve the old file, resolve the cause and verify the trusted digest before choosing another filename. There is no automatic resume or retry. A new attempt starts from the beginning.
+
+进入 **审计历史 → 查看核验回执**，打开 JSONL，可选 ZIP 仅在浏览器内比对。每个阶段开始前记录进入标记，下一行记录上一步用时。只有以换行结束的终止记录才表示本次有结果。若缺失、末行仅写入一部分或进程仍在运行，结果未知。仅有 replay 标记无法证明工作进程是否已启动或完成。确认旧进程已停，核对退出码和双流，保留旧文件，检查摘要及以下原因后再决定是否另存新记录。新尝试从头开始，不自动重试，不跳过已记录的计算。
+
+| Marker | Check / 排查 |
+| --- | --- |
+| read | Verify file access and release an exclusive handle. 文件路径及独占占用，尚未取得实际摘要。 |
+| identity | Compare the claimed and observed digests before trusting a file version. 核对事先摘要和实测摘要，不用错版另算的摘要替代。 |
+| parse / replay | Check ID and error code. Only an explicit timeout supports a timeout diagnosis. 按编号及明确错误区分解析、超时和运行异常。 |
+| attempt_exists | Keep the previous file. Choose another name only after reviewing the earlier attempt. 旧文件未改写，先查原尝试。 |
+| attempt_write_failed | Check storage. Work may already have run even if the final flush failed. 检查存储，同步失败不等于计算失败，不依赖不完整的记录。 |
+
+The optional log is plaintext, unsigned and linkable. It contains digests, local event IDs, version, platform, mode, outcomes and timings. Keep it private. It omits filenames, raw data and child output. Per-step sync adds I/O and may alter timing. It cannot guarantee survival of physical power loss. A missing or damaged header may leave no readable evidence. Only open records from a known source. A successful result does not certify identity, permission or scientific validity.
+
+记录为明文，无签名，可关联，包含摘要、事件编号、版本、平台、模式、状态和耗时。无文件名、原始数据或子进程输出。每阶段同步有额外开销，可能影响时序，未验证断电恢复。头部缺失或损坏时可能无法读回。完整包仍未加密，摘要可关联，撤回无法召回既有副本，复算不能证明身份、权限或科学真实性。
+
+### Historical evidence / 原故障
+
+0.1.0 retained installation metadata and the SHA-256 matched synthetic archive agree on the version. All 14 event numbers, kinds and digests match the retained synthetic database. Creation → files 2–6 → claims 7–11 → requirement 12 → mirror 13 → run 14 completed. The subsequent installed CLI verification exited 2. The 0.1.0 verification path reads the ZIP before any workspace lookup. Its launcher combined both streams into stdout and the original harness reported stderr alone. No contemporaneous worker status, lock trace or stage log was retained. A later successful replay cannot identify the cause.
+
+0.1.0 的安装记录和合成包版本一致。只读比对旧库与归档，事件 1 建研究，2–6 加文件，7–11 录声明，12 加要求，13 加对照，14 完成合成运行。随后安装版独立核验退出 2。旧入口先处理 ZIP，不访问活动研究库。旧启动器合并双流至标准输出，测试只报告标准错误，未保留当时锁、阶段或子进程状态。一次 Windows 开发源码重放成功不证明已修复。
+
+Controlled Windows x64 and Ubuntu WSL x64 source trials used fresh synthetic workspaces. An exclusive database transaction did not block separate archive verification. Exclusive ZIP access on Windows and a missing ZIP on Ubuntu stopped at read. A wrong digest stopped at identity. A test harness exited 91 just before the worker call, leaving no stdout or stderr and an unfinished replay marker for event 14. This was an injected parent exit, not an observed worker crash. Reusing the same log was refused. Reopening the ledger and approving a fresh replay retained the original hashes. These outcomes discriminate potential triggers without reproducing the historical incident.
+
+受控反例仅解释各自触发条件。两端持有合成库排他事务仍能核验独立包。Windows ZIP 独占和 Ubuntu WSL 缺包停在 read，错误摘要停在 identity。测试夹具在调用工作进程前结束父进程，退出 91，双流空，仅留下未结束的 replay 14。未观测到真实子进程崩溃。旧记录拒绝覆盖。重开复核事件头、另行授权重算后，库和 ZIP 摘要不变。

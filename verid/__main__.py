@@ -143,6 +143,8 @@ def parser():
         if name == "export":
             sub.add_argument("--include-originals", action="store_true", required=True)
         if name == "verify":
+            sub.add_argument("--attempt", type=Path, metavar="NEW.jsonl",
+                             help="Save private phase checkpoints to a new file. Requires --expect-sha256.")
             sub.add_argument("--receipt", action="store_true", help="Include local phase timings and safe error codes")
             sub.add_argument("--expect-sha256", help="Require this independently obtained archive digest before parsing")
             mode = sub.add_mutually_exclusive_group()
@@ -187,6 +189,87 @@ def read_regular(source, limit):
             raise Problem("archive_resource_limit") from exc
         raise Problem("archive_read_failed") from exc
     return raw
+
+
+class Attempt(Receipt):
+    """One exclusive, local attempt. Never retry a worker when the sink fails."""
+
+    def __init__(self, stream):
+        super().__init__()
+        self.stream = stream
+        self.failed = False
+
+    def record(self, **fields):
+        data = (json.dumps(fields, separators=(",", ":"), ensure_ascii=True) + "\n").encode("ascii")
+        try:
+            if self.stream.write(data) != len(data):
+                raise OSError
+            os.fsync(self.stream.fileno())
+        except OSError as exc:
+            self.failed = True
+            raise Problem("attempt_write_failed") from exc
+
+    def mark(self, phase, item=None):
+        import time
+        super().mark(phase, item)
+        prior = self.steps[-2]["ms"] if len(self.steps) > 1 else None
+        self.record(step=len(self.steps), phase=phase, item=item, prior_ms=prior,
+                    observed=self.archive if phase == "container" else None)
+        self.started = time.monotonic_ns()
+
+    def complete(self, error=None, result=None):
+        self.finish(error)
+        self.record(end=len(self.steps), status=error or "ok", observed=self.archive,
+                    last_ms=self.steps[-1]["ms"] if self.steps else None,
+                    replayed=result["replayed_ids"] if result is not None else None,
+                    skipped=result["incompatible_ids"] if result is not None else None)
+
+
+def verify_attempt(args):
+    import re
+    digest = args.expect_sha256 or ""
+    if not re.fullmatch("[0-9a-fA-F]{64}", digest):
+        raise Problem("attempt_digest_required")
+    path = args.attempt
+    if path.suffix.lower() != ".jsonl" or path.absolute() == args.source.absolute():
+        raise Problem("attempt_path")
+    if os.name == "nt":
+        reserved = os.path.isreserved(path) if hasattr(os.path, "isreserved") else path.is_reserved()
+        if reserved or ":" in path.name:
+            raise Problem("attempt_path")
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600)
+    except FileExistsError as exc:
+        raise Problem("attempt_exists") from exc
+    except OSError as exc:
+        raise Problem("attempt_create_failed") from exc
+    with os.fdopen(fd, "wb", buffering=0) as stream:
+        trace = args.trace = Attempt(stream)
+        mode = "strict" if args.replay else "compatible" if args.replay_compatible else "inspect"
+        trace.record(format="verid-attempt/1", version=__version__, platform=sys.platform,
+                     python=sys.version.split()[0], expected=digest.lower(), mode=mode)
+        try:
+            result = verify_source(args, trace)
+        except KeyboardInterrupt:
+            trace.complete("cancelled")
+            raise
+        except Problem as exc:
+            if not trace.failed:
+                trace.complete(exc.code)
+            raise
+        trace.complete(result=result)
+        return result
+
+
+def verify_source(args, trace):
+    trace.mark("read")
+    raw = read_regular(args.source, MAX_EXPORT + 2 * 1024 * 1024)
+    result = verify_bundle(raw, replay=args.replay or args.replay_compatible,
+                           compatible=args.replay_compatible, receipt=trace,
+                           expected_sha256=args.expect_sha256)
+    if args.receipt:
+        result["receipt"] = trace.summary()
+    return result
 
 
 def execute(args):
@@ -264,28 +347,23 @@ def execute(args):
     if args.command == "updates":
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)
-    if args.command in ("verify", "check-mean", "check-stat"):
-        trace = args.trace = Receipt()
-        trace.mark("read")
+    if args.command == "verify":
+        if getattr(args, "attempt", None) is not None:
+            return verify_attempt(args)
+        args.trace = Receipt()
+        return verify_source(args, args.trace)
+    if args.command in ("check-mean", "check-stat"):
         from .column import FORMAT, LIMIT, inspect_column
-        limit = LIMIT if args.command != "verify" else MAX_EXPORT + 2 * 1024 * 1024
-        raw = read_regular(args.source, limit)
-        if args.command != "verify":
-            result = inspect_column(raw.decode("ascii"), args.expect_sha256.lower())
-            if args.command == "check-mean" and result["format"] != FORMAT:
-                raise Problem("expected_mean")
-            result["source_checked"] = False
-            if args.source_table is not None:
-                from .column import check_original
-                from .formats import MAX_BYTES
-                check_original(result, args.source_table.suffix.lower(), read_regular(args.source_table, MAX_BYTES))
-                result["source_checked"] = True
-            return result
-        result = verify_bundle(raw, replay=args.replay or args.replay_compatible,
-                               compatible=args.replay_compatible, receipt=trace,
-                               expected_sha256=args.expect_sha256)
-        if args.receipt:
-            result["receipt"] = trace.summary()
+        raw = read_regular(args.source, LIMIT)
+        result = inspect_column(raw.decode("ascii"), args.expect_sha256.lower())
+        if args.command == "check-mean" and result["format"] != FORMAT:
+            raise Problem("expected_mean")
+        result["source_checked"] = False
+        if args.source_table is not None:
+            from .column import check_original
+            from .formats import MAX_BYTES
+            check_original(result, args.source_table.suffix.lower(), read_regular(args.source_table, MAX_BYTES))
+            result["source_checked"] = True
         return result
     path = args.data_dir.absolute() / "verid.sqlite3"
     if args.command == "serve":
@@ -381,7 +459,11 @@ def main(argv=None):
         return 130
     except (Problem, OSError, sqlite3.Error, ValueError, webbrowser.Error) as exc:
         code = exc.code if isinstance(exc, Problem) else type(exc).__name__
-        if getattr(args, "receipt", False) and hasattr(args, "trace"):
+        # A failed diagnostic sink is not a failed research step. In particular,
+        # the last replay may already have returned before its final log flush.
+        if code == "attempt_write_failed":
+            print("Verid · attempt_write_failed", file=sys.stderr)
+        elif getattr(args, "receipt", False) and hasattr(args, "trace"):
             print(json.dumps(args.trace.summary(code), sort_keys=True), file=sys.stderr)
         else:
             print(f"Verid · {code}", file=sys.stderr)

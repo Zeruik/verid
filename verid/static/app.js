@@ -362,8 +362,8 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
     approvedPreviews.set($('#dialog-form'),result);return;
   }
   if(action==='receipt'){
-    show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 输出。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON output from verify --receipt. Local viewing only. No upload, database writes or replay.')}</p>
-      <label>${t('回执','Receipt')} · JSON<input type="file" name="receiptFile" required></label>
+    show(t('查看核验回执','Open receipt'),`<p>${t('选择 verify --receipt 的 JSON 或 --attempt 的 JSONL 记录。仅在浏览器中查看，不上传文件、不写库、不重放。','Choose JSON from verify --receipt or JSONL from --attempt. Local viewing only. No upload, database writes or replay.')}</p>
+      <label>${t('回执','Receipt')} · JSON / JSONL<input type="file" name="receiptFile" required></label>
       <label>${t('可选：核对证据包摘要','Optional archive for digest comparison')} · ZIP<input type="file" name="archiveFile"></label>`,
       'receipt',t('查看','Inspect'));return;
   }
@@ -471,6 +471,60 @@ function outcome(op,r){
     claim:t('声明已添加','Claim added'),select:t('当前版本已切换','Active version changed')
   })[op]||t('已保存','Saved');
 }
+function readAttempt(raw){
+  const lines=raw.split('\n'),tail=lines.pop();
+  const valid=ok=>{if(!ok)throw Error('invalid attempt');};
+  const parse=line=>{
+    const row=JSON.parse(line);
+    valid(row&&typeof row==='object'&&JSON.stringify(row)===line);
+    return row;
+  };
+  const digest=s=>typeof s==='string'&&/^[0-9a-f]{64}$/.test(s);
+  const timing=n=>Number.isSafeInteger(n)&&n>=0;
+  const header=parse(lines.shift());
+  valid(header.format==='verid-attempt/1'&&digest(header.expected)&&
+    ['inspect','compatible','strict'].includes(header.mode)&&
+    [header.version,header.python,header.platform].every(v=>typeof v==='string'&&/^[\w.\-]{1,36}$/.test(v)));
+  const steps=[];
+  let observed=null,end=null;
+  for(const line of lines){
+    const row=parse(line);
+    valid(!end);
+    if('end' in row){
+      valid(row.end===steps.length&&steps.length&&timing(row.last_ms)&&!tail);
+      valid(row.observed===observed||(steps.at(-1).phase==='identity'&&digest(row.observed)));
+      observed=row.observed;
+      if(row.status==='ok'){
+        const replay=steps.filter(s=>s.phase==='replay').map(s=>s.id);
+        valid(observed===header.expected&&steps.some(s=>s.phase==='compatibility')&&
+          JSON.stringify(replay)===JSON.stringify(row.replayed)&&
+          Array.isArray(row.skipped)&&row.skipped.every(n=>Number.isSafeInteger(n)&&n>0)&&
+          (header.mode!=='inspect'||!replay.length)&&(header.mode!=='strict'||!row.skipped.length));
+      }else valid(row.replayed===null&&row.skipped===null);
+      end=row;
+      continue;
+    }
+    valid(row.step===steps.length+1&&row.step<=2048);
+    if(!steps.length)valid(row.phase==='read'&&row.prior_ms===null);
+    else{
+      valid(timing(row.prior_ms));
+      Object.assign(steps.at(-1),{ms:row.prior_ms,status:'ok'});
+    }
+    if(row.phase==='container'){
+      valid(!observed&&row.step===3&&steps.at(-1).phase==='identity'&&row.observed===header.expected);
+      observed=row.observed;
+    }else valid(row.observed===null);
+    valid(row.step<3||observed!==null);
+    const step={phase:row.phase};
+    if(row.item!==null)step.id=row.item;
+    steps.push(step);
+  }
+  if(!steps.length)steps.push({phase:'pending'});
+  const status=end?end.status:'incomplete';
+  Object.assign(steps.at(-1),{ms:end?end.last_ms:null,status});
+  return {format:'verid-check/1',archive_sha256:observed,steps,status,header,end};
+}
+
 async function inspectReceipt(form){
   const phases=new Map([
     ['read',t('读取文件','Read file')],['identity',t('包摘要','Archive digest')],
@@ -483,11 +537,16 @@ async function inspectReceipt(form){
   ]);
   const file=form.elements.receiptFile.files[0],archive=form.elements.archiveFile.files[0];
   if(!file||file.size>512*1024||archive?.size>66*1024*1024)throw Error('limit');
-  const doc=JSON.parse(await file.text()),r=doc.receipt??doc,steps=r.steps;
-  if(r.format!=='verid-check/1'||!Array.isArray(steps)||!steps.length||steps.length>1024||
+  const raw=await file.text(),attempt=raw.startsWith('{"format":"verid-attempt/1",');
+  const doc=attempt?readAttempt(raw):JSON.parse(raw),r=doc.receipt??doc,steps=r.steps;
+  const incomplete=attempt&&!r.end;
+  if(incomplete&&steps.length===1&&steps[0].phase==='pending'){
+    phases.set('pending',t('尚无阶段记录','No phase recorded'));
+  }
+  if(r.format!=='verid-check/1'||!Array.isArray(steps)||!steps.length||steps.length>2048||
      typeof r.status!=='string'||!/^[a-z][a-z0-9_]{0,63}$/.test(r.status)||
      !(r.archive_sha256===null||(typeof r.archive_sha256==='string'&&/^[0-9a-f]{64}$/.test(r.archive_sha256)))||
-     steps.some((s,i)=>!phases.has(s.phase)||!Number.isSafeInteger(s.ms)||s.ms<0||
+     steps.some((s,i)=>!phases.has(s.phase)||(!(incomplete&&i===steps.length-1)&&(!Number.isSafeInteger(s.ms)||s.ms<0))||
        ('id' in s&&(!Number.isSafeInteger(s.id)||s.id<1))||s.status!==(i===steps.length-1?r.status:'ok')))throw Error('invalid');
   const last=steps.at(-1),label=s=>phases.get(s.phase)+(s.id?' · #'+s.id:'');
   let match='';
@@ -499,14 +558,26 @@ async function inspectReceipt(form){
       match=hex===r.archive_sha256?t('原包摘要相同','Archive digest matches'):t('原包摘要不符，请重新选择。','Archive digest mismatch. Check your selection.');
     }
   }
-  const title=r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
+  const title=incomplete?t('缺少结束记录，结果未知','Missing final record · outcome unknown'):
+    r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
     r.status==='cancelled'?t('已取消','Cancelled'):t('核验失败','Verification failed');
   show(title,`<p role="status"><strong>${label(last)}</strong> · <code>${h(r.status)}</code></p>
     <p class="warning">${t('外部回执未经认证。仅显示记录的步骤，不能证明研究真实。','Unverified receipt. Only recorded steps are shown. Research validity is not established.')}</p>
+    ${attempt?`<section id="attempt-detail">
+      <p>Verid ${h(r.header.version)} · ${h(r.header.platform)} · Python ${h(r.header.python)} · ${h(r.header.mode)}</p>
+      <p class="hash">${t('事先提供的摘要','Expected digest')}<code>${h(r.header.expected)}</code></p>
+      <p>${r.archive_sha256===null?t('未记录实测摘要，不能认定原包。','No observed digest. Archive identity unknown.'):
+        r.header.expected===r.archive_sha256?t('记录中的两个摘要一致。','Recorded digests agree.'):
+        t('实测摘要与事先提供的摘要不一致，请先核对版本。','Observed and expected digests differ. Check versions first.')}</p>
+      <p>${incomplete?t('最后一项仅表示进入该阶段。任务可能仍在运行。先确认原进程已停止，再核对摘要和已执行步骤，另存新记录。','Last step started, outcome unknown. Check for an active process, verify the digest and review prior work before a new attempt.'):
+        r.status==='ok'?t('已复算事件','Replayed events')+' · '+(r.end.replayed.join(', ')||'—')+' · '+t('跳过','Skipped')+' · '+(r.end.skipped.join(', ')||'—'):
+        t('保留失败记录。按阶段检查文件占用、摘要或运行环境，再决定是否重新授权。','Keep this failure. Check file access, digest or runtime before authorizing another attempt.')}</p>
+      <p>${t('不会自动续跑。重新授权会从头核验，可能重复执行。','No automatic resume. A new approval starts over and may repeat work.')}</p>
+    </section>`:''}
     ${match?`<p class="warning">${match}</p>`:''}
     <div class="hash">SHA-256<code>${h(r.archive_sha256||'—')}</code></div>
     ${btn('receipt',t('重新选择文件','Choose files again'),'','outline')}
-    <ol>${steps.map(s=>`<li>${label(s)} · ${s.ms} ms · ${h(s.status)}</li>`).join('')}</ol>`);
+    <ol>${steps.map(s=>`<li>${label(s)} · ${s.ms===null?'—':s.ms+' ms'} · ${h(s.status)}</li>`).join('')}</ol>`);
 }
 
 function statistics(){
@@ -1414,7 +1485,7 @@ async function submit(form){
     }
     if(op==='receipt'){
       try{await inspectReceipt(form);}
-      catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON ≤ 512 KiB, ZIP ≤ 66 MiB).');}
+      catch{$('#dialog-error').textContent=t('无法读取，请核对回执格式和大小（JSON/JSONL ≤ 512 KiB，ZIP ≤ 66 MiB）。','Check receipt format and file sizes (JSON/JSONL ≤ 512 KiB, ZIP ≤ 66 MiB).');}
       return;
     }
     if(op==='summary'){

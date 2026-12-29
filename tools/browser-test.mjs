@@ -112,6 +112,11 @@ await run(async({until,find,click,press,type,attach,screenshot,viewport,text,exp
   execFileSync(python,[...flags,'-I','-B','-X','utf8','tools/receipt-cases.py',folder],{windowsHide:true,timeout:60000});
   await act('receipt');await attach([join(folder,'cancelled.json')]);await press('Escape',27);await gone(modal);
   await act('receipt');
+  await attach([join(folder,'incomplete.jsonl')]);
+  await click('#confirm');await find('#attempt-detail');
+  assert.match(await text(modal),/outcome unknown/);
+  assert.match(await text('dialog [role=status]'),/Isolated parsing · #2 · incomplete/);
+  await act('receipt',modal);
   for(const [code,stage] of [['archive_resource_limit','Read file'],['archive_identity_mismatch','Archive digest'],
     ['bundle_invalid','ZIP structure'],['cancelled','Isolated parsing · #2'],
     ['parser_unavailable','Isolated parsing · #2'],['parser_timeout','Isolated parsing · #2']]){

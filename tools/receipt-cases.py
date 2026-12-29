@@ -27,6 +27,8 @@ runner = subprocess.run
 def check(code, phase, target=source, expected=digest):
     out, err = io.StringIO(), io.StringIO()
     args = ["verify", str(target), "--receipt", "--expect-sha256", expected]
+    if code == "cancelled":
+        args.extend(["--attempt", str(folder / "cancelled.jsonl")])
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         rc = main(args)
     assert rc == (130 if code == "cancelled" else 2)
@@ -56,3 +58,6 @@ with patch("verid.analysis.run_analysis", side_effect=AssertionError) as analysi
             assert parser.call_count == 1
     analysis.assert_not_called()
 assert source.read_bytes() == raw
+records = (folder / "cancelled.jsonl").read_bytes().splitlines(keepends=True)
+assert json.loads(records[-1])["status"] == "cancelled"
+(folder / "incomplete.jsonl").write_bytes(b"".join(records[:-1]) + records[-1][:7])
