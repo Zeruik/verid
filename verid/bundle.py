@@ -19,6 +19,8 @@ from .service import MAX_CLAIMS, MAX_EXPORT, MAX_FILES, MAX_RUNS, source_hash
 from .standards import crate, original, prov
 
 FORMAT = "verid-evidence/1"
+# Previously checked writers for this format. A version match never skips reconstruction.
+PRIOR_WRITERS = tuple(f"0.1.{patch}" for patch in range(10))
 NOTICE = """Verid · TechABJ · zeruik@qq.com
 This package records a local review. It does not grant rights to third-party works.
 For each original see evidence.json, including origin, license label and source.
@@ -211,7 +213,7 @@ def _verify(raw, replay, compatible, trace):
     manifest = json.loads(parts["manifest.json"])
     # Rebuild the exact old footer and crate, never import a renderer from the ZIP.
     producer = manifest["version"]
-    expect(manifest["format"] == FORMAT and producer in ("0.1.0", "0.1.1", "0.1.2", "0.1.3", "0.1.4", "0.1.5", "0.1.6", "0.1.7", "0.1.8", __version__), "bundle_version")
+    expect(manifest["format"] == FORMAT and producer in (*PRIOR_WRITERS, __version__), "bundle_version")
     expect(set(manifest["files"]) == set(parts) - {"manifest.json"})
     objects = {}
     for name, info in manifest["files"].items():

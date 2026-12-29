@@ -162,6 +162,10 @@ def main():
     before = json.loads((app/"verid-install.json").read_bytes())
     call(setup, "--install", app, moved)
     assert call(exe, "--version") == "Verid " + VERSION
+    # Check the old writer's actual export through the newly installed reader.
+    previous_archive = json.loads(call(exe, "verify", backup, "--replay"))
+    assert previous_archive["report_rebuilt"] and previous_archive["replayed"] == 1
+    assert previous_archive["archive_sha256"] == digest(backup.read_bytes())
     after = json.loads((app/"verid-install.json").read_bytes())
     assert after["Previous"]["Folder"] == before["Current"]["Folder"]
     assert first["claims"] == serve(exe, moved, readonly=True)["claims"]
