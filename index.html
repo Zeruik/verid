@@ -37,7 +37,7 @@
     <section class="hero" aria-labelledby="headline">
       <div class="wrap intro">
         <div class="statement">
-          <p class="kicker"><span class="sigil"></span>可复现科研证据审查<span class="version">v0.1.7</span></p>
+          <p class="kicker"><span class="sigil"></span>可复现科研证据审查<span class="version">v0.1.8</span></p>
           <h1 id="headline">从研究结论<br>追到原始记录<span class="accent">。</span></h1>
           <p class="lede">Verid 把报告中的数字连到原始数据、分析代码和运行结果。你可以在本机复算，逐条核对不一致的地方。</p>
           <div class="actions">
@@ -123,7 +123,7 @@
           <figure class="capture">
             <span class="screen"><img src="assets/review.png" alt="Verid 双组测量复核的审查台。5 条声明中有 3 条冲突、2 条相符，独立校准记录缺失。" width="1440" height="1019"></span>
             <figcaption>
-              <span>审查台实景 · 合成数据 · v0.1.7</span>
+              <span>审查台实景 · 合成数据 · v0.1.8</span>
               <span class="text-link">打开原图
                 <svg class="glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4H10M14 4H20V10M20 14V20H14M10 20H4V14"/></svg>
               </span>
@@ -185,20 +185,20 @@
             </div>
             <div class="standalone" data-system="win">
               <h3>Windows x64 独立版</h3>
-              <p>将 <code>Verid-0.1.7-windows-x64.zip</code> 解压到可写目录，启动 <code>Verid.exe</code>。内含 CPython，无需另装。Verid 启动器未签名。</p>
+              <p>将 <code>Verid-0.1.8-windows-x64.zip</code> 解压到可写目录，启动 <code>Verid.exe</code>。内含 CPython，无需另装。Verid 启动器未签名。</p>
             </div>
             <h3>便携版或源码</h3>
-            <p>解压 <code>verid-0.1.7-portable.zip</code>，或打开源码目录。在含 launch.py 的目录用 CPython 3.11 或更高版本启动。Windows 命令以 Python 3.12 为例。</p>
+            <p>解压 <code>verid-0.1.8-portable.zip</code>，或打开源码目录。在含 launch.py 的目录用 CPython 3.11 或更高版本启动。Windows 命令以 Python 3.12 为例。</p>
             <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -I -B -X utf8 launch.py serve</code></pre><button type="button" class="copy" hidden data-done="已复制" data-select="命令已选中，请手动复制。">复制命令</button></div>
             <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -I -B launch.py serve</code></pre><button type="button" class="copy" hidden data-done="已复制" data-select="命令已选中，请手动复制。">复制命令</button></div>
             <details>
               <summary>在虚拟环境中安装离线 wheel</summary>
               <p>进入下载 wheel 的目录，用 CPython 3.11 或更高版本新建虚拟环境。</p>
               <div class="command" data-system="win"><span class="platform-label">Windows</span><pre><code>py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --no-index --no-deps verid_evidence-0.1.7-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install --no-index --no-deps verid_evidence-0.1.8-py3-none-any.whl
 .\.venv\Scripts\python.exe -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="已复制" data-select="命令已选中，请手动复制。">复制命令</button></div>
             <div class="command" data-system="linux"><span class="platform-label">Linux</span><pre><code>python3 -m venv .venv
-.venv/bin/python -m pip install --no-index --no-deps verid_evidence-0.1.7-py3-none-any.whl
+.venv/bin/python -m pip install --no-index --no-deps verid_evidence-0.1.8-py3-none-any.whl
 .venv/bin/python -I -m verid serve</code></pre><button type="button" class="copy" hidden data-done="已复制" data-select="命令已选中，请手动复制。">复制命令</button></div>
             </details>
             <p class="step-end">首次启动会打开合成案例。选择“复算数据”，核对 observations.csv 后点“授权并复算”。请勿分享应用的本机链接。</p>
@@ -220,7 +220,7 @@
   <footer>
     <div class="wrap end">
       <a class="wordmark" href="#top" aria-label="Verid · 返回页首"><img src="assets/mark-dark.svg" width="32" height="32" alt="">Verid</a>
-      <span>v0.1.7 · TechABJ</span>
+      <span>v0.1.8 · TechABJ</span>
       <a class="email" href="mailto:zeruik@qq.com">zeruik@qq.com</a>
       <a href="https://github.com/Zeruik/verid">GitHub ↗</a>
     </div>
