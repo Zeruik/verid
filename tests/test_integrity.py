@@ -407,6 +407,19 @@ raise SystemExit(main())
         prior = _payload(state, self.events, objects.__getitem__, producer=previous)
         self.assertTrue(verify_bundle(pack(prior))["report_rebuilt"])
 
+    def test_017_archive_survives_reader_upgrade_without_accepting_unknown_formats(self):
+        from verid.bundle import _payload
+        objects = {sha(value): value for value in self.parts.values()}
+        state = json.loads(self.parts["evidence.json"])
+        parts = _payload(state, self.events, objects.__getitem__, producer="0.1.17")
+        archive = pack(parts)
+        with patch("verid.bundle.__version__", "0.1.18"):
+            self.assertTrue(verify_bundle(archive)["report_rebuilt"])
+            manifest = json.loads(parts["manifest.json"])
+            for change in ({"format": "verid-evidence/99"}, {"version": "9.9.9"}):
+                with self.subTest(change=change), self.assertRaisesRegex(Problem, "bundle_version"):
+                    verify_bundle(pack({**parts, "manifest.json": canonical(manifest | change)}))
+
     def test_014_study_survives_reader_upgrade(self):
         from verid.bundle import _payload
         objects = {sha(value): value for value in self.parts.values()}
