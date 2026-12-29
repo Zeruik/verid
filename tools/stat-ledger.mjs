@@ -1,6 +1,6 @@
 import {run} from './browser.mjs';
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
-import {join} from 'node:path';
+import {join,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
@@ -90,6 +90,32 @@ finally:
     assert.deepEqual(await Promise.all(['A','B','C','D','AB','AC','CD'].map(x=>readFile(path(x)))),original);
     assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS fork, missing, conflicting, retry, partial and full replay, retained files');return;
+  }
+  if(incoming[2]==='lineage'){
+    const manifest=resolve(incoming[0]),hash=incoming[1],original=resolve(incoming[3]);
+    await restart(true);await tab('audit');
+    const frozen=await readFile(db),before=await readFile(original);
+    const other=join(folder,'same-values.csv');
+    await writeFile(other,before.toString().replace('omit-B','other-note'));
+    console.log('Recipient: inspect manifest');
+    await act('open-lineage');await attach([manifest],'[name=manifest]');await type('[name=digest]',hash);
+    const send=async()=>{await click('[name=approve]');await confirm();};
+    await send();await find('#lineage-review');
+    assert.match(await text('#lineage-review'),/未复算[\s\S]*8\/3[\s\S]*未知/);
+    console.log('Recipient: check mismatched source');
+    await attach([other],'[name=original]');await send();
+    await until(async()=>Boolean(await text('#dialog-error')),'wrong original refused');
+    assert.match(await text('#dialog-error'),/不匹配/);
+    const checked=()=>expression('document.querySelector("dialog [name=approve]").checked');
+    assert.equal(await checked(),false);
+    await click('[name=approve]');await attach([original],'[name=original]');assert.equal(await checked(),false);
+    console.log('Recipient: authorized replay');
+    await send();await until(async()=>(await text('#lineage-state')).includes('已从原件'),'two-value replay');
+    assert.match(await text('#lineage-review'),/8\/3[\s\S]*冲突/);
+    await close();await restart(true);
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readFile(original),before);
+    assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS blank recipient, same values wrong original refused, reapproved both replayed, no writes');return;
   }
   if(incoming.length===7&&incoming[2]==='brief'){
     await restart(true);await tab('audit');
@@ -758,6 +784,7 @@ finally:
     const result=await readFile(join(downloads,'verid-lineage.jsonld'));
     assert.equal(result.toString(),view);assert.equal(createHash('sha256').update(result).digest('hex'),hash);
     assert.equal(await readFile(source,'utf8'),raw);assert.deepEqual(await readFile(db),frozen);
+    out.push(join(downloads,'verid-lineage.jsonld'),hash,'lineage',source);
     console.log('PASS lineage preview cancel, renewed approval, exact local download, unchanged DB and original',hash);return;
   }
   if(process.env.VERID_IMPACT==='shared'){

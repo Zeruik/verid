@@ -37,12 +37,25 @@ Copy just the trusted reader and selected manifest to a local Python 3.11+ envir
 只需可信读取脚本和所选清单。将 DIGEST 替换为通过独立可信途径取得的小写清单摘要。省略该选项时仅核结构与内部一致性。
 
 ```text
-python -I -B tools/check-lineage.py verid-lineage.jsonld --expect-sha256 DIGEST
+python -I -B verid/lineage_reader.py verid-lineage.jsonld --expect-sha256 DIGEST
 ```
 
 Exit 0 reports nine directed edges and disclosed fields. Exit 1 rejects unreadable, unsupported or inconsistent profiles. Exit 2 indicates digest mismatch. A consistent rewrite with a replacement hash can pass without a trusted anchor. A file hash alone cannot resolve version authority, the accuracy of a declared unit or current consent. Independent replay needs separate permission, original data and method details.
 
 退出码 0 列出九条有向关系及可见字段，1 表示不可读、不支持或内部不一致，2 表示摘要不符。没有可信外部摘要，重写内容后同步重算摘要可能通过。读取器不能证明签发、单位正确、科学真实性或当前授权。独立复算需要另获授权的原件和方法资料。
+
+## Recipient workspace / 接收方工作区
+
+From Audit, choose **Inspect two-statistic manifest**. Select the manifest and enter its independently obtained SHA-256. Approve inspection only. The standalone reader above remains a single standard-library file. The old tools/check-lineage.py command also works inside the source tree.
+
+在审计历史选择“核对两项依赖清单”，选择文件并另填可信清单摘要。首次批准只读清单。独立读取可单独复制 verid/lineage_reader.py，旧命令在完整源码树中仍可用。
+
+- “Withheld” means the sender omitted a field group. “Unknown” concerns the current state of a study outside the manifest. A match or conflict here is a recorded assessment. An internally consistent rewrite with a replacement digest can mislead a recipient who has no trusted digest.
+- “未披露”表示清单不含该组字段。“未知”表示无法从下载文件判断当前状态。核对清单后看到的判定仍来自清单。没有可信外部摘要时，内容和摘要同时被替换可能无法察觉。
+- Only when both groups are present, choose a separately authorized synthetic CSV/XLSX. Approve again to verify its entire byte digest and recompute both statistics with the local parser. Changing the selection clears approval. A differing note alone changes identity. Reproducing a conflict leaves it a conflict. The unit is declared, never inferred from a file.
+- 只有两组均披露时才可另选已获授权的合成原件。重新批准后核对全文件摘要并用当前解析器复算两项统计。更换选择清除批准。即使只有备注不同也会拒绝。复算成功可能仍与声明冲突，单位仅来自声明。
+- This read-only inspection cannot determine pairing or changes across versions. Use the [two-version workflow](REVIEW-WALKTHROUGH.md) with both originals for that. It creates no ZIP verification attempt, approval event or success receipt and never turns a prior incomplete attempt into a success.
+- 当前只读核对不处理跨版本配对或变化，需另选两版原件进入版本差异流程。不会写入 ZIP 复算尝试、审批事件或成功回执，也不会改变此前未完成的尝试。
 
 ## Mapping and limits / 映射与限制
 

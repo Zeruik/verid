@@ -107,6 +107,14 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='open-lineage'){
+    show(t('核对两项依赖清单','Inspect two-statistic manifest'),`
+      <p>${t('仅限合成清单。明文可关联，旧下载无法召回。此步骤不读取原件，不生成复算回执。','Synthetic manifests only. Plaintext is linkable and cannot be recalled. No original read or replay receipt here.')}</p>
+      <label>JSON-LD<input type="file" name="manifest" required accept=".jsonld"></label>
+      <label>${t('另行取得的清单 SHA-256','Separately trusted manifest SHA-256')}<input required autocomplete="off" name="digest" pattern="[a-fA-F0-9]{64}" maxlength="64"></label>
+      <label class="agree"><input type="checkbox" required name="approve">${t('批准本地只读核对清单','Approve local read-only inspection')}</label>`,
+      'inspect-lineage',t('只读核对','Inspect'));return;
+  }
   if(action==='open-brief'){
     show(t('核对精简记录','Check minimal record'),`
       <label>${t('精简记录','Minimal record')} JSON<input type="file" required name="brief" accept=".json"></label>
@@ -1248,7 +1256,7 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  if(event.target.closest('form[data-op="inspect-brief"],form[data-op="save-brief"],form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+  if(event.target.closest('form[data-op="inspect-lineage"],form[data-op="replay-lineage"],form[data-op="inspect-brief"],form[data-op="save-brief"],form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     const originals=event.target.form.elements.originals;
@@ -1309,7 +1317,7 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(['inspect-brief','save-brief','inspect-tree','inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
+    if(['inspect-lineage','replay-lineage','inspect-brief','save-brief','inspect-tree','inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
       if(data.approve!=='on')fail('consent_required');
       const ticket={},saved=approvedPreviews.get(form);
       impactChecks.set(form,ticket);
@@ -1318,6 +1326,44 @@ async function submit(form){
         if(!saved||$('#link-json').textContent!==saved.raw||$('#link-digest').textContent!==saved.digest)fail('link_invalid');
         if(!valid())return;
         download(new Blob([saved.raw],{type:'application/json'}),saved.filename);close();return;
+      }
+      if(op==='inspect-lineage'||op==='replay-lineage'){
+        const replay=op==='replay-lineage';
+        let payload;
+        if(!replay){
+          if(!data.manifest.size||data.manifest.size>32768)fail('lineage_invalid');
+          const bytes=await data.manifest.arrayBuffer();
+          if(!valid())return;
+          const digest=data.digest.toLowerCase();
+          if(await digestHex(bytes)!==digest)fail('anchor_mismatch');
+          payload={raw:new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes),digest,consent:true,inputs:[]};
+        }else{
+          const suffix=data.original.name.match(/\.(csv|xlsx)$/i)?.[0].toLowerCase();
+          if(!saved||!suffix||!data.original.size||data.original.size>4194304)fail('source_mismatch');
+          const bytes=new Uint8Array(await data.original.arrayBuffer());
+          if(!valid())return;
+          if(await digestHex(bytes)!==saved.source)fail('source_mismatch');
+          payload={...saved.payload,approve_original:true,inputs:[{suffix,data:encodeBytes(bytes)}]};
+        }
+        if(!valid())return;
+        const r=await api('inspect-lineage',payload);
+        if(!valid())return;
+        const source=!!r.source.sha256,numbers=!!r.column.unit,allow=source&&numbers&&!replay;
+        const absent=t('未披露','Withheld');
+        show(t('清单核对结果','Manifest review'),`
+          <section id="lineage-review">
+          <p>${t('清单摘要相符，依赖关系已核对','Manifest digest matched and dependencies checked')} · ${r.edges.length}</p>
+          <p id="lineage-state">${r.original_replay==='both_reproduced'?t('两项数值已从原件复算，冲突仍按声明值判定','Both values reproduced from original. Verdicts compare stated values.'):t('未复算，仅核对清单','Manifest only, no replay')}</p>
+          <p>${t('来源','Source')} · ${source?`v${r.source.version} · C${r.column.columnIndex} · <code>${h(r.source.sha256)}</code>`:absent}</p>
+          <p>${t('数值','Numbers')} · ${numbers?`n=${r.column.rows} · ${t('声明单位','Declared unit')} ${h(r.column.unit)}`:absent}</p>
+          ${Object.values(r.statistics).map(x=>`<p>${h(x.recipe)} ${numbers?`· ${t('声明 → 结果','Stated → result')} ${h(x.stated)} → ${h(x.exact)} ${h(r.column.unit)}${x.power==='2'?'²':''} · ${t('分母','Divisor')} ${x.divisor} · ${h(statusLabel(x.verdict))}`:''}</p>`).join('')}
+          <p class="warning">${t('当前版本、撤回与授权状态未知。不能证明单位、身份或科研真实性。版本差异需另核两版原件。','Current version, withdrawal and permission unknown. Unit, identity and scientific truth unverified. Version comparison requires both originals separately.')}</p>
+          </section>
+          ${allow?`<label>${t('可选 · 另获授权的合成原件','Optional separately authorized synthetic original')}<input type="file" required name="original" accept=".csv,.xlsx"></label>
+            <label class="agree"><input type="checkbox" name="approve" required>${t('另行批准读取此原件并复算两项数值','Separately approve reading this original and recomputing both values')}</label>`:replay?'':t('缺少来源或数值，不能从清单补算。','Replay blocked by withheld source or numbers.')}`,
+          allow?'replay-lineage':'',allow?t('核对原件并复算','Replay from original'):'',true);
+        if(allow)approvedPreviews.set($('#dialog-form'),{payload,source:r.source.sha256});
+        return;
       }
       if(op==='inspect-brief'){
         if(!data.brief.size||data.brief.size>512)fail('brief_invalid');
@@ -1744,6 +1790,7 @@ async function submit(form){
     notify(outcome(op,r),Boolean(r.failed));
   }catch(e){
     if(!form.isConnected||!$('#modal').open)return;
+    if(op==='inspect-lineage'||op==='replay-lineage')form.elements.approve.checked=false;
     if(op==='lineage'||op==='save-lineage'){
       impactChecks.delete(form);
       approvedPreviews.delete(form);

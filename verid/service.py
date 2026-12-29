@@ -462,7 +462,7 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
         if type(raw) is not str or not raw.isascii():
             raise Problem("lab_invalid")
         return verify_lab(raw.encode("ascii"), data.get("digest"), approved=data.get("approve_lab"))
-    if op == "inspect-impact":
+    if op in ("inspect-impact", "inspect-lineage"):
         from .formats import MAX_BYTES
         from .impact import verify_review
         if data.get("consent") is not True:
@@ -471,7 +471,21 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
         if (not isinstance(raw, str) or not raw.isascii() or not 0 < len(raw) <= 65536
                 or not isinstance(digest, str) or sha(raw.encode("ascii")) != digest):
             raise Problem("anchor_mismatch")
-        if not isinstance(inputs, list) or len(inputs) != 2:
+        if op == "inspect-lineage":
+            from .lineage_reader import verify
+            if len(raw) > 32768:
+                raise Problem("lineage_invalid")
+            try:
+                report = verify(raw.encode("ascii"), digest)
+            except (ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError, RecursionError):
+                raise Problem("lineage_invalid") from None
+            if inputs == [] and data.get("approve_original") is not True:
+                return report
+            if data.get("approve_original") is not True:
+                raise Problem("consent_required", 403)
+            if "withheld" in report["disclosure"].values():
+                raise Problem("lineage_incomplete")
+        if not isinstance(inputs, list) or len(inputs) != (1 if op == "inspect-lineage" else 2):
             raise Problem("invalid_upload")
         originals = []
         for item in inputs:
@@ -486,6 +500,9 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
             if not 0 < len(content) <= MAX_BYTES:
                 raise Problem("upload_limit")
             originals.append((item["suffix"], content))
+        if op == "inspect-lineage":
+            from .stat_records import replay_lineage
+            return replay_lineage(report, *originals[0])
         return verify_review(raw.encode("ascii"), digest, originals, approve_cross=data.get("approve_cross"))
     if op == "inspect-column":
         from .column import inspect_column

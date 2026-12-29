@@ -39,7 +39,7 @@ class Statistics(unittest.TestCase):
 
     def test_lineage_disclosures_and_independent_reader(self):
         import runpy
-        reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools" / "check-lineage.py"))
+        reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "verid" / "lineage_reader.py"))
         verify, ns, prov = reader["verify"], reader["V"], reader["P"]
         ids = [self.save(), self.save(recipe=SAMPLE)]
         frozen = self.path.read_bytes()
@@ -87,6 +87,46 @@ class Statistics(unittest.TestCase):
                 verify(other, sha(other))
         with self.assertRaises(ValueError):
             verify(raw.replace(b'"@value":"cm"', b'"@value":"cm","@value":"cm"'))
+
+    def test_lineage_receiver_permissions_and_identity(self):
+        import base64
+        from verid.column import MEAN
+        ids = [self.save(), self.save(recipe=MEAN, claimed="20")]
+        blank = self.path.parent / "unopened.db"
+        def inspect(**request):
+            return perform(blank, "inspect-lineage", request, readonly=True)
+
+        def original(raw):
+            return [dict(suffix=".csv", data=base64.b64encode(raw).decode("ascii"))]
+
+        for fields in ([], ["source"], ["numbers"], ["source", "numbers"]):
+            doc = self.act("lineage", stats=ids, fields=fields, consent=True)
+            args = dict(consent=True, digest=doc["digest"], raw=doc["raw"])
+            report = inspect(**args, inputs=[])
+            for key in ("source", "numbers"):
+                self.assertEqual(report["disclosure"][key], "disclosed" if key in fields else "withheld")
+            self.assertEqual(report["current_permission"], "unknown")
+            self.assertEqual(report["original_replay"], "unavailable")
+            with self.assertRaisesRegex(Problem, "consent_required"):
+                inspect(**args, inputs=original(self.raw))
+            if len(fields) < 2:
+                with self.assertRaisesRegex(Problem, "lineage_incomplete"):
+                    inspect(**args, inputs=original(self.raw), approve_original=True)
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            inspect(**args, inputs=original(self.raw.replace(b"site", b"plot")), approve_original=True)
+        with self.assertRaisesRegex(Problem, "anchor_mismatch"):
+            inspect(**dict(args, digest="0"*64), inputs=[])
+        verified = inspect(**args, inputs=original(self.raw), approve_original=True)
+        self.assertEqual(verified["original_replay"], "both_reproduced")
+        self.assertEqual(verified["statistics"]["population"]["verdict"], "conflict")
+        # A plausible internally consistent rewrite passes structural checks only.
+        changed = doc["raw"].replace('"8/3"', '"7/3"')
+        self.assertNotEqual(changed, doc["raw"])
+        args.update(raw=changed, digest=sha(changed.encode()))
+        self.assertEqual(inspect(**args, inputs=[])["original_replay"], "unavailable")
+        with self.assertRaisesRegex(Problem, "projection_mismatch"):
+            inspect(**args, inputs=original(self.raw), approve_original=True)
+        self.assertFalse(blank.exists())
 
     def test_lineage_stale_or_unapproved(self):
         ids = [self.save(), self.save(recipe=SAMPLE)]

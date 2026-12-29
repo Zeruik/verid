@@ -189,3 +189,28 @@ def lineage(db, state, data):
     if ("token" in data or "expect" in data) and data.get("expect") != digest:
         raise Problem("column_digest", 409)
     return dict(token=token, raw=raw.decode("ascii"), digest=digest)
+
+
+def replay_lineage(report, suffix, content):
+    """Read one separately approved original. Never infer missing values or a trusted unit."""
+    from .ledger import sha
+    from .service import prepare
+    if sha(content) != report["source"]["sha256"]:
+        raise Problem("source_mismatch", 409)
+    _, objects = prepare("source" + suffix, content, {})
+    table = json.loads(objects["preview"])["table"]
+    scope = report["column"]
+    index = int(scope["columnIndex"]) - 1
+    if len(table) != int(scope["rows"]) + 1 or any(index >= len(row) for row in table):
+        raise Problem("projection_mismatch", 409)
+    from .column import decimal
+    values = [decimal(row[index]) for row in table[1:]]
+    n = len(values)
+    total = sum(values)
+    # Independent second-moment check for both variance methods.
+    squares = sum(x*x for x in values) - total*total/n
+    for item in report["statistics"].values():
+        observed = total/n if item["recipe"] == MEAN else squares/int(item["divisor"])
+        if observed != Fraction(item["exact"]):
+            raise Problem("projection_mismatch", 409)
+    return dict(report, original_replay="both_reproduced")
