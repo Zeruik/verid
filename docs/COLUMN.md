@@ -145,3 +145,9 @@ python -I -B launch.py check-impact verid-impact.json original.csv comparison.cs
 
 使用另行授权的两份合成原件（也支持 XLSX），顺序为锁定版、对照版。无需数据库。命令检查报告字节、原件摘要和解析器版本，重新计算行配对与全列统计。摘要不能验证发布者身份。版本标签、单位、稳定键假设、撤销状态与真实科研结论须另查。
 Supply two separately authorized synthetic originals in order (also supports XLSX). No database is needed. This verifies report bytes, source hashes, parser version, pairing and arithmetic. It cannot authenticate the publisher or verify version labels, units, identity assumptions, later withdrawal or scientific validity.
+
+## 接收方界面 / Receiving a report (development branch)
+
+已发行的 0.1.9 可使用上面的命令行。开发分支还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，然后依次选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
+
+Use the CLI above in 0.1.9. The development branch also supports **Event history → Verify comparison report** in a blank read-only workspace. Select the JSON (64 KiB maximum), enter its separately obtained SHA-256, then select the pinned and comparison synthetic originals in order (CSV or XLSX, up to 4 MiB each). Changing any selection requires fresh approval. The check does not import files or establish current withdrawal status, identity or scientific validity.

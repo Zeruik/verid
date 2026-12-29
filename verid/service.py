@@ -401,6 +401,31 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     if op == "recovery":
         from .recovery import recovery
         return recovery(path, data, readonly=readonly)
+    if op == "inspect-impact":
+        from .formats import MAX_BYTES
+        from .impact import verify_review
+        if data.get("consent") is not True:
+            raise Problem("consent_required", 403)
+        raw, digest, inputs = (data.get(k) for k in ("raw", "digest", "inputs"))
+        if (not isinstance(raw, str) or not raw.isascii() or not 0 < len(raw) <= 65536
+                or not isinstance(digest, str) or sha(raw.encode("ascii")) != digest):
+            raise Problem("anchor_mismatch")
+        if not isinstance(inputs, list) or len(inputs) != 2:
+            raise Problem("invalid_upload")
+        originals = []
+        for item in inputs:
+            if (not isinstance(item, dict) or set(item) != {"suffix", "data"}
+                    or item["suffix"] not in (".csv", ".xlsx") or not isinstance(item["data"], str)
+                    or len(item["data"]) > ((MAX_BYTES + 2) // 3) * 4):
+                raise Problem("invalid_upload")
+            try:
+                content = base64.b64decode(item["data"], validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise Problem("invalid_upload") from exc
+            if not 0 < len(content) <= MAX_BYTES:
+                raise Problem("upload_limit")
+            originals.append((item["suffix"], content))
+        return verify_review(raw.encode("ascii"), digest, originals)
     if op == "inspect-column":
         from .column import inspect_column
         return inspect_column(data.get("raw"), data.get("digest"), show_values=True)

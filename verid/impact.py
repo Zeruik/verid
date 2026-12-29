@@ -182,9 +182,12 @@ def verify_review(raw, expected, originals):
         require(type(col) is int and 1 <= col <= 1024)
         require(key is None or type(key) is int and 1 <= key <= 1024)
         require(len(r["sources"]) == len(originals) == 2)
+        # Check both authorizations before starting either parser.
+        for source, (suffix, content) in zip(r["sources"], originals):
+            require(suffix in (".csv", ".xlsx") and "." + source["kind"] == suffix
+                    and sha(content) == source["sha256"])
         files, tables = [], []
         for source, (suffix, content) in zip(r["sources"], originals):
-            require(suffix in (".csv", ".xlsx") and sha(content) == source["sha256"])
             require(unit_name(source["unit"]) in ("unknown", r["unit"]))
             meta, parts = prepare("source"+suffix, content, {"unit": source["unit"]})
             meta.update(version=source["version"], objects={"original": sha(content)})
@@ -202,6 +205,7 @@ def verify_review(raw, expected, originals):
         require(not result["blocked"] and not (result["mapping"] or {}).get("reason"))
         require(_receipt(result, old, new) == raw)
         return dict(result, originals_checked=True, digest=expected, ledger_checked=False,
+                    versions=[old["version"], new["version"]], source_units=[old["unit"], new["unit"]],
                     units_checked=False, identity_checked=False)
     except (TypeError, KeyError, IndexError, ValueError, RecursionError, AttributeError) as exc:
         raise Problem("source_mismatch") from exc

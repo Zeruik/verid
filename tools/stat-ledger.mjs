@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 process.env.VERID_EMPTY='1';
 const incoming=process.argv.slice(2),out=[];
 await run(async({completedDownload,folder,find,until,click,press,type,attach,text,expression,
-                 downloads,screenshot,data,restart,python,flags})=>{
+                 downloads,screenshot,data,restart,python,flags,apiCount})=>{
   const act=name=>click('[data-action="'+name+'"]');
   const tab=name=>click('nav [data-tab="'+name+'"]');
   const db=join(data,'verid.sqlite3');
@@ -19,6 +19,36 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
+  if(incoming.length===4){
+    await restart(true);
+    const before=await readFile(db),[report,digest,original,comparison]=incoming;
+    await tab('audit');await act('open-impact');
+    const count=apiCount();
+    await attach([report],'[name=reportFile]');await type('[name=digest]','0'.repeat(64));
+    await attach([original],'[name=firstSource]');await attach([original],'[name=secondSource]');
+    const refuse=async pattern=>{
+      await click('[name=consent]');await confirm();
+      await until(async()=>pattern.test(await text('#dialog-error')),'specific rejection');
+      assert.equal(apiCount(),count);
+      assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+    };
+    await refuse(/摘要不符/);
+    await type('[name=digest]',digest);await refuse(/对照原件不符/);
+    await click('[name=consent]');await attach([comparison],'[name=secondSource]');
+    assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+    await click('[name=consent]');await close();assert.equal(apiCount(),count);
+    await act('open-impact');await attach([report],'[name=reportFile]');await type('[name=digest]',digest);
+    await attach([original],'[name=firstSource]');await attach([comparison],'[name=secondSource]');
+    await click('[name=consent]');await confirm();await find('#verified-impact');
+    const result=await text('#verified-impact');
+    assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
+    assert.ok(result.includes(digest));assert.doesNotMatch(result,/draw\.csv|omit-/);
+    assert.equal(apiCount(),count+1);
+    await screenshot('verified-impact');await close();
+    assert.deepEqual(await readFile(db),before);
+    assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS receive comparison in empty read-only study, digest mismatch, wrong original, consent reset, cancel before transfer, one approved local check');return;
+  }
   if(incoming.length){
     await restart(true);
     const before=await readFile(db);
@@ -157,6 +187,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.equal(await expression('!!document.querySelector("#confirm")'),false);
     await screenshot('withdrawn-review');await close();
     assert.deepEqual(await readdir(downloads),['verid-impact.json']);
+    out.push(report,digest,source,revised);
     console.log('PASS choose historical version, ambiguous active version, cancel, explicit download, offline replay, withdrawal');return;
   }
   if(['1','keys'].includes(process.env.VERID_IMPACT)){

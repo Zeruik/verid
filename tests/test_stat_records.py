@@ -167,6 +167,35 @@ class Statistics(unittest.TestCase):
         self.assertNotIn("review", denied)
         self.assertNotIn("review_sha256", denied)
 
+    def test_receive_impact_without_opening_ledger(self):
+        from base64 import b64encode
+        z = self.save(claimed="8/3")
+        revised = b"site,length\nC,26\nA,18\nB,20\n"
+        current = self.add(revised)
+        options = dict(stat=z, current=current, consent=True, key_column=1)
+        digest = self.act("impact", **options)["review_sha256"]
+        raw = self.act("impact", **options, preview_review=True, expect=digest)["review"]
+        inputs = [dict(suffix=".csv", data=b64encode(s).decode("ascii")) for s in (self.raw, revised)]
+        missing = self.path.parent / "unopened.db"
+
+        def receive(**options):
+            request = dict(raw=raw, inputs=inputs, digest=digest, consent=True)
+            request.update(options)
+            return perform(missing, "inspect-impact", request, readonly=True)
+
+        with patch("verid.service.prepare", side_effect=AssertionError("parser started before source validation")):
+            for change in (dict(consent=False), dict(consent=1), dict(raw=raw+" "),
+                           dict(inputs=inputs[:1]), dict(inputs=inputs[::-1]), dict(inputs=inputs[:1]*2),
+                           dict(inputs=[inputs[0], dict(inputs[1], data="???")]),
+                           dict(inputs=[inputs[0], dict(inputs[1], name="extra.csv")])):
+                with self.assertRaises(Problem):
+                    receive(**change)
+        r = receive()
+        self.assertEqual((r["delta"], r["versions"], r["mapping"]["changed"]), ("80/9", [1, 2], [[4, 2]]))
+        self.assertFalse(r["ledger_checked"] or r["identity_checked"] or r["units_checked"])
+        self.assertNotRegex(json.dumps(r), r"site|length|\\.csv")
+        self.assertFalse(missing.exists())
+
     def test_history_and_replay(self):
         a = self.save()
         b = self.save(claimed="8/3")
