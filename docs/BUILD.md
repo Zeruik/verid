@@ -1,4 +1,4 @@
-# Building Verid 0.1.14 · 构建指南
+# Building Verid 0.1.15 · 构建指南
 
 TechABJ · zeruik@qq.com · [Source / 源码](https://github.com/Zeruik/verid)
 
@@ -32,7 +32,7 @@ Windows x64 构建需要 .NET Framework 4.x 程序集、带 Roslyn 的 PowerShel
 ```powershell
 py -3.12 -I -B -X utf8 tools/build.py --windows --output .work/rebuild-win
 py -3.12 -B -X utf8 tools/test_windows_install.py --release .work/rebuild-win
-Get-FileHash .work/rebuild-win/Verid-Setup-0.1.14-x64.exe -Algorithm SHA256
+Get-FileHash .work/rebuild-win/Verid-Setup-0.1.15-x64.exe -Algorithm SHA256
 ```
 
 The Windows target adds a portable ZIP and setup executable. The setup embeds the ZIP and its SHA-256. Verid binaries are unsigned. Upstream licenses and the Python SPDX inventory stay with the runtime. Compare two builds using the same source and toolchain, including Roslyn, Python and compression library versions. Different compilers can change bytes.
@@ -46,9 +46,9 @@ The following commands approve synthetic runs. Choose unused study and output pa
 以下命令授权运行合成案例，须使用未占用的工作区和文件名。新建案例会产生新的时间戳。分别核对计算值、证据关系和报告可读性。逐字节比较需用相同软件重复导出同一修订。
 
 ```sh
-python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.14-study.zip
-python3 -I -B launch.py verify .work/verid-0.1.14-study.zip --replay
-python3 -I -B tools/interop_check.py .work/verid-0.1.14-study.zip
+python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.15-study.zip
+python3 -I -B launch.py verify .work/verid-0.1.15-study.zip --replay
+python3 -I -B tools/interop_check.py .work/verid-0.1.15-study.zip
 python3 -B tools/benchmark.py --approve > .work/benchmark.json
 python3 -I -B site/build.py --dist
 python3 -I -B site/build.py --dist --check
@@ -57,3 +57,7 @@ python3 -I -B site/build.py --dist --check
 For the interactive test, use Node.js 22 with WebSocket support and Edge on Windows or a local Chromium executable selected with `VERID_BROWSER`. Run `node tools/browser-test.mjs` with a local graphical browser build that supports headless mode. This uses a disposable profile and synthetic inputs. Review screenshots for private data before sharing. Never publish the workspace or a browser profile.
 
 交互测试使用支持 WebSocket 的 Node.js 22 和 Edge，也可用 `VERID_BROWSER` 指定本机 Chromium。执行 `node tools/browser-test.mjs`，使用独立浏览器配置与合成案例。公开截图前逐张核验，不发布工作区或浏览器配置。发布样例和基准文件时，将它们的校验值一并纳入最终清单。
+
+Use a new empty output directory. The release version comes from `pyproject.toml`. For the complete Windows release build use `tools/build.py --windows` in a clean checkout. Put the approved synthetic study and benchmark in dist and build the site. Run `python -I -B tools/release_check.py --dist --finalize` once, then `python -I -B tools/release_check.py --dist`. Finalization checks the original five build hashes before adding the two report hashes. Never mix same-named files across builds.
+
+每次构建使用空目录。完整发行在干净源码中以 `pyproject.toml` 为准，执行 Windows 构建，将获准的合成研究包和基准放入 dist 并生成站点。按上文先执行一次 --finalize，再只用 --dist 复核。五项原始摘要不符时不得重写清单，禁止从其他构建复制同名文件。

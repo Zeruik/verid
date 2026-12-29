@@ -1,4 +1,4 @@
-"""Read-only local preflight for trusted Verid checkouts. No network and no package execution."""
+"""Local preflight for trusted checkouts. Only --finalize writes the release manifest. No network and no package execution."""
 from __future__ import annotations
 
 import argparse
@@ -178,6 +178,7 @@ def windows(payload, setup, common):
     scan("installer", setup.replace(payload, b""), binary=True)
     bom = contents["SBOM.json"]
     scan("Windows SBOM", bom)
+    require(json.loads(bom)["metadata"]["component"]["version"] == VERSION, "Windows application version")
     component = json.loads(bom)["components"][0]
     require(component["hashes"][0]["content"] == build.PYTHON_SHA, "runtime SBOM")
     expected = build.inventory({**common, **runtime, "Verid.exe": exe, "SBOM.json": bom})
@@ -201,7 +202,11 @@ def study(raw):
         scan("study member", data)
 
 
-def release():
+def checksums(files):
+    return "".join(build.digest(files[n]) + "  " + n + "\n" for n in sorted(files)).encode("ascii")
+
+
+def release(finalize=False):
     folder = safe(ROOT/"dist")
     names = {f.name for f in folder.iterdir()}
     package = f"verid-{VERSION}"
@@ -211,8 +216,9 @@ def release():
     assets = {backend.WHEEL, build.WIN_ZIP, build.SETUP, portable, linux, sample, "benchmark.json"}
     require(names == assets | {"site", "SHA256SUMS"}, "unexpected or missing dist asset")
     files = {name: read(folder/name) for name in assets}
-    sums = read(folder/"SHA256SUMS").decode("ascii").splitlines()
-    require(sorted(sums) == sorted(build.digest(data)+"  "+n for n, data in files.items()), "SHA256SUMS")
+    sums = read(folder/"SHA256SUMS")
+    built = {n: data for n, data in files.items() if n not in (sample, "benchmark.json")}
+    require(sums == checksums(built if finalize else files), "SHA256SUMS")
     app = backend.application()
     common = {**app, **{n: backend.read(n) for n in build.COMMON}}
     require(files[portable] == backend.archive(build.inventory(common)), "portable sources")
@@ -247,6 +253,13 @@ def release():
     for name, data in pages.items():
         if name.endswith((".html", ".js", ".css", ".svg", ".csv")):
             scan("website", data)
+    if finalize:
+        require(all(read(folder/n) == data for n, data in files.items()), "asset changed during review")
+        require(read(folder/"SHA256SUMS") == sums, "build manifest changed")
+        tmp = folder/"SHA256SUMS.new"
+        with tmp.open("xb") as stream:
+            stream.write(checksums(files))
+        tmp.replace(folder/"SHA256SUMS")
     print("PASS", len(assets), "assets, checksums and", len(pages), "website files")
 
 
@@ -254,10 +267,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--working", action="store_true", help="Preview allowed unstaged files before staging")
     parser.add_argument("--dist", action="store_true", help="Check all final local packages and website")
+    parser.add_argument("--finalize", action="store_true", help="Validate build hashes before adding study and benchmark")
     args = parser.parse_args()
+    if args.finalize and not args.dist:
+        parser.error("--finalize requires --dist")
     try:
         checkout(args.working)
         if args.dist:
-            release()
+            release(args.finalize)
     except Exception as error:
         raise SystemExit("FAIL · invalid release inputs · " + type(error).__name__) from None

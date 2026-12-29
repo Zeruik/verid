@@ -2,7 +2,11 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.14
+# Verid 0.1.15
+
+[Minimal measurement review](docs/COLUMN.md#minimal-measurement-review) lets you disclose selected flags without embedding originals. Not included in 0.1.14. Even the digest is sensitive.
+
+[Compare one or two minimal disclosures offline](docs/COLUMN.md). Check what another export adds before deciding whether to disclose it. An independent Python checker needs no Verid installation. Full replay requires separate permission and an unencrypted package. Both records and digests may be linkable.
 
 [Review branches](docs/COLUMN.md#revision-branches--审阅修订分支) · During re-review, links are off by default. Choose a minimal link or private event snapshot, save the revised package separately, then approve the link preview. In Audit, select AB and AC for siblings, add CD for the next generation and supply independently retained link hashes. Only authorized packages are replayed. Replacing files clears permission. The viewer refuses cycles, conflicting versions and disconnected histories. Local events cannot prove issuance, completeness or current permission.
 
@@ -12,7 +16,7 @@
 
 **Before downloading** review both full originals, including unused columns and metadata. Confirm the scope, then approve the local download. The unencrypted JSON preserves embedded paths. Its hashes and exact results can link studies. Offline replay cannot establish current permission, calibration authenticity or scientific validity. Withdrawing a claim cannot recall a download.
 
-**Before upgrading** back up separately. Rollback switches programs only. Version 0.1.13 replays individual v1 measurement packages but lacks link and tree inspection and rejects new 0.1.14 study archives. Retain the newer reader and originals.
+**Before upgrading** keep a separate backup. Rollback switches programs only. Version 0.1.14 replays individual v1 measurement packages but cannot read minimal records or newer study archives. Use absolute paths after rollback. Retain the newer reader and originals.
 
 [Check two sources by key](docs/COLUMN.md) from the evidence graph. Equal averages can conceal swapped measurements. Inspect both pinned claims and review physical units before approving conversion. Variance uses the squared scale. Preview and approve a local JSON report only for two current, active claims. Recipients need a separate digest, permission for both synthetic originals and explicit approval for replay. Exact values and row positions are linkable. Replay cannot establish identity, scientific validity or current permissions. Withdrawal cannot recall copies.
 
@@ -34,7 +38,7 @@
 
 [Verification receipts](docs/DIAGNOSTICS.md) · Run `python -I -B launch.py verify study.zip --receipt`. Open the resulting JSON in Event history to inspect timings and failures locally. Add `--replay` only to approve isolated replay. The viewer never runs attachments. A receipt is unsigned.
 
-[Download v0.1.14](https://github.com/Zeruik/verid/releases/tag/v0.1.14) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
+[Download v0.1.15](https://github.com/Zeruik/verid/releases/tag/v0.1.15) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
 
 A local workbench for tracing a research claim to its source, input table, code, environment and computed output. Each approved run has an ID, exact fractions and hashes. Revisions preserve original files and previous judgments. **A numerical match cannot establish the authenticity of a study.**
 
@@ -65,9 +69,9 @@ python3 -I -B launch.py verify study.zip --replay
 
 ## Install and recover
 
-- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.14-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
+- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.15-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
 - **Linux** · Extract the Linux archive and run `python3 -I -B packaging/linux/install.py install`. No administrator account is required. Desktop and sign-in entries are optional.
-- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.14-py3-none-any.whl`, then `python -I -m verid serve`.
+- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.15-py3-none-any.whl`, then `python -I -m verid serve`.
 - **Headless** · Append `--no-open` and keep the printed loopback link private. Stop with Ctrl+C. Reopen the same data directory to resume your review. The source launcher's default is `.local/verid` in its working directory. Set `--data-dir` explicitly when moving between folders.
 - **Read-only** · Add `--read-only` for an existing database. The viewer may still read and export all records in it.
 
@@ -82,11 +86,11 @@ Only restore a trusted local backup. Existing databases are never replaced. Back
 
 ## Downloads and launchers
 
-[Version 0.1.14](https://github.com/Zeruik/verid/releases/tag/v0.1.14) includes a synthetic `verid-0.1.14-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
+[Version 0.1.15](https://github.com/Zeruik/verid/releases/tag/v0.1.15) includes a synthetic `verid-0.1.15-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
 
-- `verid-0.1.14-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
-- `Verid-0.1.14-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
-- Extract `verid-0.1.14-linux.tar.gz`. Inside `verid-0.1.14` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
+- `verid-0.1.15-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
+- `Verid-0.1.15-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
+- Extract `verid-0.1.15-linux.tar.gz`. Inside `verid-0.1.15` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
 
 ## Revision comparison and incremental checks
 
@@ -116,7 +120,3 @@ The value column must have an explicit measurement unit for comparable claims. C
 ## Ownership
 
 Original Verid work © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com). See [LICENSE](LICENSE), [NOTICE](NOTICE) and [software inventory](SBOM.json). Third-party material retains its own rights and terms.
-
-Development preview · [Minimal measurement review](docs/COLUMN.md#minimal-measurement-review) lets you disclose selected flags without embedding originals. Not included in 0.1.14. Even the digest is sensitive.
-
-Development branch · [Compare one or two minimal disclosures offline](docs/COLUMN.md). Check what another export adds before deciding whether to disclose it. An independent Python checker needs no Verid installation. Full replay requires separate permission and an unencrypted package. Both records and digests may be linkable.

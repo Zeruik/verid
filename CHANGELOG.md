@@ -1,5 +1,29 @@
 # Verid · Changes / 版本记录
 
+## 0.1.15 · 接收者审阅 / Recipient review
+
+TechABJ · zeruik@qq.com
+
+### 中文
+
+研究者可预览并单独批准披露行差、统计量差异和校准警告。接收者可用独立 Python 工具核对一至两份记录的格式、外部摘要和可见范围。两份合成记录分别为 94 和 92 字节，合起来透露全部三项。未披露不能当作否。只有另行取得授权的完整测量包才能重放原件。合成示例换算后均值差为 1/10。
+
+完整包为明文，包含未选列、嵌入路径和元数据。摘要、文件名和重复披露可能关联研究。记录相符无法证明同源、身份、现行许可或科学真实性。撤回无法召回既有下载。默认离线，无自动分享。安装包未签名。
+
+升级试验修复了 0.1.14 研究档案被误拒及 Windows 命令行相对路径查找错误。回退到 0.1.14 后请用绝对路径，保留新版档案及写入前备份。旧程序仍可逐份复算 v1 完整测量包，无法读取精简记录或新版研究档案。程序回退不会将数据降级。
+
+本机 Windows x64 和 Ubuntu WSL x64 使用隔离工作区进行升级、中断恢复、回退、切回、卸载与合成库保全检查。Windows Edge 连接 WSL 服务只验证跨环境访问。官方 Ubuntu x64 测试使用虚拟 X11 下的 Chrome，未验证实体 Linux 桌面。ARM64 仅验证核心和安装入口。未验 Wayland、ARM 桌面与真实断电。历史间歇复算故障仍未归因。
+
+### English
+
+Researchers can preview and approve selected flags for row differences, statistical differences and calibration warnings. A standalone Python tool checks one or two records against separately obtained digests and shows the combined disclosure. The 94-byte and 92-byte synthetic records together expose all three answers. Withheld answers remain unknown. Replay requires a separately authorized full measurement package. The synthetic mean difference after conversion was 1/10.
+
+Full packages are plaintext and include unused columns, embedded paths and metadata. Digests, names and repeated disclosures can link studies. Agreement cannot establish common origin, identity, current permission or scientific validity. Withdrawal cannot recall existing downloads. Offline by default, with no automatic sharing. Installers are unsigned.
+
+The upgrade trial fixes rejection of 0.1.14 study archives and Windows CLI relative paths. Use absolute paths after rolling back to 0.1.14. Retain newer archives and a pre-write backup. The old reader can replay individual v1 measurement packages but cannot read minimal records or the newer study archive. Program rollback does not downgrade data.
+
+Isolated Windows x64 and Ubuntu WSL x64 trials covered upgrade, interrupted installation recovery, rollback, return, uninstall and synthetic database preservation. Windows Edge connected to WSL only tested cross-environment access. CI for the development commit used Chrome on virtual X11 on Ubuntu x64. Physical Linux desktops, Wayland, ARM desktops and actual power loss remain untested. ARM64 coverage was limited to core and installed entry. The historical intermittent replay failure remains unexplained.
+
 ## 0.1.14 · Review report branches / 审阅报告分支
 
 During re-review, links are off by default. Choose a minimal link or private event snapshot, save the revised package separately, then approve the link preview. In Audit, select AB and AC for siblings, add CD for the next generation and supply independently retained link hashes. Only authorized packages are replayed. Replacing files clears permission. The viewer refuses cycles, conflicting versions and disconnected histories. Local events cannot prove issuance, completeness or current permission.

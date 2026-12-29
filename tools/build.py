@@ -112,6 +112,8 @@ def main():
     if not (dest.is_relative_to(ROOT/".work") or dest.is_relative_to(ROOT/"dist")):
         raise SystemExit("Use a clean project-local .work or dist output directory")
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if any(dest.iterdir()):
+        raise SystemExit("Use an empty directory for each build")
     common = application()
     common.update({name: read(name) for name in COMMON})
     wheel = build_wheel(dest)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import io
 from pathlib import Path
 import tomllib
@@ -33,7 +34,20 @@ def read(name: str):
     return raw
 
 
+def check_versions():
+    for name in ("README.md", "README.zh-CN.md"):
+        titles = [line for line in read(name).decode().splitlines() if line.startswith("# ")]
+        if titles != [f"# Verid {VERSION}"]:
+            raise ValueError("Version mismatch in " + name)
+    if (read("NOTICE").decode().splitlines()[0] != f"Verid {VERSION}"
+            or json.loads(read("SBOM.json"))["metadata"]["component"]["version"] != VERSION
+            or f'VERSION = "{VERSION}"' not in read("packaging/linux/install.py").decode().splitlines()
+            or not read("CHANGELOG.md").decode().splitlines()[2].startswith(f"## {VERSION} · ")):
+        raise ValueError("Release metadata differs from pyproject.toml")
+
+
 def application():
+    check_versions()
     parts = {f"verid/{m}.py": read(f"verid/{m}.py") for m in MODULES}
     for name in [*STATIC, *("brand/"+b for b in BRAND)]:
         parts["verid/static/"+name] = read("verid/static/"+name)

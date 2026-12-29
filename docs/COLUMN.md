@@ -241,7 +241,7 @@ Windows 安装版与便携版 Verid.exe 的工作目录为应用目录。调用 
 
 With installed or portable Verid.exe use the absolute path to the JSON file. The launcher runs in the application directory. Supply the **full measurement package** digest for check-lab. The embedded comparison and calibration CSV have separate digests.
 
-## 双来源版本轨迹 / Pair history (development)
+## 双来源版本轨迹 / Pair history
 
 在证据图选一条已保存的统计声明，进入跨来源核对，选择另一条声明和唯一键。可选填旧双来源差异报告的 SHA-256（测量包内嵌报告的摘要也可，不能填整包或校准摘要）。核对权限后只读复算。换算仍需单独确认。
 
@@ -257,7 +257,7 @@ In the graph choose a saved statistic, a second source and a unique key. Optiona
 
 Recheck newer sources separately. A pinned claim may conflict even while active. A digest mismatch blocks new export in this comparison. Check side order, versions, key and recipe. Identical content cannot prove issue date, study identity, current permission, calibration or scientific validity. No ledger history is appended to the review. Full measurement packages are unencrypted and linkable, including unused columns and metadata.
 
-## 校准版本时间线 / Calibration history (development)
+## 校准版本时间线 / Calibration history
 
 按上面的测量包格式准备双行校准 CSV。把它作为单独的合成来源导入同一研究。替换时从其他目录选取同名修订文件，保留旧原件。文件页可以明确切回某版。选两条统计声明、唯一键和当前校准文件，另行批准读取同名合成 CSV 的所有版本。最多 16 版，每份校准记录限 ASCII 4096 字节。可填旧**完整测量包**摘要，按所选左右顺序、键和记录重建匹配。确认换算时必须保留同一组参数。
 
@@ -359,7 +359,7 @@ The record contains only a format marker and selected booleans. No original byte
 
 记录只含格式标记及所选布尔值，不带原件、元数据、来源摘要、标识、键、行、数值、单位、日期、历史或本地路径。仅 26 种组合，摘要同样敏感，多次披露可以拼接。两种文件均未加密，不保证匿名。完整包可提取全部未选列和嵌入路径，不自动共享。0.1.14 可逐包复算原有完整包，无法读取精简记录。
 
-## Recipient inventory · 接收者可见清单（development / 开发中）
+## Recipient inventory · 接收者可见清单
 
 In **Check minimal record**, choose A and optionally B. Obtain each expected SHA-256 through an independently trusted channel. Approve local inspection. Read each question across both columns. A blank disclosure (withheld) tells you nothing about the answer. Disagreements may reflect different studies or revisions. Check them separately. Even all three matching answers cannot identify a report. Two different calibration windows can yield identical flags.
 

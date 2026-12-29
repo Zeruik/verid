@@ -13,6 +13,7 @@ import runpy
 import struct
 from string import Template
 import zipfile
+import tomllib
 import zlib
 
 
@@ -20,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 PROJECT = "https://github.com/Zeruik/verid"
 LOCALES = (("zh-CN", "index.html", "review.png"), ("en", "en.html", "review-en.png"))
-VERSION = "0.1.14"
+VERSION = tomllib.loads((ROOT/"pyproject.toml").read_text("utf8"))["project"]["version"]
 
 
 def checked(relative: str) -> Path:
