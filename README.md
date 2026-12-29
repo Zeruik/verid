@@ -2,7 +2,9 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.12
+# Verid 0.1.13 (development)
+
+[Review a revised measurement against a prior package](docs/COLUMN.md#renewal). Downloads below refer to stable 0.1.12.
 
 [Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results.
 

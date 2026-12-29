@@ -55,3 +55,9 @@ Both GitHub jobs passed. All eight published files including SHA256SUMS matched 
 先保留写入前独立备份。程序回退不改写数据，0.1.11 无 check-lab，不能读取 0.1.12 导出的新研究归档。保留新原件和新版读取器。Windows 和 Ubuntu 实测升级与回退。完整测量包未加密，含可提取原件，不能自动公开。历史偶发原因未知，未签名，未测 Wayland、ARM 桌面及实体断电。
 
 Keep a separate pre-upgrade backup. Switching programs does not roll back data. 0.1.11 lacks check-lab and rejects new 0.1.12 study archives. Preserve the new files and their reader. Full measurement packages are unencrypted and contain recoverable originals.
+
+### 0.1.13 development · 未发布
+
+升级前单独备份。0.1.12 能逐份复算本次实测的两份 v1 测量包，不支持联合比较，拒绝开发版新研究归档。回退程序未回退数据，保留新版读取器。完整包未加密，含未选列、校准与精确结果。不要公开私有包。未签名，历史偶发原因未知。
+
+Back up before upgrading. In the Ubuntu test 0.1.12 replayed both v1 measurement packages individually but rejected the new study archive. Retain the newer reader for comparisons and new archives. Rollback switches programs only. Full packages expose both originals, including unselected columns. Unsigned development build. No public assets changed.

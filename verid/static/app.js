@@ -115,6 +115,27 @@ async function operate(action,el){
       <label class="agree"><input type="checkbox" required name="approve">${t('批准本地读取两份合成原件、校准和单位换算','Approve both synthetic originals, calibration and conversion locally')}</label>`,
       'inspect-lab',t('独立复验','Recompute'));return;
   }
+  if(action==='renew'){
+    const saved=approvedPreviews.get(el.form);
+    if(!saved?.result)fail('consent_required');
+    const {result:r,request}=saved;
+    const pick=(x,i)=>{
+      const eligible=ui.state.statistics.filter(s=>s.file===x.active&&s.enabled&&s.packet.result.recipe===x.recipe&&
+        s.packet.projection.scope.unit===x.unit&&s.packet.projection.scope.column===x.column);
+      return `<label>${i?t('右侧当前声明','Right current claim'):t('左侧当前声明','Left current claim')} · F${x.active} · C${x.column} · ${h(x.unit)}
+        <select name="${i?'right':'left'}" required><option value="">${eligible.length?t('请选择','Choose'):t('需先在当前原件记录同列同方法声明','Record a matching claim on the current file first')}</option>
+        ${eligible.map(z=>`<option value="${z.id}">Z${z.id} · ${h(z.packet.claim.stated)} · ${statusLabel(z.status)}</option>`).join('')}</select></label>`;
+    };
+    show(t('复核当前版本','Review current versions'),`
+      <p>${t('锁定旧包及其左右顺序。沿用键列、统计列、方法和声明单位，分别选择当前有效声明。','Keep prior side order, keys, columns, recipe and declared units. Choose both current claims.')}</p>
+      ${r.sides.map(pick).join('')}
+      <p>${t('当前校准文件','Current calibration')} F${request.calibration_file} · ${t('旧包摘要','Prior digest')} <code>${h(request.prior_package)}</code></p>
+      <label class="agree"><input required type="checkbox" name="consent">${t('批准本地复核旧包与当前两份完整合成原件、校准版本和统计声明，仅预览','Approve local preview of old evidence, both complete current synthetic originals, calibration versions and claims')}</label>`,
+      'renew',t('复算并预览','Recompute and preview'),true);
+    approvedPreviews.set($('#dialog-form'),{study:request.study,revision:request.revision,key_column:request.key_column,
+      calibration_file:request.calibration_file,approve_calibrations:true,include_originals:true,approve_renewal:true,
+      baseline:{left:request.left,right:request.right,digest:request.prior_package,conversion:request.confirm_conversion||null},lab:'preview'});return;
+  }
   if(action==='prepare-lab'){
     const saved=approvedPreviews.get(el.form);
     if(!saved?.raw)fail('consent_required');
@@ -539,6 +560,38 @@ function calibrationHistory(x){
   </section>`;
 }
 
+function renewalPreview(summary,request){
+  const b=summary.baseline,d=summary.changes;
+  const check=z=>h(z.measured+' · ['+z.start+', '+z.end+'] · '+z.residual+' '+z.unit+' ±'+z.tolerance);
+  const filename='verid-reviewed-'+crypto.randomUUID()+'.json';
+  show(t('重新审核并另存','Review and save separately'),`
+    <section id="renewal-diff">
+      <h3>${t('旧包 → 当前复算','Previous → current')} · #${b.through}</h3>
+      <div class="hash">${t('旧整包','Previous package')} SHA-256<code>${h(b.digest)}</code></div>
+      <p>${t('旧声明及来源','Previous claims and sources')} · ${b.joint?t('仍同时在用','Still jointly active'):t('仅历史适用','Historical only')}
+        · ${t('校准文件','Calibration')} ${b.files.map(f=>'F'+f).join(', ')} → F${b.calibration}</p>
+      ${d.sides.map((s,i)=>`<article>
+        <strong>${i?t('右侧','Right'):t('左侧','Left')} · v${s.before_version} → v${s.after_version} · ${s.bytes_changed?t('原件已改变','Original changed'):t('原件字节相同','Same original bytes')}${b.withdrawn[i]?t(' · 旧声明已撤回',' · Old claim withdrawn'):''}</strong>
+        <p>${t('声明','Claim')} ${h(s.before_stated)} → ${h(s.after_stated)} · ${statusLabel(s.before_verdict)} → ${statusLabel(s.after_verdict)}</p>
+        <p>${t('复算','Result')} ${h(s.before_value)} → ${h(s.after_value)} · Δ ${h(s.value_change)} ${h(summary.inventory[i].power===2?statUnit(s.after_check.unit):s.after_check.unit)}</p>
+        <p>${s.check_changed?t('校准字段改变','Calibration fields changed'):t('校准字段相同','Same calibration fields')} · ${check(s.before_check)} → ${check(s.after_check)}</p>
+        ${s.before_check.measured!==s.after_check.measured?`<p class="warning">${t('测量日已变更，请核对原始日期','Measurement date changed. Check original dates.')}</p>`:''}
+        <details><summary>${t('旧原件摘要','Prior original digest')}</summary><code>${h(s.before_sha256)}</code></details>
+      </article>`).join('')}
+      <p>${t('配对行差异数','Unequal pairs')} ${d.before_unequal} → ${d.after_unequal}</p>
+      <strong>${t('统计差','Statistic delta')} ${h(d.before_delta)} → ${h(d.after_delta)} · ${t('变化量','Change')} ${h(d.delta_change)}</strong>
+      <p>${t('仅比较两次配对的统计结果，未确认跨版本样本身份、科学真实性或当前权限。新包不含旧包或审核历史。','Compares paired statistics only. Identity across versions, validity and permission are unverified. The new package excludes prior files and review history.')}</p>
+    </section>
+    ${packageScope(summary)}${calibrationView(summary)}
+    <p>${t('另存为新文件，保留旧包及两份独立摘要','Save separately. Retain both files and independent digests.')}</p>
+    <code id="renewal-name">${filename}</code>
+    <label class="agree"><input required type="checkbox" name="changes">${t('已重新审核版本、校准、声明和数值差异','I reviewed versions, calibration, claims and numeric changes')}</label>
+    <label class="agree"><input required type="checkbox" name="fullScope">${t('批准完整原件、未选列与元数据的未加密副本','Approve unencrypted originals, unused columns and metadata')}</label>
+    <label class="agree"><input required type="checkbox" name="approve">${t('批准仅在本机另存新包','Approve a separate local download')}</label>`,
+    'download-lab',t('另存新包','Save new package'),true);
+  approvedPreviews.set($('#dialog-form'),{request:{...request,reviewed_changes:true,renewal_digest:summary.renewal_digest},digest:summary.digest,filename});
+}
+
 function pairHistory(r){
   const x=r.history;
   const times=new Map(x.changes.map(e=>[e.event,e.at]));
@@ -625,6 +678,7 @@ function reconciliation(r,request,lab=null){
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
     ${lab?packageScope(lab)+calibrationView(lab):''}
+    ${r.history?.calibrations?.prior_matches.length?`<p>${btn('renew',t('复核当前版本并另存','Review current versions and save separately'),'','outline')}</p>`:''}
     ${!remote&&!preview&&r.history?pairHistory(r):''}
     ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
@@ -633,6 +687,7 @@ function reconciliation(r,request,lab=null){
   </section>`,preview?'scale':r.review_sha256?'preview-cross':'',
     preview?t('确认换算','Apply conversion'):r.review_sha256?t('预览双来源报告','Preview two-source report'):'',true);
   if(r.review_sha256)approvedPreviews.set($('#dialog-form'),{request,expect:r.review_sha256});
+  if(r.history?.calibrations?.prior_matches.length)approvedPreviews.set($('#dialog-form'),{request,result:r});
   if(preview)approvedPreviews.set($('#dialog-form'),{...request,confirm_conversion:c.digest});
 }
 
@@ -803,7 +858,7 @@ document.addEventListener('input',event=>{
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     $('#dialog-error').textContent='';
   }
-  if(event.target.closest('form[data-op="reconcile"],form[data-op="scale"]')){
+  if(event.target.closest('form[data-op="reconcile"],form[data-op="renew"],form[data-op="scale"]')){
     if(event.target.form.dataset.op==='reconcile'){
       const f=event.target.form.elements;
       if(event.target.name==='calFile'){
@@ -889,10 +944,11 @@ async function submit(form){
         approvedPreviews.set($('#dialog-form'),{request,digest:summary.digest});return;
       }
       if(data.fullScope!=='on'||$('#lab-digest').textContent!==saved.digest)fail('consent_required');
+      if(saved.filename&&data.changes!=='on')fail('consent_required');
       const result=await api('reconcile',{...saved.request,lab:'download',approve_lab:true,lab_digest:saved.digest});
       if(await digestHex(new TextEncoder().encode(result.raw))!==saved.digest)fail('lab_digest');
       if(!valid()||!form.elements.fullScope.checked||$('#lab-digest').textContent!==saved.digest)return;
-      download(new Blob([result.raw],{type:'application/json'}),'verid-measurement.json');close();return;
+      download(new Blob([result.raw],{type:'application/json'}),saved.filename||'verid-measurement.json');close();return;
     }
     if(op==='preview-cross'||op==='download-cross'){
       const saved=approvedPreviews.get(form),save=op==='download-cross';
@@ -947,18 +1003,22 @@ async function submit(form){
         'download-impact',t('下载 JSON','Download JSON'),true);
       approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;
     }
-    if(op==='reconcile'||op==='scale'){
+    if(op==='reconcile'||op==='scale'||op==='renew'){
       const scope=approvedPreviews.get(form),ticket={};
       if(!scope||data.consent!=='on')fail('consent_required');
       impactChecks.set(form,ticket);
-      const request=op==='scale'?scope:{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true,prior_review:data.priorReview||null};
+      const request=op==='scale'?scope:op==='renew'?{...scope,left:data.left,right:data.right,consent:true}:
+        {...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true,prior_review:data.priorReview||null};
       if(op==='reconcile'&&data.calFile){
         if(data.calConsent!=='on')fail('consent_required');
         Object.assign(request,{calibration_file:Number(data.calFile),approve_calibrations:true,prior_package:data.priorPackage||null});
       }
       if(op==='scale'&&request.confirm_conversion!==$('#scale-digest').textContent)fail('consent_required');
       const r=await api('reconcile',request);
-      if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r,request);
+      if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked){
+        if(request.baseline&&r.changes)renewalPreview(r,request);
+        else reconciliation(r,request);
+      }
       return;
     }
     if(op==='impact'){

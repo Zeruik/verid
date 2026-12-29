@@ -123,75 +123,138 @@ def reconcile(path, data):
             db.check_revision(sid, data["revision"])
         db.verify()
         state = projection(db, sid)
-        records = [find(state.get("statistics", []), i, "no_claim") for i in (left, right)]
-        files = [find(state["files"], r["file"]) for r in records]
-        if files[0]["name"].casefold() == files[1]["name"].casefold():
-            raise Problem("source_mismatch", 409)
-        from .formats import parser_sources
-        from .service import source_hash
-        local = source_hash(parser_sources())
-        if any(f["parser_sha256"] != local for f in files):
-            raise Problem("source_parser_mismatch", 409)
-        sides, tables = [], []
-        for f, record in zip(files, records):
-            scope = validate_packet(f, record)["scope"]
-            table = _table(db, f)
-            check_table(record, table)
-            tables.append(table)
-            doc = record["packet"]
-            sides.append(dict(stat=record["id"], file=f["id"], version=f["version"], kind=f["kind"],
-                              parser_sha256=f["parser_sha256"], source_sha256=f["objects"]["original"],
-                              active=record["current_file"], withdrawn=not record["enabled"],
-                              column=scope["column"], unit=scope["unit"], file_unit=f["unit"],
-                              recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
-                              stated=doc["claim"]["stated"], **_measure(doc)))
-        result = dict(format="verid-cross-source/1", study=sid, revision=state["revision"],
-                      sides=sides, key_column=key, right_key=None, mapping=None, delta=None,
-                      differences=[], blocked=None, historical=any(
-                          x["withdrawn"] or x["active"] != x["file"] for x in sides),
-                      same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
-        tracing = data.get("calibration_file") is not None or data.get("prior_package") is not None
-        if tracing:
-            if type(data.get("calibration_file")) is not int or data.get("approve_calibrations") is not True:
-                raise Problem("consent_required", 403)
-            result["calibration_scope"] = data["calibration_file"]
-        result = _align(result, tables, data.get("confirm_conversion"))
-        result["history"] = _pair_history(state, files, result, data.get("prior_review"))
-        mode = data.get("lab")
-        if mode is not None and (mode not in ("preview", "download") or data.get("include_originals") is not True):
+        return _pinned(db, state, data, left, right, key)
+
+
+def _pinned(db, state, data, left, right, key):
+    sid = state["study"]["id"]
+    records = [find(state.get("statistics", []), i, "no_claim") for i in (left, right)]
+    files = [find(state["files"], r["file"]) for r in records]
+    if files[0]["name"].casefold() == files[1]["name"].casefold():
+        raise Problem("source_mismatch", 409)
+    from .formats import parser_sources
+    from .service import source_hash
+    local = source_hash(parser_sources())
+    if any(f["parser_sha256"] != local for f in files):
+        raise Problem("source_parser_mismatch", 409)
+    sides, tables = [], []
+    for f, record in zip(files, records):
+        scope = validate_packet(f, record)["scope"]
+        table = _table(db, f)
+        check_table(record, table)
+        tables.append(table)
+        doc = record["packet"]
+        sides.append(dict(stat=record["id"], file=f["id"], version=f["version"], kind=f["kind"],
+                          parser_sha256=f["parser_sha256"], source_sha256=f["objects"]["original"],
+                          active=record["current_file"], withdrawn=not record["enabled"],
+                          column=scope["column"], unit=scope["unit"], file_unit=f["unit"],
+                          recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
+                          stated=doc["claim"]["stated"], **_measure(doc)))
+    result = dict(format="verid-cross-source/1", study=sid, revision=state["revision"],
+                  sides=sides, key_column=key, right_key=None, mapping=None, delta=None,
+                  differences=[], blocked=None, historical=any(
+                      x["withdrawn"] or x["active"] != x["file"] for x in sides),
+                  same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
+    tracing = data.get("calibration_file") is not None or data.get("prior_package") is not None
+    if tracing:
+        if type(data.get("calibration_file")) is not int or data.get("approve_calibrations") is not True:
             raise Problem("consent_required", 403)
-        wants_report = mode is not None or data.get("preview_review") is True or data.get("download_review") is True
-        if tracing:
-            if wants_report:
-                raise Problem("consent_required", 403)
-            if result["history"]["review_digest"]:
-                from .measurement import calibration_history
-                result["history"]["calibrations"] = calibration_history(
-                    db, state, files, result["history"], _cross_receipt(result), data)
-            return result
-        if (result["history"]["prior"] != "different_content" and not result["blocked"]
-                and not result["historical"] and result["mapping"]["pairs"]):
-            raw = _cross_receipt(result)
-            result["review_sha256"] = sha(raw)
-            if wants_report:
-                if data.get("expect") != sha(raw):
-                    raise Problem("revision_changed", 409)
-                if mode:
-                    from .measurement import assemble
-                    originals = [db.get(f["objects"]["original"]) for f in files]
-                    package, summary = assemble(raw, originals, data.get("calibration"))
-                    if mode == "download":
-                        if data.get("approve_lab") is not True or data.get("lab_digest") != summary["digest"]:
-                            raise Problem("consent_required", 403)
-                        summary["raw"] = package.decode("ascii")
-                    return summary
-                result["review"] = raw.decode("ascii")
-        elif wants_report:
+        result["calibration_scope"] = data["calibration_file"]
+    if "baseline" in data:
+        if not tracing or data.get("prior_package") is not None:
+            raise Problem("renewal_scope")
+        result["renewal_scope"] = sha(canonical(data["baseline"]))
+    result = _align(result, tables, data.get("confirm_conversion"))
+    result["history"] = _pair_history(state, files, result, data.get("prior_review"))
+    if "baseline" in data:
+        return _renew(db, state, data, files, tables, result)
+    mode = data.get("lab")
+    if mode is not None and (mode not in ("preview", "download") or data.get("include_originals") is not True):
+        raise Problem("consent_required", 403)
+    wants_report = mode is not None or data.get("preview_review") is True or data.get("download_review") is True
+    if tracing:
+        if wants_report:
             raise Problem("consent_required", 403)
+        if result["history"]["review_digest"]:
+            from .measurement import calibration_history
+            result["history"]["calibrations"] = calibration_history(
+                db, state, files, result["history"], _cross_receipt(result), data)
         return result
+    if (result["history"]["prior"] != "different_content" and not result["blocked"]
+            and not result["historical"] and result["mapping"]["pairs"]):
+        raw = _cross_receipt(result)
+        result["review_sha256"] = sha(raw)
+        if wants_report:
+            if data.get("expect") != sha(raw):
+                raise Problem("revision_changed", 409)
+            if mode:
+                from .measurement import assemble
+                originals = [db.get(f["objects"]["original"]) for f in files]
+                package, summary = assemble(raw, originals, data.get("calibration"))
+                if mode == "download":
+                    if data.get("approve_lab") is not True or data.get("lab_digest") != summary["digest"]:
+                        raise Problem("consent_required", 403)
+                    summary["raw"] = package.decode("ascii")
+                return summary
+            result["review"] = raw.decode("ascii")
+    elif wants_report:
+        raise Problem("consent_required", 403)
+    return result
 
 
 CROSS = "verid-cross-review/1"
+
+
+def _renew(db, state, data, files, tables, result):
+    from .measurement import assemble, calibration_history, compare_measurements
+    old = data["baseline"]
+    if (not isinstance(old, dict) or set(old) != {"left", "right", "digest", "conversion"}
+            or data.get("approve_renewal") is not True or data.get("approve_calibrations") is not True
+            or data.get("include_originals") is not True or data.get("lab") not in ("preview", "download")
+            or type(data.get("revision")) is not int or result["historical"]):
+        raise Problem("consent_required", 403)
+    if not result["history"]["review_digest"]:
+        if result.get("conversion") and not result["conversion"]["applied"] and data["lab"] == "preview":
+            return result
+        raise Problem("renewal_scope")
+    fid = data["calibration_file"]
+    previous = _pinned(db, state, dict(calibration_file=fid, approve_calibrations=True,
+                                      prior_package=old["digest"], confirm_conversion=old["conversion"]),
+                       old["left"], old["right"], result["key_column"])
+    past = previous["history"].get("calibrations")
+    if not past or not past["prior_matches"]:
+        raise Problem("renewal_anchor")
+    for i, side in enumerate(previous["sides"]):
+        if side["active"] != files[i]["id"]:
+            raise Problem("renewal_scope")
+        old_table = _table(db, find(state["files"], side["file"]))
+        for col in (side["column"], previous["right_key"] if i else result["key_column"]):
+            if col > len(tables[i][0]) or old_table[0][col-1] != tables[i][0][col-1]:
+                raise Problem("renewal_scope")
+    report = _cross_receipt(result)
+    current = calibration_history(db, state, files, result["history"], report, data)
+    active = next(r for r in current["records"] if r["file"] == fid)
+    if "checks" not in active:
+        raise Problem(active["status"])
+    originals = [db.get(f["objects"]["original"]) for f in files]
+    package, summary = assemble(report, originals, db.get(active["sha256"]).decode("ascii"))
+    if summary["digest"] == old["digest"].lower():
+        raise Problem("renewal_unchanged")
+    prior = next(r for r in past["records"] if r["file"] in past["prior_matches"])
+    summary["changes"] = compare_measurements(previous, result, prior["checks"], summary["checks"])
+    summary["baseline"] = dict(digest=old["digest"].lower(), files=past["prior_matches"],
+                               joint=previous["history"]["joint"], through=state["revision"],
+                               withdrawn=[s["withdrawn"] for s in previous["sides"]],
+                               calibration=fid, prior_calibration=prior["sha256"])
+    if data["lab"] == "download":
+        if (data.get("approve_lab") is not True or data.get("reviewed_changes") is not True
+                or data.get("lab_digest") != summary["digest"]
+                or data.get("renewal_digest") != sha(canonical(summary))):
+            raise Problem("consent_required", 403)
+        summary["raw"] = package.decode("ascii")
+    else:
+        summary["renewal_digest"] = sha(canonical(summary))
+    return summary
 
 
 def _cross_receipt(result):

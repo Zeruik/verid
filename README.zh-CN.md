@@ -2,7 +2,9 @@
 
 ![Verid 个人项目 TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.12
+# Verid 0.1.13（开发中）
+
+[核对旧包并重新审核测量修订](docs/COLUMN.md#renewal)。以下下载说明对应稳定版 0.1.12。
 
 [私有测量包](docs/COLUMN.md)包含两份完整合成原件、未选列和元数据、校准 CSV 及派生结果。
 

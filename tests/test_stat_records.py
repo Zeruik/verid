@@ -320,6 +320,55 @@ class Statistics(unittest.TestCase):
             self.act("reconcile", **args, calibration_file=foreign)
         self.assertEqual(self.act("reconcile", **args, calibration_file=a)["history"]["calibrations"], later)
 
+    def test_renewal(self):
+        from verid.measurement import HEADER, verify_lab
+        def add(name, raw):
+            return self.act("import", files=[upload(name, raw, unit="cm")])["outcome"]["files"][0]
+        left = self.save(claimed="8/3")
+        source = b"site,length\nC,22\nB,21\nA,18\n"
+        right = self.save(file=add("replica.csv", source), claimed="26/9")
+        cal = (HEADER + "\nleft," + sha(self.raw) + ",1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0\n"
+               + "right," + sha(source) + ",1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0\n")
+        args = dict(left=left, right=right, consent=True, key_column=1)
+        digest = self.act("reconcile", **args)["review_sha256"]
+        preview = self.act("reconcile", **args, expect=digest, calibration=cal, include_originals=True, lab="preview")
+        old = self.act("reconcile", **args, expect=digest, calibration=cal, include_originals=True,
+                       lab="download", approve_lab=True, lab_digest=preview["digest"])["raw"].encode()
+        fid = add("checks.csv", cal.encode())
+        baseline = dict(left=left, right=right, conversion=None, digest=sha(old))
+        args.update(calibration_file=fid, baseline=baseline, approve_calibrations=True,
+                    approve_renewal=True, include_originals=True, lab="preview")
+        with self.assertRaisesRegex(Problem, "renewal_unchanged"):
+            self.act("reconcile", **args)
+        revised = b"site,length\nA,18\nB,20\nC,24\n"
+        args["left"] = self.save(file=self.add(revised), claimed="56/9")
+        with self.assertRaisesRegex(Problem, "calibration_binding"):
+            self.act("reconcile", **args)
+        args["calibration_file"] = add("checks.csv", cal.replace(sha(self.raw)+",1", sha(revised)+",2").encode())
+        before = self.path.read_bytes()
+        summary = self.act("reconcile", **args)
+        self.assertEqual(summary["changes"]["delta_change"], "-32/9")
+        self.assertNotIn("raw", summary)
+        with self.assertRaisesRegex(Problem, "renewal_anchor"):
+            self.act("reconcile", **dict(args, baseline=dict(baseline, digest="0"*64)))
+        args.update(lab="download", approve_lab=True, lab_digest=summary["digest"],
+                    renewal_digest=summary["renewal_digest"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args)
+        args["reviewed_changes"] = True
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **dict(args, renewal_digest="a"*64))
+        fresh = self.act("reconcile", **args)["raw"].encode()
+        self.assertEqual(verify_lab(old, sha(old), approved=True)["delta"], "2/9")
+        self.assertEqual(verify_lab(fresh, summary["digest"], approved=True)["delta"], "-10/3")
+        self.assertEqual(before, self.path.read_bytes())
+        self.act("toggle-stat", stat=right, enabled=False, reason="withdraw")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args)
+        self.act("toggle-stat", stat=right, enabled=True, reason="restore")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args)
+
     def test_measurement(self):
         from verid.measurement import HEADER, verify_lab
         raw = b"site,length\nC,220\nB,210\nA,180\n"

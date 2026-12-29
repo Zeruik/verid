@@ -19,7 +19,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
-  if(incoming.length===3&&incoming[2]==='lab'){
+  if(incoming.length===5&&incoming[2]==='lab'){
     await restart(true);
     const before=await readFile(db);
     await tab('audit');await act('open-lab');
@@ -27,7 +27,11 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await click('[name=approve]');await confirm();await find('#verified-impact');
     assert.match(await text('#verified-impact'),/Δ = 1\/10/);
     assert.match(await text('#calibration-result'),/超出容差/);
-    assert.equal(await text('#lab-digest'),incoming[1]);
+    assert.equal(await text('#lab-digest'),incoming[1]);await close();await act('open-lab');
+    await attach([incoming[3]],'[name=package]');await type('[name=digest]',incoming[4]);
+    await click('[name=approve]');await confirm();await find('#verified-impact');
+    assert.match(await text('#verified-impact'),/Δ = 2\/5/);
+    assert.equal(await text('#lab-digest'),incoming[4]);
     assert.deepEqual(await readFile(db),before);
     console.log('PASS new read-only recipient replay and calibration warnings');return;
   }
@@ -308,7 +312,56 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.deepEqual([result.review.delta,result.current_status,result.checks[1].issues],
       ['1/10','unknown',['outside_window','outside_tolerance']]);
     assert.deepEqual(await readFile(db),before);
-    out.push(file,digest,'lab');console.log('PASS calibration mismatch, cancel, save, withdraw, CLI',digest);return;
+    await restart();
+    const revisedLeft=join(other,'scale.csv'),revisedRight=join(other,'gauge.csv'),freshCal=join(other,'checks.csv');
+    const changed=['order,gap,note\nC,3.5,unused\nA,0.5,unused\nB,2,unused\n','order,gap\nC,36\nA,15\nB,21\n'];
+    const hashOf=x=>createHash('sha256').update(x).digest('hex');
+    const freshCSV=[header,'left,'+hashOf(changed[0])+',2,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0',
+      'right,'+hashOf(changed[1])+',2,mm,2026-02-01,2026-01-01,2026-02-03,10,11,1'].join('\n');
+    for(const [i,path] of [revisedLeft,revisedRight,freshCal].entries()){
+      await writeFile(path,i<2?changed[i]:freshCSV);
+      await tab('files');await upload(path);
+      await until(()=>expression('!document.querySelector("dialog[open]")'),'revision');
+      if(i<2)await record(i?'24':'2',false,2,0,i?5:6);
+    }
+    await inspect(5);await toggle('prior claim withdrawn');
+    await restart(true);
+    const snapshot=await readFile(db);
+    const renew=async()=>{
+      await inspect(3);await act('reconcile');await select('right',1);await select('matchKey',1);
+      const pos=await expression('Array.from(document.querySelector("[name=calFile]").options).findIndex(x=>x.value==="16")');
+      assert.ok(pos>0);await select('calFile',pos);await type('[name=priorPackage]',digest);
+      await click('[name=calConsent]');await click('[name=consent]');await confirm();await find('#scale');
+      await click('[name=consent]');await confirm();await find('#cal-history');
+      assert.match(await text('#pair-history'),/旧声明|已撤回/);
+      await act('renew');await select('left',1);await select('right',1);
+      await click('[name=consent]');await confirm();await find('#scale');
+      await click('[name=consent]');await confirm();await find('#renewal-diff');
+      const view=await text('#renewal-diff');
+      assert.match(view,/旧声明已撤回/);assert.match(view,/1\/10 → 2\/5 · 变化量 3\/10/);
+      assert.match(view,/原件已改变/);assert.match(view,/校准字段改变/);
+    };
+    await renew();await click('[name=fullScope]');await click('[name=approve]');
+    const count2=apiCount();await confirm();assert.equal(apiCount(),count2);await close();
+    assert.deepEqual(await readdir(downloads),['verid-measurement.json']);
+    await renew();
+    const newName=await text('#renewal-name'),newDigest=await text('#lab-digest');
+    assert.match(newName,/^verid-reviewed-[0-9a-f-]+\.json$/);
+    await click('[name=changes]');await click('[name=fullScope]');await click('[name=approve]');
+    await confirm();await completedDownload(newName);
+    const newer=join(downloads,newName);
+    assert.equal(hashOf(await readFile(newer)),newDigest);
+    const compare=['check-lab',newer,'--approve','--expect-sha256',newDigest,'--previous',file,'--previous-sha256',digest];
+    assert.throws(()=>command(...compare),e=>e.status===2);
+    const both=command(...compare,'--approve-previous');
+    assert.deepEqual([both.changes.delta_change,both.changes.sides[0].value_change,both.changes.sides[0].bytes_changed],['3/10','0',true]);
+    assert.equal(await readFile(file,'utf8'),raw);assert.deepEqual(await readFile(db),snapshot);
+    for(const [i,path] of [revisedLeft,revisedRight,freshCal].entries())
+      assert.equal(await readFile(path,'utf8'),i<2?changed[i]:freshCSV);
+    for(const [i,path] of [left,right].entries())assert.deepEqual(await readFile(path),Buffer.from(doc.originals[i],'base64'));
+    assert.equal(await readFile(cal,'utf8'),csv);
+    out.push(file,digest,'lab',newer,newDigest);
+    console.log('PASS approved revision, cancel, save separately, exact comparison',digest,newDigest);return;
   }
   if(process.env.VERID_IMPACT==='exchange'){
     const left=join(folder,'clock.csv'),right=join(folder,'logger.xlsx');

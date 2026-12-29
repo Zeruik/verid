@@ -168,6 +168,30 @@ def calibration_history(db, state, files, history, report, data):
                 correction_applied=False)
 
 
+def compare_measurements(before, after, old_checks, checks):
+    """Compare explicit positions. Offline, common provenance remains unverified."""
+    from fractions import Fraction
+    if (before["key_column"], before["right_key"]) != (after["key_column"], after["right_key"]):
+        raise Problem("renewal_scope")
+    sides = []
+    for i, (a, b) in enumerate(zip(before["sides"], after["sides"])):
+        if any(a[k] != b[k] for k in ("kind", "recipe", "unit", "power", "column", "parser_sha256")):
+            raise Problem("renewal_scope")
+        prior, now = old_checks[i], checks[i]
+        sides.append(dict(before_version=a["version"], after_version=b["version"],
+                          before_sha256=a["source_sha256"], after_sha256=b["source_sha256"],
+                          bytes_changed=a["source_sha256"] != b["source_sha256"],
+                          before_value=a["value"], after_value=b["value"],
+                          value_change=str(Fraction(b["value"]) - Fraction(a["value"])),
+                          before_verdict=a["verdict"], after_verdict=b["verdict"],
+                          before_stated=a["stated"], after_stated=b["stated"],
+                          before_check=prior, after_check=now, check_changed=prior != now))
+    return dict(sides=sides, before_delta=before["delta"], after_delta=after["delta"],
+                delta_change=str(Fraction(after["delta"]) - Fraction(before["delta"])),
+                before_unequal=len(before["differences"]), after_unequal=len(after["differences"]),
+                identity_verified=False, permissions_verified=False)
+
+
 def verify_lab(raw, expected, *, approved=False):
     from .impact import CROSS, verify_review
     if approved is not True:

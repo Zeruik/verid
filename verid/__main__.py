@@ -45,6 +45,9 @@ def parser():
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
         if name == "check-lab":
+            sub.add_argument("--previous", type=Path, help="Also compare a previous authorized package")
+            sub.add_argument("--previous-sha256")
+            sub.add_argument("--approve-previous", action="store_true")
             sub.add_argument("package", type=Path)
             sub.add_argument("--expect-sha256", required=True)
             sub.add_argument("--approve", action="store_true", required=True,
@@ -158,7 +161,15 @@ def read_regular(source, limit):
 def execute(args):
     if args.command == "check-lab":
         from .measurement import LIMIT, verify_lab
-        return verify_lab(read_regular(args.package, LIMIT), args.expect_sha256.lower(), approved=args.approve)
+        result = verify_lab(read_regular(args.package, LIMIT), args.expect_sha256.lower(), approved=args.approve)
+        if args.previous is not None or args.previous_sha256 is not None or args.approve_previous:
+            from .measurement import compare_measurements
+            if not (args.previous and args.previous_sha256 and args.approve_previous):
+                raise Problem("consent_required", 403)
+            old = verify_lab(read_regular(args.previous, LIMIT), args.previous_sha256.lower(), approved=True)
+            result["previous_digest"] = old["digest"]
+            result["changes"] = compare_measurements(old["review"], result["review"], old["checks"], result["checks"])
+        return result
     if args.command == "check-impact":
         from .impact import verify_review
         from .formats import MAX_BYTES

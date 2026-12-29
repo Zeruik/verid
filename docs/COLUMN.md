@@ -272,3 +272,19 @@ python -I -B launch.py reconcile --data-dir WORKSPACE --study 1 --left 3 --right
 Replace example IDs with local ones. For a conversion preview inspect the rule before adding `--confirm-conversion SHA256`. This read-only mode has no download. In `history.calibrations`, intervals exclude the end event. Missing evidence before import, withdrawal and changed sources must be read separately from the pinned calibration checks. Validity dates and tolerances include both endpoints. Date changes use the first prior-package match, otherwise the first correctly bound record. If no match, check original bytes, versions, units, key, line endings and side order. Identical copies can match multiple revisions. The ledger cannot establish issuance time.
 
 校准依据由用户选择，不自动推断来源或证书真伪。完整包未加密、可关联，下载后不能召回。离线复算不证明当前授权或科学真实性。Calibration selection is manual. No certificate authentication, automatic correction or sharing. Full packages are unencrypted, linkable and cannot be recalled. Replay cannot establish current permission or scientific validity.
+
+## Renewal
+
+**重新审核**　在同一研究的统计图中选择旧声明对、稳定键及相应校准历史。先用单包复验核对旧文件与另存的摘要，再按摘要重建历史版本。核对撤回记录、有效期和容差后选择重审，按原方向选择两条启用的后续声明与新版校准表。确认键、单位和换算，逐侧查看原件摘要、数值、声明与校准变化。撤回或再次启用之后请重新预览。校准检查依据所填测量日期，不会校正数据。
+
+分别批准差异和完整包范围后才会下载独立文件。取消不产生新包。保留旧包和两份独立摘要，浏览器另存时不要手动覆盖。完整包未加密，原表包括未选列、校准记录和精确结果均可关联。审批仅对本次操作有效，下载后不能召回。两个包各自使用旧格式，不含签名、审批历史或父包指针。
+
+**Review a revision** · Verify the original file against a separately retained digest first. In one study, select the historical claims, keys and calibration history, reconstruct the prior digest and inspect withdrawals and check failures. Review active successors in the same order with the revised calibration. Confirm conversion and compare source hashes, values, claims and checks. Preview again after any status change. Checks use supplied measurement dates and never correct readings.
+
+Approve differences and full contents separately. Cancel to leave both the study and prior file untouched. Save under a fresh name and retain both hashes separately. Each unencrypted v1 package includes both originals with unselected columns, checks and exact results. It is linkable and cannot be recalled. Approval is local to this operation. Neither package embeds a signature, approval log or parent link.
+
+```
+python launch.py check-lab new.json --expect-sha256 NEW_HASH --approve --previous old.json --previous-sha256 OLD_HASH --approve-previous
+```
+
+离线命令逐包重算，按列位置、格式、方法和单位比较。请另核对字段含义与样本身份。Offline comparison checks positions, formats, methods and units after separate replays. Confirm field meaning independently. No proof of common lineage, sample identity, current permission or scientific validity. 程序回退不保证归档降级。Retain the newer reader for new study archives.
