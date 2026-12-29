@@ -125,6 +125,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.equal(await expression('document.activeElement.selectedIndex'),i);
   };
   const record=async(claim,cancel=false,column=2,recipe=2,unit=6)=>{
+    const existingDownloads=await readdir(downloads);
     await act('column');await select('column',column);await select('unit',unit);await select('recipe',recipe);
     await type('[name=claimed]',claim);await click('[name=consent]');await confirm();
     await find('#column-json');
@@ -134,7 +135,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await click('[name=persist]');
     if(cancel){await close();return;}
     await confirm();await find('#recorded-stat');
-    assert.deepEqual(await readdir(downloads),[]);
+    assert.deepEqual(await readdir(downloads),existingDownloads);
     return hash;
   };
   const inspect=async id=>{
@@ -146,6 +147,58 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='timeline'){
+    const third=join(folder,'third');await mkdir(third);
+    const tables=[];
+    for(const [dir,a,b] of [[folder,[2,4,6],[2,4,6]],[other,[2,4,7],[2,5,6]],[third,[3,4,5],[2,5,8]]]){
+      for(const [name,values,order] of [['meter',a,[0,1,2]],['replica',b,[2,0,1]]]){
+        const path=join(dir,name+'.csv');
+        const bytes='plot,height\n'+order.map(i=>'P'+i+','+values[i]+'\n').join('');
+        await writeFile(path,bytes);tables.push([path,bytes]);
+      }
+    }
+    const compare=async(id,index,digest)=>{
+      await inspect(id);await act('reconcile');await select('right',index);await select('matchKey',1);
+      if(digest)await type('[name=priorReview]',digest);
+      await click('[name=consent]');await confirm();await find('#pair-history');
+      return text('#pair-history');
+    };
+    const read=(left,right,...rest)=>command('reconcile','--data-dir',data,'--study','1',
+      '--left',String(left),'--right',String(right),'--key-column','1','--approve',...rest);
+    await upload(tables[0][0]);await record('4',false,2,0);
+    await tab('files');await upload(tables[1][0]);await record('4',false,2,0);
+    assert.match(await compare(3,1),/#5 → 当前/);
+    await confirm();await find('#impact-json');
+    const digest=await text('#impact-hash');
+    await click('[name=approve]');await confirm();await completedDownload('verid-cross.json');
+    const packet=join(downloads,'verid-cross.json'),original=await readFile(packet);
+    assert.equal(createHash('sha256').update(original).digest('hex'),digest);
+    for(let i=2;i<6;i++){
+      await tab('files');await upload(tables[i][0]);
+      await until(()=>expression('!document.querySelector("dialog[open]")'),'revision');
+      if(i>=4)await record('4',false,2,0);
+    }
+    await inspect(5);await toggle('old only');
+    const before=await readFile(db);
+    await restart(true);
+    const old=await compare(3,1,digest);
+    assert.match(old,/#5 → #6/);assert.match(old,/已撤回/);assert.match(old,/与旧报告内容一致/);
+    assert.equal(old.match(/当前原件已切换/g).length,2);await close();
+    const changed=await compare(9,2,digest);
+    assert.match(changed,/冲突/);assert.match(changed,/与旧报告内容不符/);
+    assert.match(await text('#reconciled'),/Δ = 1 /);await close();
+    const prior=read(3,5,'--prior-review',digest),next=read(9,11,'--prior-review',digest);
+    assert.deepEqual(prior.history.windows,[{start:5,stop:6}]);
+    assert.deepEqual(prior.history.sources.map(x=>[x.version,x.needs_recheck,x.withdrawn]),[[3,true,false],[3,true,true]]);
+    assert.deepEqual([next.delta,next.history.prior,next.history.joint,next.sides[1].verdict],['1','different_content',true,'conflict']);
+    assert.equal(next.review_sha256,undefined);
+    const replay=command('check-impact',packet,tables[0][0],tables[1][0],'--expect-sha256',digest,'--approve','--approve-cross');
+    assert.deepEqual([replay.delta,replay.current_status],['0','unknown']);
+    assert.deepEqual(await readFile(db),before);assert.deepEqual(await readFile(packet),original);
+    for(const [path,bytes] of tables)assert.equal(await readFile(path,'utf8'),bytes);
+    assert.deepEqual(await readdir(downloads),['verid-cross.json']);
+    console.log('PASS two revisions per source, historical withdrawal, current conflict, immutable old report',digest);return;
+  }
   if(process.env.VERID_IMPACT==='lab'){
     const left=join(folder,'scale.csv'),right=join(folder,'gauge.csv'),cal=join(folder,'checks.csv');
     await writeFile(left,'order,gap,note\nA,1,synthetic-path/plot\nB,2,unused\nC,3,unused\n');

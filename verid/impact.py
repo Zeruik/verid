@@ -56,6 +56,59 @@ def _pair(prior, table, key, index):
                 removed=[i for v, i in left.items() if v not in right])
 
 
+def _pair_history(state, files, result, prior):
+    """Intervals are local study event boundaries, never permissions or issue dates."""
+    if prior is not None and (type(prior) is not str or len(prior) != 64
+                              or any(c not in "0123456789abcdefABCDEF" for c in prior)):
+        raise Problem("bad_request")
+    sides = result["sides"]
+    claims = [s["stat"] for s in sides]
+    pins = [s["file"] for s in sides]
+    names = {f["name"].casefold(): i for i, f in enumerate(files)}
+    versions = {f["id"]: f for f in state["files"] if f["name"].casefold() in names}
+    active, enabled = [None, None], [False, False]
+    changes, windows = [], []
+    joint = False
+    for event in state["audit"]:
+        kind, seq, linked = event["kind"], event["id"], event["related"]
+        if kind in ("file.added", "file.selected"):
+            fid = seq if kind == "file.added" else linked
+            if fid not in versions:
+                continue
+            f = versions[fid]
+            i = names[f["name"].casefold()]
+            active[i] = fid
+        elif kind in ("stat.saved", "stat.withdrawn", "stat.restored"):
+            stat = seq if kind == "stat.saved" else linked
+            if stat not in claims:
+                continue
+            i = claims.index(stat)
+            enabled[i] = kind != "stat.withdrawn"
+        else:
+            continue
+        now = active == pins and all(enabled)
+        if now and not joint:
+            windows.append(dict(start=seq, stop=None))
+        elif not now and joint:
+            windows[-1]["stop"] = seq
+        joint = now
+        changes.append(dict(event=seq, at=event["at"], kind=kind, side=i, active=active[i],
+                            version=versions[active[i]]["version"], joint=joint))
+    if active != [s["active"] for s in sides] or joint == result["historical"]:
+        raise Problem("projection_mismatch")
+    comparable = not result["blocked"] and result["mapping"]["pairs"]
+    digest = sha(_cross_receipt(result)) if comparable else None
+    match = ("not_supplied" if prior is None else "unavailable" if not digest
+             else "same_content" if prior.lower() == digest else "different_content")
+    return dict(format="verid-pair-history/1", through=state["revision"], changes=changes,
+                windows=windows, joint=joint, review_digest=digest, prior=match,
+                permissions_checked=False, issued_at=None, calibration_checked=False,
+                sources=[dict(active=fid, version=versions[fid]["version"],
+                              sha256=versions[fid]["objects"]["original"],
+                              needs_recheck=fid != s["file"], withdrawn=s["withdrawn"],
+                              pinned_verdict=s["verdict"]) for s, fid in zip(sides, active)])
+
+
 def reconcile(path, data):
     """Compare two pinned columns, never substituting a newer source or guessing keys."""
     from .service import projection
@@ -98,11 +151,13 @@ def reconcile(path, data):
                           x["withdrawn"] or x["active"] != x["file"] for x in sides),
                       same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
         result = _align(result, tables, data.get("confirm_conversion"))
+        result["history"] = _pair_history(state, files, result, data.get("prior_review"))
         mode = data.get("lab")
         if mode is not None and (mode not in ("preview", "download") or data.get("include_originals") is not True):
             raise Problem("consent_required", 403)
         wants_report = mode is not None or data.get("preview_review") is True or data.get("download_review") is True
-        if not result["blocked"] and not result["historical"] and result["mapping"]["pairs"]:
+        if (result["history"]["prior"] != "different_content" and not result["blocked"]
+                and not result["historical"] and result["mapping"]["pairs"]):
             raw = _cross_receipt(result)
             result["review_sha256"] = sha(raw)
             if wants_report:

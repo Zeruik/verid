@@ -240,3 +240,19 @@ python -I -B launch.py check-lab verid-measurement.json --expect-sha256 DIGEST -
 Windows 安装版与便携版 Verid.exe 的工作目录为应用目录。调用 check-lab 请使用测量包绝对路径和**完整测量包**摘要。内嵌差异报告与校准 CSV 各自的摘要不能代替它。
 
 With installed or portable Verid.exe use the absolute path to the JSON file. The launcher runs in the application directory. Supply the **full measurement package** digest for check-lab. The embedded comparison and calibration CSV have separate digests.
+
+## 双来源版本轨迹 / Pair history (development)
+
+在证据图选一条已保存的统计声明，进入跨来源核对，选择另一条声明和唯一键。可选填旧双来源差异报告的 SHA-256（测量包内嵌报告的摘要也可，不能填整包或校准摘要）。核对权限后只读复算。换算仍需单独确认。
+
+事件区间从两条声明均启用且所用原件均在用时开始，到任一条件不满足的事件之前结束。恢复后另起区间。序号来自全库，仅列本研究相关变更。界面显示最近 20 段和 40 个变更，本机时间仅供定位。CLI 返回全部区间和相关变更。
+
+```sh
+python -I -B launch.py reconcile --data-dir WORKSPACE --study 1 --left 3 --right 5 --key-column 1 --approve --prior-review DIGEST
+```
+
+In the graph choose a saved statistic, a second source and a unique key. Optionally supply the old cross-review SHA-256, including the embedded comparison digest from a measurement package. Do not use the full package or calibration digest. Approve both pinned reads and separately approve any conversion. Intervals include the first joint event and exclude the first switch or withdrawal ending that interval. Restoration opens a new interval. The UI shows the last 20 intervals and 40 changes. The CLI lists all relevant events in that study.
+
+新来源需另行授权核查。锁定值的冲突和是否在用分别显示。摘要不同先核对左右顺序、版本、键及计算方法，本次不开放新导出。摘要相同也无法证明签发时间、研究归属、当前授权、校准或科学真实性。原报告与撤回历史不变。完整测量包未加密，含未选列和元数据，不能视为匿名。
+
+Recheck newer sources separately. A pinned claim may conflict even while active. A digest mismatch blocks new export in this comparison. Check side order, versions, key and recipe. Identical content cannot prove issue date, study identity, current permission, calibration or scientific validity. No ledger history is appended to the review. Full measurement packages are unencrypted and linkable, including unused columns and metadata.

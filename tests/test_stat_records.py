@@ -211,6 +211,58 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_never_joint(self):
+        left = self.save(claimed="8/3")
+        self.act("toggle-stat", stat=left, enabled=False, reason="before second source")
+        b = self.act("import", files=[upload("meter.csv", self.raw, unit="cm")])["outcome"]["files"][0]
+        right = self.save(file=b, claimed="8/3")
+        r = self.act("reconcile", left=left, right=right, consent=True, key_column=1)
+        self.assertEqual(r["history"]["windows"], [])
+        self.assertFalse(r["history"]["joint"])
+        self.assertEqual(r["delta"], "0")
+        self.assertNotIn("review_sha256", r)
+
+    def test_pair_history(self):
+        def second(data):
+            return self.act("import", files=[upload("gauge.csv", data, unit="cm")])["outcome"]["files"][0]
+        left = self.save(claimed="8/3")
+        b = second(b"site,length\nC,22\nB,20\nA,18\n")
+        right = self.save(file=b, claimed="3")
+        args = dict(left=left, right=right, consent=True, key_column=1)
+        result = self.act("reconcile", **args)
+        original = result["review_sha256"]
+        self.assertEqual(result["history"]["windows"], [dict(start=right, stop=None)])
+        self.assertEqual(result["history"]["sources"][1]["pinned_verdict"], "conflict")
+        self.assertNotIn("review_sha256", self.act("reconcile", **args, prior_review="a"*64))
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args, prior_review="a"*64, preview_review=True, expect=original)
+        with self.assertRaisesRegex(Problem, "bad_request"):
+            self.act("reconcile", **args, prior_review="")
+        args.update(prior_review=original)
+        a2 = self.add(b"site,length\nA,18\nB,21\nC,22\n")
+        second(b"site,length\nA,22\nB,21\nC,19\n")
+        self.add(b"site,length\nA,19\nB,20\nC,21\n")
+        b3 = second(b"site,length\nA,21\nB,22\nC,24\n")
+        self.act("select", file=self.file, reason="private marker")
+        self.act("toggle-stat", stat=right, enabled=False, reason="private marker")
+        self.act("select", file=b, reason="back")
+        before = self.path.read_bytes()
+        hist = self.act("reconcile", **args)["history"]
+        self.assertEqual(hist["prior"], "same_content")
+        self.assertFalse(hist["joint"])
+        self.assertTrue(hist["sources"][1]["withdrawn"])
+        self.assertEqual(hist["windows"], [dict(start=right, stop=a2)])
+        self.assertNotIn("private marker", json.dumps(hist))
+        self.assertIn(b3, [c["active"] for c in hist["changes"]])
+        self.assertEqual(before, self.path.read_bytes())
+        resumed = self.act("toggle-stat", stat=right, enabled=True, reason="again")["outcome"]["event"]
+        r = self.act("reconcile", **args)
+        self.assertEqual(r["history"]["windows"][-1], dict(start=resumed, stop=None))
+        self.assertTrue(r["history"]["joint"])
+        self.assertEqual(r["review_sha256"], original)
+        self.assertNotIn("history", json.loads(self.act("reconcile", **args, preview_review=True,
+                                                        expect=original)["review"]))
+
     def test_measurement(self):
         from verid.measurement import HEADER, verify_lab
         raw = b"site,length\nC,220\nB,210\nA,180\n"

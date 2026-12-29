@@ -196,6 +196,8 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
         <select required name="matchKey"><option value="">${t('请选择','Choose')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <p>${t('按唯一同名表头找右表键列，精确匹配非空键。复算两份锁定原件的全部行。同名测量列及方法须一致。不同物理单位需另行确认换算。','The right key must have the same unique header. Match exact nonempty keys. Recompute all rows of both pinned originals. Measurement headers and methods must agree. Physical conversion requires separate approval.')}</p>
+      <label>${t('可选 · 旧双来源差异报告 SHA-256（不要填整包摘要）','Optional · Previous comparison SHA-256 (not the full package digest)')}
+        <input name="priorReview" pattern="[a-fA-F0-9]{64}" maxlength="64" autocomplete="off"></label>
       <label class="agree"><input required name="consent" type="checkbox">${t('我有权核对这两份合成原件，批准仅在本地读取','I may check both synthetic originals and approve this local read')}</label>`,
       'reconcile',t('核对两份原件','Check both originals'),true);
     approvedPreviews.set($('#dialog-form'),{left:id,revision,study:study.id});return;
@@ -498,6 +500,38 @@ function calibrationView(summary){
     <div class="hash">${t('完整测量包','Full measurement package')} SHA-256<code id="lab-digest">${h(summary.digest)}</code></div></section>`;
 }
 
+function pairHistory(r){
+  const x=r.history;
+  const times=new Map(x.changes.map(e=>[e.event,e.at]));
+  const eventNames={'file.added':t('导入','Imported'),'file.selected':t('切换','Selected'),
+    'stat.saved':t('声明保存','Claim saved'),'stat.withdrawn':t('声明撤回','Withdrawn'),'stat.restored':t('声明恢复','Restored')};
+  const comparison={same_content:t('与旧报告内容一致','Same content as prior report'),
+    different_content:t('与旧报告内容不符。请核对两条声明的顺序、版本、键和报告摘要。','Different content. Check claim order, versions, key and report digest.'),
+    unavailable:t('尚不能比对摘要。先解决配对或换算问题。','Digest unavailable. Resolve pairing or conversion first.')};
+  return `<section id="pair-history">
+    <h3>${t('两份锁定原件的使用记录','Pinned source history')} · #${x.through}</h3>
+    ${x.sources.map((v,i)=>`<article>
+      <strong>Z${r.sides[i].stat} · F${r.sides[i].file} v${r.sides[i].version} → F${v.active} v${v.version}</strong>
+      <p>${t('锁定声明','Pinned claim')} · ${statusLabel(v.pinned_verdict)}
+      ${v.withdrawn?t(' · 已撤回，保留历史',' · Withdrawn, history retained'):''}</p>
+      ${v.needs_recheck?`<p class="warning">${t('当前原件已切换。旧结果不能沿用，需另行授权复核当前版本。','Source switched. Recheck the current version with separate approval before reusing results.')}</p>`:''}
+      <details><summary>${t('当前原件摘要','Current source digest')}</summary><code>${h(v.sha256)}</code></details>
+    </article>`).join('')}
+    <p>${t('两条声明同时启用且原件在用的区间，结束事件不计入','Both claims enabled and both originals active, end event excluded')}</p>
+    <div id="joint-windows">${x.windows.slice(-20).map(w=>'#'+w.start+' → '+(w.stop?'#'+w.stop:t('当前','Now'))).join(' · ')||t('从未同时在用','Never jointly active')}</div>
+    ${x.windows.length?`<details><summary>${t('区间时间（本机事件时钟）','Interval times (local ledger clock)')}</summary>
+      ${x.windows.slice(-20).map(w=>`<p>#${w.start} · ${h(times.get(w.start))} → ${w.stop?h(times.get(w.stop)):t('当前','Now')}</p>`).join('')}
+    </details>`:''}
+    ${x.windows.length>20?t('仅列最近 20 段，共 ','Latest 20 of ')+x.windows.length:''}
+    <details><summary>${t('变更记录，最近 40 条 / 共','Latest 40 changes / total')} ${x.changes.length}</summary>
+      ${x.changes.slice(-40).reverse().map(e=>`<p>#${e.event} · ${h(e.at)} · ${e.side?t('右侧','Right'):t('左侧','Left')} · ${eventNames[e.kind]} · ${t('当时在用','Then active')} F${e.active} v${e.version}</p>`).join('')}
+    </details>
+    ${comparison[x.prior]?`<p class="${x.prior==='different_content'?'warning':''}">${comparison[x.prior]}</p>`:''}
+    ${x.review_digest?`<div class="hash">${t('重建差异报告','Rebuilt comparison')} SHA-256<code>${h(x.review_digest)}</code></div>`:''}
+    <p>${t('仅本研究的事件记录。区间不能证明签发时间、校准有效性、结论正确或当前授权。撤回不召回旧下载。','Local study events only. Intervals cannot prove issue time, calibration, validity or current permission. Downloads cannot be recalled.')}</p>
+  </section>`;
+}
+
 function reconciliation(r,request,lab=null){
   const [a,b]=r.sides,m=r.mapping;
   const issue={
@@ -551,6 +585,7 @@ function reconciliation(r,request,lab=null){
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
     ${lab?packageScope(lab)+calibrationView(lab):''}
+    ${!remote&&!preview&&r.history?pairHistory(r):''}
     ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
     ${preview?'':outcome}
@@ -868,7 +903,7 @@ async function submit(form){
       const scope=approvedPreviews.get(form),ticket={};
       if(!scope||data.consent!=='on')fail('consent_required');
       impactChecks.set(form,ticket);
-      const request=op==='scale'?scope:{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true};
+      const request=op==='scale'?scope:{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true,prior_review:data.priorReview||null};
       if(op==='scale'&&request.confirm_conversion!==$('#scale-digest').textContent)fail('consent_required');
       const r=await api('reconcile',request);
       if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r,request);
