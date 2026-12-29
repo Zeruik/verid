@@ -2,7 +2,7 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.7
+# Verid 0.1.8 candidate · Latest release 0.1.7
 
 Development branch only · [Verified backups, missing events and rollback to a separate historical copy](docs/RECOVERY.md)
 

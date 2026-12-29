@@ -440,7 +440,7 @@ async function submit(form){
         ${recording?'':`<p>${statusLabel(result.status)} · ${t('复算仅针对锁定版本，不能证明研究真实。','Only the recorded version was checked. Scientific validity remains unproven.')}</p>`}
         <h3>${statLine(r,c,p.scope.unit)}</h3>
         ${statTrace(r,p.scope.unit)}
-        <p>${t('精确值、列号、版本、原件摘要可关联。无文件名、表头和其他列。不能保证匿名。','Exact values, column position, version and source digest can be linked. No filename, headings or other columns. No anonymity guarantee.')}</p>
+        <p>${t('精确值、列号、版本、原件摘要可关联。无文件名、表头和其他列。不能保证匿名。撤回声明不会召回已下载的评审包。','Exact values, column position, version and source digest can be linked. No filename, headings or other columns. No anonymity guarantee. Withdrawing a claim cannot recall a downloaded packet.')}</p>
         ${recording&&!ui.state.readonly?btn('record-stat',t('记录到本地证据图…','Record in local graph…'),'link','outline'):''}
         <p>${canDownload?t('以下是完整下载内容','Complete download contents'):t('历史记录只读，不单独导出','Historical record. Separate download unavailable.')}</p>
         <p>v${p.scope.version} · ${t('列','Column')} ${p.scope.column} · ${t('行','Rows')} ${p.scope.first_row}–${p.scope.last_row} · n = ${p.values.length}</p>

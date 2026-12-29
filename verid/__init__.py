@@ -1,2 +1,2 @@
 """Verid, an offline research evidence workbench."""
-__version__ = "0.1.7"
+__version__ = "0.1.8"

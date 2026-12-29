@@ -1,8 +1,8 @@
 # Backup and rollback · 全库备份与回退
 
-Development workflow on top of 0.1.7. The published 0.1.7 binaries have CLI backup and restore only. Versions 0.1.6 and 0.1.7 both use SQLite schema 1. The event vocabulary determines the boundary.
+Recovery workflow in the 0.1.8 candidate. The published 0.1.7 binaries have CLI backup and restore only. Versions 0.1.6 and 0.1.7 both use SQLite schema 1. The event vocabulary determines the boundary.
 
-本功能在 0.1.7 之后的开发分支中。已发布的 0.1.7 仅有命令行备份与恢复。0.1.6 和 0.1.7 都使用架构版本 1，但可识别的事件类型不同。
+本功能在 0.1.8 候选版中。已发布的 0.1.7 仅有命令行备份与恢复。0.1.6 和 0.1.7 都使用架构版本 1，但可识别的事件类型不同。
 
 1. **Before recording** open Event history → Backup and rollback. This verifies the entire local ledger, including other studies. Choose **Back up entire ledger**, review the scope and approve once. Unchecking the box or cancelling before submission writes nothing. Another study appending an event invalidates the preview.
 2. Copy the event count, ledger head and file SHA-256 from the receipt to a separate trusted location. Keep an independent secure copy of the verified database. The folder shown is relative to your current data directory. It shares the same disk and does not protect against failure of that disk. All copies are unencrypted and contain originals and notes. No automatic upload.
@@ -23,6 +23,18 @@ Use the target reader for the first two commands. Compare the event count and he
 3. **已经记录后**，先保存最新完整备份。查看旧版缺失范围，再决定是否「重建旧版历史副本」。例如首条列统计为 #3，#5 撤销，#7 导入另一版本，#8 切回原版。生成的历史副本只含 #1–#2，缺少 #3–#8，连其他项目后续新增的研究也不保留。分类数量覆盖全部缺失，明细最多显示前 20 条。
 4. 重建要求现库完整。只复制原事件和当时所引用的对象，保留历史事件摘要，不保留后续变化、界面偏好或旧数据库的二进制布局。当前库继续作为权威记录。程序按已知事件判断，不搜索或自动运行旧版。不可据此宣称无损降级。
 5. 在数据目录下用回执值替换上例占位符。先比对文件摘要，用目标版本执行前两条命令，事件数与摘要一致才只读打开。第三条命令需使用本开发版，将可信副本恢复到新的目录。事件摘要约束历史与引用内容，不能代替整个文件的字节比对。不要把当前库交给 0.1.6 打开，它对新事件提示 study_corrupt 并不能单独证明损坏。
+
+## Scope of a copy · 副本和分享范围
+
+| Output | Scope and limits |
+| --- | --- |
+| Full private backup · 私有全库备份 | All studies with originals, notes and withdrawn history. Unencrypted. Same-disk copies do not protect against disk failure. 全部研究、原件、备注和撤回历史均保留。未加密，同盘副本不能防止磁盘故障。 |
+| Statistical review packet · 单统计评审包 | Exact selected values, positions and linkable hashes. No unrelated columns. Withdrawal cannot recall downloaded copies. 含所选列的精确值、位置和可关联摘要，不含其他列。不能保证匿名。撤回无法召回已下载的副本。 |
+| Study ZIP · 完整研究导出 | One study through a chosen revision including originals, notes and withdrawal history. Share only with authorized recipients. 只含指定研究截至所选修订的原件、批注与撤回历史等材料。仅供获准接收全部内容的人使用。 |
+
+The compatibility copy is a private, earlier snapshot of **all** studies. For example, A records a statistic, B imports a file, and A withdraws that statistic. The older copy contains none of those three events. B may still exist in the copy but its later file will be missing. Counts include all omitted events, even when only the first 20 are listed.
+
+旧版可读历史副本按**全库**截断。假设 A 记录统计，B 正常导入新文件，A 又撤回统计。这三条记录在副本中都缺失。B 可能仍存在，但找不到后来导入的文件。预览按研究统计受影响的文件版本，事件明细最多列前 20 条。总数包含未列出的事件。
 
 ## Failure and privacy · 故障与隐私
 

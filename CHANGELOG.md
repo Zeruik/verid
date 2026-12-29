@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.8 · Candidate / 候选版
+
+- Inspect omissions by study before creating an earlier ledger copy. Confirm full private backups separately and check the event head with restore --expect-head. Retain the authoritative ledger. See [Recovery](docs/RECOVERY.md).
+- 在审计页按研究查看全库回退时缺失的事件和文件版本。私有备份、单条评审包和单项研究 ZIP 分开授权。撤回不会召回已下载内容。完整回退步骤见[恢复说明](docs/RECOVERY.md)。
+- 0.1.7 archives remain readable. 0.1.6 cannot read statistical events. Historical copies exclude every later change across the whole ledger. / 0.1.7 研究包保留复验能力。旧版历史副本在第一条不兼容事件前截断，不可用作完整备份。
+
 ## 0.1.7
 
 - Record synthetic column assertions against a specific original, recompute after restart, compare conflicting statements, withdraw or restore with a reason. Full exports include the ordered projection, calculation and check in the evidence graph, RO-Crate metadata and PROV-N.

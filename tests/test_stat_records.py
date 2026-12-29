@@ -24,7 +24,7 @@ class Statistics(unittest.TestCase):
                          recipe=POPULATION, claimed="4")
 
     def state(self):
-        return perform(self.path, "state", {}, readonly=True)
+        return perform(self.path, "state", {"study": self.sid}, readonly=True)
 
     def act(self, op, **data):
         return perform(self.path, op, dict(study=self.sid, revision=self.state()["revision"], **data))
@@ -110,6 +110,39 @@ class Statistics(unittest.TestCase):
                                   consent=True, stat=stat), readonly=True)
                     self.assertEqual(json.loads(res["raw"])["result"]["variance"], "143/12")
             self.assertEqual(self.path.read_bytes(), current)
+
+    def test_other_study_after_cutoff_and_withdrawal(self):
+        second = self.act("create", name="B synthetic")["outcome"]["created"]
+        initial = self.act("recovery")["current"]
+        saved = self.save()
+        raw = b"batch,value\nunique-b-only,97\n"
+        fid = perform(self.path, "import", dict(study=second, revision=second,
+                      files=[upload("other.csv", raw, unit="cm")]))["outcome"]["files"][0]
+        self.act("toggle-stat", stat=saved, enabled=False, reason="retire A")
+        plan = self.act("recovery")
+        self.assertEqual(plan["prefix"]["head"], initial["head"])
+        self.assertEqual(plan["losses"], [
+            dict(study=self.sid, first=saved, events=2, files=0, absent=False),
+            dict(study=second, first=fid, events=1, files=1, absent=False)])
+        original = self.path.read_bytes()
+        for mode in ("prefix", "full"):
+            receipt = self.act("recovery", mode=mode, approve=mode, consent=True, head=plan["current"]["head"])
+            path = self.path.parent / receipt["folder"] / "verid.sqlite3"
+            with Ledger(path, readonly=True) as db:
+                self.assertEqual(db.verify(), initial if mode == "prefix" else plan["current"])
+                self.assertEqual(db.revision(second), second if mode == "prefix" else fid)
+                events = list(db.events(self.sid, after=initial["events"]))
+                self.assertEqual([e["kind"] for e in events],
+                                 [] if mode == "prefix" else ["stat.saved", "stat.withdrawn"])
+                self.assertEqual(db.scalar("SELECT count(*) FROM objects WHERE sha=?", (sha(raw),)),
+                                 int(mode == "full"))
+            self.assertEqual(original, self.path.read_bytes())
+        for i in range(19):
+            self.act("create", name=f"post-cut-{i}")
+        long_plan = self.act("recovery")
+        self.assertEqual(len(long_plan["sample"]), 20)
+        self.assertEqual(sum(row["events"] for row in long_plan["losses"]), 22)
+        self.assertEqual(sum(row["absent"] for row in long_plan["losses"]), 19)
 
     def test_recovery_consent_and_stale_global_head(self):
         head = self.act("recovery")["current"]["head"]

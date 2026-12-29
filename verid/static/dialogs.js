@@ -92,7 +92,7 @@ T01,treatment,10,A</pre></details>`,'run',t('授权并复算','Approve and run')
       ${btn('summary',t('仅导出脱敏摘要（无原件）','Counts only · no originals'),'shield','outline')}
       ${s.statistics?.length?`<p>${s.statistics.length} ${t('条列统计，含撤销记录、数值及操作理由。','column records including withdrawn claims, values and reasons.')}</p>`:''}
       <p>${s.files.length} ${t('份原件版本','file versions')} · ${s.claims.length} ${t('条声明','claims')} · ${s.runs.length} ${t('次成功复算','completed runs')}</p>
-      <p>${t('ZIP 包含此研究的所有原始版本、批注、代码、环境和可离线阅读的报告。其他研究的正文不包含在内。','ZIP includes every version, annotation, code snapshot, environment and a readable offline report for this study only.')}</p>
+      <p>${t('完整研究 ZIP 包含所选修订时本研究的全部原件版本、批注、代码、环境、已撤回历史和离线报告。仅限获准接收这些材料的人，下载后无法召回。','The full study ZIP includes this study’s original versions, notes, code, environment, withdrawal history and offline report through the chosen revision. Share only with authorized readers. Downloads cannot be recalled.')}</p>
       <p class="warning">${t('下载不会自动公开。分享前请检查文件内容、元数据、来源、批注和许可。','The download stays local. Check file contents, metadata, notes, sources and licenses before sharing.')}</p>
       ${agree(t('我已了解导出内容并同意包含全部原件。','I understand and agree to include all original files.'))}`,'export',t('下载 ZIP','Download ZIP'));
   }else if(action==='claim'){
@@ -235,11 +235,14 @@ export function recoveryPlan(plan,mode=''){
   const details=p?`
     <div class="warning" id="reader-boundary">
       <strong>${t('0.1.6 无法读取当前库。撤销后也有记录。','0.1.6 cannot read this ledger, even after withdrawal.')}</strong>
+      <p id="global-cutoff">${t('旧版可读历史副本按全库截断。其他研究在此时间点之后的记录也不会出现在副本中。','The cutoff applies to the entire ledger. Later entries in other studies are also absent from this copy.')}</p>
       <p>${t('旧版副本截止于','Legacy copy ends at')} #${p.events} · ${t('将缺少','Missing')} #${p.events+1}–#${c.events}
       · ${omitted} ${t('条事件，涉及研究数','events across studies')} ${affected}</p>
       <p>${Object.entries(kinds).map(([k,n])=>label(k)+' × '+n).join(' · ')}</p>
     </div>
-    <details id="omissions"><summary>${t('缺失明细，按顺序显示前','Omitted events, first')} ${sample.length} / ${omitted}</summary>
+    <details id="study-losses"><summary>${t('各研究缺失范围','Omissions by study')} · ${affected}</summary>
+    <ul>${plan.losses.map(x=>`<li data-study="${x.study}">S${x.study} · ${x.absent?t('整项研究缺失','Whole study absent'):t('缺失部分记录','Some entries absent')} · #${x.first} · ${x.events} ${t('条事件','events')} · ${x.files} ${t('个文件版本','file versions')}</li>`).join('')}</ul></details>
+    <details id="omissions"><summary>${t('缺失事件总数','Total omitted events')} ${omitted} · ${sample.length<omitted?t('仅显示前 20 条','Only the first 20 shown'):t('全部列出','All shown')}</summary>
     <ol>${sample.map(e=>`<li>#${e.seq} · S${e.study} · ${label(e.kind)} ${e.file?'F'+e.file:''}${e.version?' v'+e.version:''}${e.stat?'Z'+e.stat:''}</li>`).join('')}</ol>
     <div class="hash">${t('历史摘要','Prefix head')}<code>${h(p.head)}</code></div></details>`
     :`<p id="reader-boundary">${t('未见 0.1.6 未知事件。首次记录列统计前建议备份。','No unknown events for 0.1.6. Back up before recording statistics.')}</p>`;
@@ -258,7 +261,7 @@ export function recoveryPlan(plan,mode=''){
     <div class="hash">${t('当前摘要','Current head')}<code>${h(c.head)}</code></div>
     ${details}
     <p>${t('按 0.1.6 已知事件类型判断，未运行旧程序。请用对应版本独立检查副本。','Based on known 0.1.6 event types. No old reader was run. Check the copy with the intended reader.')}</p>
-    <p>${t('只在当前数据目录下新建独立目录，不覆盖或切换原库。副本包含敏感信息，未加密。请另存到安全位置。','Creates a new folder inside the data directory. The active ledger stays in place. Copies contain sensitive data in plain text. Keep a separate secure copy.')}</p>
+    <p>${t('只在当前数据目录下新建独立目录，不覆盖或切换原库。副本是未加密的私有数据，同盘副本无法防止磁盘故障。请另存到安全介质。','Creates a new folder inside the data directory. The active ledger stays in place. Keep these unencrypted copies private. A copy on the same disk cannot survive disk failure. Back up to separate secure storage.')}</p>
     ${mode?consent:choose}</section>`,mode?'recovery':'',mode?t('创建并核验副本','Create and verify copy'):'',true);
 }
 
@@ -269,6 +272,7 @@ export function recoveryReceipt(r){
     <pre id="copy-folder">${h(r.folder)}/verid.sqlite3</pre>
     <div class="hash">${t('文件 SHA-256','File SHA-256')}<code id="copy-digest">${h(r.sha256)}</code></div>
     <div class="hash">${t('事件摘要','Ledger head')}<code id="copy-head">${h(r.check.head)}</code></div>
+    <p>${t('事件摘要核对事件和引用内容。核对整个数据库文件请比对文件 SHA-256。','The head binds events and referenced content. Compare file SHA-256 to check all database bytes.')}</p>
     <p>${t('单独保存摘要。进入数据目录后，用目标版本核对事件数和摘要，再只读启动。','Keep the digests separately. From the data directory, compare the event count and head with the target reader before opening read-only.')}</p>
     <pre>verid check --data-dir ${h(r.folder)}
 verid serve --read-only --data-dir ${h(r.folder)}</pre>

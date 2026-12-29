@@ -18,7 +18,7 @@ run.completed run.failed requirement.added mirror.added
 def _summary(db):
     current = db.verify()
     boundary = None
-    studies, kinds, sample = set(), {}, []
+    studies, kinds, sample = {}, {}, []
     for event in db.events():
         kind, seq, sid = event["kind"], event["seq"], event["study"]
         if boundary is None:
@@ -26,7 +26,10 @@ def _summary(db):
                 continue
             boundary = dict(events=seq - 1, head=event["prev"])
         kinds[kind] = kinds.get(kind, 0) + 1
-        studies.add(sid)
+        loss = studies.setdefault(sid, dict(study=sid, first=seq, events=0, files=0, absent=sid > boundary["events"]))
+        loss["events"] += 1
+        if kind == "file.added":
+            loss["files"] += 1
         if len(sample) < 20:
             b = event["body"]
             item = dict(seq=seq, study=sid, kind=kind)
@@ -37,7 +40,8 @@ def _summary(db):
             elif kind in ("stat.restored", "stat.withdrawn"):
                 item.update(stat=b["stat"])
             sample.append(item)
-    return dict(current=current, prefix=boundary, kinds=kinds, affected=len(studies), sample=sample)
+    return dict(current=current, prefix=boundary, kinds=kinds, affected=len(studies),
+                losses=list(studies.values()), sample=sample)
 
 
 def _prefix(db, path, stop):

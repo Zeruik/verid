@@ -2,7 +2,7 @@
 
 ![Verid 个人项目 TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.7
+# Verid 0.1.8 候选版 · 当前正式版 0.1.7
 
 仅开发分支 · [核验备份、查看缺失事件和重建独立历史副本](docs/RECOVERY.md)
 
