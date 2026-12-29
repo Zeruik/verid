@@ -1,5 +1,15 @@
 # Verid · Changes / 版本记录
 
+## 0.1.13 · Review revised measurements / 测量修订重审
+
+Reconstruct an older package against the selected study history. Inspect withdrawals, source revisions, calibration dates and exact differences even when the mean stays the same. Approve changes and full contents separately, save under a new name and replay both files independently with check-lab. Retain both digests separately. Approval history and parent links are not embedded.
+
+按所选研究历史重建旧包，核对声明撤回、原件版本、校准日期与精确差异。即使均值没变，也能看出原件变化。分别批准差异和完整内容，另存新文件，用 check-lab 逐包复算。请独立保留两份摘要，包内不含审批历史和父包链接。
+
+**Before upgrading** back up separately. Program rollback leaves data in place. Version 0.1.12 can replay these v1 measurement files individually but cannot compare them together or read new 0.1.13 study archives. Keep the newer reader and originals.
+
+**升级前**请独立备份。回退程序不会回退数据。0.1.12 能逐份复算这两份 v1 测量包，但不支持联合比较，也无法读取 0.1.13 新研究归档。请保留新版读取器和原件。
+
 ## 0.1.12 · Private measurement packages / 私有测量包
 
 [Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results. Review each version, size, digest, calculation and key before authorizing local download. No extra local paths are attached. Embedded paths remain recoverable. This unencrypted file is linkable. Verify offline with a separately trusted full-package digest. Withdrawal cannot recall a download. Calibration warnings do not alter observations or establish validity.
