@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.9 · Version comparison / 换版复核
+
+[Compare a recorded statistic across source versions](docs/COLUMN.md). Choose an optional stable key, inspect additions, removals and changed pairs, then approve a local JSON report. Run `check-impact` with both separately authorized synthetic originals. A matching key cannot prove sample identity. Exact results may be linkable.
+
+[对照同一声明的两个来源版本](docs/COLUMN.md)。可选稳定键，区分增删、重排和配对值变化。单独批准后下载差异报告，用 `check-impact` 和两份另行授权的合成原件复验。键相同不能证明样本身份，精确结果仍可关联。
+
 ## 0.1.8 · Verified recovery / 可核验恢复
 
 - Inspect omissions by study before creating an earlier ledger copy. Confirm full private backups separately and check the event head with restore --expect-head. Retain the authoritative ledger. See [Recovery](docs/RECOVERY.md).

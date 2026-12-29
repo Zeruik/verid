@@ -157,19 +157,23 @@ async function operate(action,el){
   if(action==='impact'){
     const s=item(ui.state.statistics,id),f=item(ui.state.files,s.current_file);
     const unit=s.packet.projection.scope.unit,revision=ui.state.revision;
+    const choices=s.alternatives.map(n=>item(ui.state.files,n));
+    const selected=choices.find(x=>x.id===f.id)||choices.at(-1);
     const {header}=await read(s.file);
     if(!el.isConnected||ui.state.revision!==revision||$('#modal').open)return;
     show(t('换版影响试算','Source change impact'),`
-      <p>Z${id} · F${s.file} → F${f.id} · v${f.version}</p>
+      <p>Z${id} · ${t('锁定原件','Pinned original')} F${s.file} · v${item(ui.state.files,s.file).version}</p>
+      <label>${t('只读对照版本（不切换活动文件）','Compare without switching active file')}
+        <select name="target">${choices.map(x=>`<option value="${x.id}" ${x.id===selected.id?'selected':''}>F${x.id} · v${x.version} · ${h(x.unit)} ${x.id===f.id?t('（活动）','(active)'):''}</option>`).join('')}</select></label>
       <p>${t('全库完整性核验后，仅重解析本研究选定的两个合成原件。按相同列位置和唯一表头比较，新增行计入试算。未改变声明或分享数据。','Check ledger integrity, then reparse only the two synthetic originals in this study. Compare the same column position and unique header, including additional rows. No edits or sharing.')}</p>
       <label>${t('可选 · 我选择以下列作为两版稳定键','Optional · Use this column as a stable key across versions')}
         <select name="pairKey"><option value="">${t('仅按位置，不配对','Positions only, no pairing')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <p>${t('按解析后的文本精确匹配。两版键须唯一且非空。统计覆盖各版全部行，含未配对的行。','Exact parsed text only. Keys must be unique and nonempty in each version. Statistics include all rows, even unmatched ones.')}</p>
-      ${f.unit==='unknown'?`<label class="agree"><input type="checkbox" name="assume">${t('当前文件单位未知，允许假设沿用','Unit unknown. Allow assuming')} ${h(unit)}</label>`:''}
+      <label id="unit-assumption" class="agree" ${selected.unit==='unknown'?'':'hidden'}><input type="checkbox" name="assume">${t('当前文件单位未知，允许假设沿用','Unit unknown. Allow assuming')} ${h(unit)}</label>
       <label class="agree"><input required type="checkbox" name="consent">${t('批准本次只读对照','Approve this read-only comparison')}</label>`,
       'impact',t('只读试算','Compare'));
-    approvedPreviews.set($('#dialog-form'),{stat:id,current:f.id});return;
+    approvedPreviews.set($('#dialog-form'),{stat:id,current:f.id,revision,study:ui.state.study.id});return;
   }
   if(action==='recheck-stat'){
     const stat=item(ui.state.statistics,id);
@@ -415,9 +419,9 @@ function pairing(r){
   const rows=a=>a.join(', ')||'—',pairs=a=>rows(a.map(([i,j])=>i+'→'+j));
   return `<section id="pair-result">
     <h3>${key} · ${t('精确文本配对','Exact text pairs')} (${m.pairs.length})</h3>
-    <p>${t('新增行（当前）','Added (current)')} ${rows(m.added)} · ${t('移除行（原件）','Removed (original)')} ${rows(m.removed)}</p>
+    <p>${t('新增行（对照）','Added (comparison)')} ${rows(m.added)} · ${t('移除行（原件）','Removed (original)')} ${rows(m.removed)}</p>
     ${m.changed?`<p>${t('配对数值变化','Changed within pairs')} (${m.changed.length}) · ${pairs(m.changed)}</p>`:''}
-    <details><summary>${t('配对行号 · 原件 → 当前','Paired rows · original → current')}</summary><p>${pairs(m.pairs)}</p></details>
+    <details><summary>${t('配对行号 · 原件 → 对照','Paired rows · original → comparison')}</summary><p>${pairs(m.pairs)}</p></details>
     <p>${t('键值相同不证明身份。统计按各版全部行计算。','Equal keys cannot prove identity. Statistics use all rows of each version.')}</p>
   </section>`;
 }
@@ -426,7 +430,12 @@ const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
   if(event.target.closest('form[data-op="impact"]')&&event.target.name!=='consent'){
-    event.target.form.elements.consent.checked=false;
+    const form=event.target.form;
+    form.elements.consent.checked=false;
+    if(event.target.name==='target'){
+      form.elements.assume.checked=false;
+      $('#unit-assumption').hidden=item(ui.state.files,Number(event.target.value)).unit!=='unknown';
+    }
   }
   const el=event.target,form=el.closest('form[data-op="column"],form[data-op="recheck-stat"]');
   if(!form)return;
@@ -452,10 +461,34 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(op==='preview-impact'||op==='download-impact'){
+      const saved=approvedPreviews.get(form),save=op==='download-impact';
+      if(!saved||save&&data.approve!=='on')fail('consent_required');
+      const {request,expect}=saved;
+      const result=await api('impact',{...request,expect,[save?'download_review':'preview_review']:true});
+      if(!form.isConnected||!$('#modal').open||approvedPreviews.get(form)!==saved)return;
+      if(!result.review||result.review_sha256!==expect)fail('revision_changed');
+      if(save){
+        if(!form.elements.approve.checked||result.review!==saved.raw||$('#impact-json').textContent!==saved.raw||
+           $('#impact-hash').textContent!==expect)fail('consent_required');
+        approvedPreviews.delete(form);
+        download(new Blob([saved.raw],{type:'application/json'}),'verid-impact.json');close();return;
+      }
+      show(t('核对差异报告','Review comparison report'),`
+        <p>${t('包含精确统计、声明、配对行号、版本、单位和原件摘要，仍可关联。排除原件、键值、表头、路径和批注。仅保存到本机，撤销无法召回副本。','Exact statistics, claim, paired positions, versions, units and source hashes can be linked. No originals, key values, headers, paths or notes. Download locally only. Withdrawal cannot recall copies.')}</p>
+        <p>${t('分开保管摘要。离线复验需另行授权两份合成原件。','Keep this digest separately. Offline verification requires both independently authorized synthetic originals.')}</p>
+        <div class="hash">SHA-256<code id="impact-hash">${expect}</code></div>
+        <pre id="impact-json">${h(result.review)}</pre>
+        <label class="agree"><input type="checkbox" name="approve" required>${t('已审阅，授权下载这份报告','I reviewed and approve this download')}</label>`,
+        'download-impact',t('下载 JSON','Download JSON'),true);
+      approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;
+    }
     if(op==='impact'){
       const req=approvedPreviews.get(form);
       if(!req||data.consent!=='on')fail('consent_required');
-      const r=await api(op,{...req,consent:true,key_column:data.pairKey?Number(data.pairKey):null,assume_unit:data.assume==='on'});
+      const request={...req,target:Number(data.target),consent:true,key_column:data.pairKey?Number(data.pairKey):null,assume_unit:data.assume==='on'};
+      const r=await api(op,request);
+      if(!form.isConnected||!$('#modal').open||!form.elements.consent.checked)return;
       const why={
         header:t('所选列的表头改变、为空或不唯一','Column header changed, empty or ambiguous'),
         unit:t('单位不符，未自动换算','Units differ. No automatic conversion'),
@@ -471,14 +504,17 @@ async function submit(form){
         <p>S${r.study} · Z${r.stat} · C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.power===2?'²':''}</p>
         <h3>${t('声明值','Claim')} ${h(r.stated)} · ${r.withdrawn?t('已撤销，仍保留历史','Withdrawn, history retained'):t('未撤销','Not withdrawn')}</h3>
         <p>F${r.pinned} v${r.versions[0]} · ${t('原件','Original')} · ${line(r.original)}</p>
-        <p>F${r.current} v${r.versions[1]} · ${t('当前文件单位','Current file unit')} ${h(r.current_unit)}</p>
+        <p>F${r.current} v${r.versions[1]} · ${t('对照文件单位','Comparison file unit')} ${h(r.current_unit)}</p>
         ${pairing(r)}
         ${r.blocked?`<p class="warning">${why[r.blocked]}</p>`:`
-          <h3>${t('假设使用当前版本','Trial with active version')} · ${line(r.trial)}</h3>
+          <h3>${t('假设使用对照版本','Trial with selected version')} · ${line(r.trial)}</h3>
           <p>Δ = ${h(r.delta)}${r.mapping?.pairs?'':` · ${t('新增位置','Extra positions')} ${r.extra_positions}`}</p>
           <p>${t('按位置比较的数值变化行','Changed numeric positions')} (${r.changed_rows.length}) · ${r.changed_rows.join(', ')||'—'}</p>
           ${r.current_unit==='unknown'?`<p>${t('试算假设沿用原单位','Trial assumes the original unit')}</p>`:''}`}
-        <p class="warning">${t('不能确认样本身份或研究真实性。未改绑、恢复或导出声明。','No proof of sample identity or validity. No rebinding, restoration or export.')}</p></section>`);return;
+        <p class="warning">${t('不能确认样本身份或研究真实性。未改绑、恢复或导出声明。','No proof of sample identity or validity. No rebinding, restoration or export.')}</p></section>`,
+        r.review_sha256?'preview-impact':'',r.review_sha256?t('预览差异报告','Preview report'):'');
+      if(r.review_sha256)approvedPreviews.set($('#dialog-form'),{request,expect:r.review_sha256});
+      return;
     }
     if(op==='recovery'){
       const {plan,mode}=approvedPreviews.get(form)||{};

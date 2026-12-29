@@ -81,7 +81,7 @@ class Statistics(unittest.TestCase):
         f = self.add(b"site,length\nC,18\nB,20\nA,22\n")
         frozen = self.path.read_bytes()
         args = dict(stat=z, current=f, consent=True, key_column=1)
-        for fields in (dict(current=g), dict(consent=False), dict(key_column=True), dict(key_column=0)):
+        for fields in (dict(current=g), dict(target=g), dict(consent=False), dict(key_column=True), dict(key_column=0)):
             with self.assertRaises(Problem):
                 self.act("impact", **{**args, **fields})
         r = self.act("impact", **args)
@@ -131,6 +131,41 @@ class Statistics(unittest.TestCase):
         self.assertEqual(m, dict(reason="duplicate", first=2, row=3, source="pinned"))
         one = workbook(["001"], [10])
         self.assertEqual(self.act("impact", stat=z, current=one, consent=True, key_column=1)["blocked"], "sample")
+
+    def test_review_history(self):
+        from verid.impact import verify_review
+        z = self.save(claimed="8/3")
+        revised = b"site,length\nC,26\nA,18\nB,20\n"
+        target = self.add(revised)
+        self.act("select", file=self.file, reason="keep original active")
+        args = dict(stat=z, current=self.file, target=target, key_column=1, consent=True)
+        before = self.path.read_bytes()
+        review = self.act("impact", **args)
+        self.assertNotIn("review", review)
+        digest = review["review_sha256"]
+        with self.assertRaises(Problem):
+            self.act("impact", **args, expect="0"*64, download_review=True)
+        raw = self.act("impact", **args, expect=digest, preview_review=True)["review"].encode()
+        self.assertEqual(before, self.path.read_bytes())
+        self.assertNotRegex(raw.decode(), 'site|length|"A"|study|revision')
+        inputs = [(".csv", self.raw), (".csv", revised)]
+        result = verify_review(raw, digest, inputs)
+        self.assertEqual(result["mapping"]["changed"], [[4, 2]])
+        self.assertEqual(result["delta"], "80/9")
+        for key, value in (("delta", "0"), ("mapping", None), ("note", "private"), ("column", True)):
+            edited = canonical({**json.loads(raw), key: value})
+            with self.assertRaises(Problem):
+                verify_review(edited, sha(edited), inputs)
+        with self.assertRaises(Problem):
+            verify_review(raw, digest, inputs[::-1])
+        other = self.act("import", files=[upload("different.csv", revised, unit="cm")])["outcome"]["files"][0]
+        with self.assertRaises(Problem):
+            self.act("impact", **{**args, "target": other})
+        self.act("toggle-stat", stat=z, enabled=False, reason="retired")
+        denied = self.act("impact", **args, expect=digest, download_review=True)
+        self.assertTrue(denied["withdrawn"])
+        self.assertNotIn("review", denied)
+        self.assertNotIn("review_sha256", denied)
 
     def test_history_and_replay(self):
         a = self.save()

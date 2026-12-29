@@ -77,7 +77,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--release", default="dist", type=Path)
     p.add_argument("--previous", type=Path)
-    pins = {"0.1.7": "b36136b9eac604d6f1119d497c304ceb7a3847725a896e4c7ad10bfc77b60ef6",
+    pins = {"0.1.8": "df73e8bf892a2f039f605013c8cbc306819cde64ae406ddc5f786d984b798a3f",
+            "0.1.7": "b36136b9eac604d6f1119d497c304ceb7a3847725a896e4c7ad10bfc77b60ef6",
             "0.1.6": "03a8a302ddc17109cbd8494a3871a81449d57f2a705a58d1dc57e050f9baea14",
             "0.1.5": "697f7802d0f8f0ff2c551d976d8b7929a7ae5e61b79b50be52243986a4fc157a",
             "0.1.3": "30e16115869201f6f50791baa20ac3b4a412940c2613cbb489c166c2e9e48bc5",

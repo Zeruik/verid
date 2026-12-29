@@ -156,6 +156,11 @@ def snapshot(db, sid=None):
     if type(sid) is not int:
         raise Problem("no_study", 404)
     state = projection(db, sid)
+    for record in state.get("statistics", []):
+        old = find(state["files"], record["file"])
+        record["alternatives"] = [f["id"] for f in state["files"] if f["id"] != old["id"]
+                                  and f["name"].casefold() == old["name"].casefold()
+                                  and f["origin"] == "synthetic"]
     return dict(**state, studies=studies, readonly=db.readonly, version=__version__)
 
 

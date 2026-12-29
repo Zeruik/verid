@@ -114,6 +114,49 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('studies');await click('.study-picker [data-id="'+id+'"]');
     await until(()=>expression('!document.querySelector("dialog[open]")'),'study switched');
   };
+  if(process.env.VERID_IMPACT==='review'){
+    await record('8/3');
+    const revised=join(other,'draw.csv'),wrong=join(folder,'third','draw.csv');
+    await mkdir(join(folder,'third'));
+    await writeFile(revised,'site,length,notes\nC,26,omit-C\nA,18,omit-A\nB,20,omit-B\n');
+    await writeFile(wrong,'site,length,notes\nA,12,omit-A\nA,20,omit-B\nC,22,omit-C\n');
+    for(const path of [revised,wrong]){
+      await tab('files');await upload(path);
+      await until(()=>expression('!document.querySelector("dialog[open]")'),'version imported');
+    }
+    await inspect(3);
+    const before=await readFile(db);
+    const compareVersion=async index=>{
+      await act('impact');await select('target',index);await select('pairKey',1);
+      await click('[name=assume]');await click('[name=consent]');await confirm();await find('#impact-result');
+    };
+    await compareVersion(1);assert.match(await text('#impact-result'),/重复键/);
+    assert.equal(await expression('!!document.querySelector("#confirm")'),false);await close();
+    const preview=async()=>{
+      await compareVersion(0);
+      assert.match(await text('#impact-result'),/F4 v2[\s\S]*4→2[\s\S]*104\/9[\s\S]*80\/9/);
+      await confirm();await find('#impact-json');
+    };
+    await preview();await click('[name=approve]');await close();
+    assert.deepEqual(await readdir(downloads),[]);
+    await preview();
+    const digest=await text('#impact-hash'),json=await text('#impact-json');
+    assert.doesNotMatch(json,/omit-|site|length|draw.csv|"A"|study|revision/);
+    await click('[name=approve]');await confirm();await completedDownload('verid-impact.json');
+    const report=join(downloads,'verid-impact.json');
+    assert.equal(await readFile(report,'utf8'),json);
+    const verify=['check-impact',report,source,revised,'--expect-sha256',digest,'--approve'];
+    const result=command(...verify);
+    assert.equal(result.delta,'80/9');assert.deepEqual(result.mapping.changed,[[4,2]]);
+    assert.throws(()=>command(...verify.slice(0,2),source,wrong,...verify.slice(4)),e=>e.status===2);
+    assert.deepEqual(await readFile(db),before);
+    await toggle('retire after review');await compareVersion(0);
+    assert.match(await text('#impact-result'),/已撤销/);
+    assert.equal(await expression('!!document.querySelector("#confirm")'),false);
+    await screenshot('withdrawn-review');await close();
+    assert.deepEqual(await readdir(downloads),['verid-impact.json']);
+    console.log('PASS choose historical version, ambiguous active version, cancel, explicit download, offline replay, withdrawal');return;
+  }
   if(['1','keys'].includes(process.env.VERID_IMPACT)){
     await record('8/3');await toggle('withdraw for review');
     await act('studies');await type('[name=name]','B synthetic');await confirm();
@@ -156,7 +199,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       const frozen=await readFile(db);
       await restart(true);await inspect(3);
       assert.match(await compare(true),/行数减少且没有有效键/);await close();
-      assert.match(await pair(),/已撤销[\s\S]*新增行（当前） 3 · 移除行（原件） 2, 3[\s\S]*Δ = 4\/3/);
+      assert.match(await pair(),/已撤销[\s\S]*新增行（对照） 3 · 移除行（原件） 2, 3[\s\S]*Δ = 4\/3/);
       await click('#pair-result summary');assert.match(await text('#pair-result'),/4→2/);
       await screenshot('key-mapping');await close();
       const r=keyed(11);

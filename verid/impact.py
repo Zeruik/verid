@@ -4,7 +4,7 @@ import json
 import unicodedata
 
 from .column import construct, decimal
-from .ledger import Ledger, Problem
+from .ledger import Ledger, Problem, canonical, sha
 from .review import find
 from .stat_records import check_table, validate_packet
 
@@ -72,19 +72,21 @@ def impact(path, data):
         db.verify()
         state = projection(db, sid)
         stat = find(state.get("statistics", []), zid, "no_claim")
-        if stat["current_file"] != fid or stat["file"] == fid:
+        if stat["current_file"] != fid:
             raise Problem("revision_changed", 409)
         old = find(state["files"], stat["file"])
-        new = find(state["files"], fid)
+        target = data.get("target")
+        new = find(state["files"], fid if target is None else target, "no_file")
+        if new["id"] == old["id"] or new["name"].casefold() != old["name"].casefold():
+            raise Problem("source_mismatch", 409)
         checked = validate_packet(old, stat)
         doc = stat["packet"]
         scope = checked["scope"]
-        index = scope["column"] - 1
         prior = _table(db, old)
         check_table(stat, prior)
         report = dict(format="verid-source-impact/1", study=sid, revision=state["revision"],
-                      stat=zid, withdrawn=not stat["enabled"], pinned=old["id"], current=fid,
-                      versions=[old["version"], new["version"]], column=index+1,
+                      stat=zid, withdrawn=not stat["enabled"], pinned=old["id"], current=new["id"], active=fid,
+                      versions=[old["version"], new["version"]], column=scope["column"],
                       recipe=doc["result"]["recipe"], unit=scope["unit"], current_unit=new["unit"],
                       power=doc["result"].get("unit_power", 1), stated=doc["claim"]["stated"],
                       original=_measure(doc), trial=None, blocked=None, key_column=key, mapping=None)
@@ -99,36 +101,107 @@ def impact(path, data):
         if new["unit"] == "unknown" and data.get("assume_unit") is not True:
             return block("unknown")
         table = _table(db, new)
-        if any(len(row) <= index for row in table):
-            return block("missing")
-        if len(table) > 257:
-            return block("limit")
-        title = prior[0][index]
-        if (not title.strip() or table[0][index] != title or
-                any(t[0].count(title) != 1 for t in (prior, table))):
-            return block("header")
-        mapping = _pair(prior, table, key, index) if key is not None else None
-        report["mapping"] = mapping
-        paired = mapping is not None and mapping["reason"] is None
-        if len(table) < len(prior) and not paired:
-            return block("missing")
-        values = [row[index] for row in table[1:]]
-        try:
-            trial = construct(new["objects"]["original"], new["version"], index+1,
-                              scope["unit"], values, report["stated"], report["recipe"])
-        except Problem as error:
-            if error.code == "variance_sample_size":
-                return block("sample")
-            if error.code == "column_number":
-                return block("number")
-            raise
-        check_table({"packet": trial}, table)
-        changed = [i for i, (x, y) in enumerate(zip(doc["projection"]["values"], values), 2)
-                   if decimal(x) != decimal(y)]
-        if paired:
-            mapping["changed"] = [[i, j] for i, j in mapping["pairs"]
-                                  if decimal(prior[i-1][index]) != decimal(table[j-1][index])]
-        measured = _measure(trial)
-        return dict(report, trial=measured, changed_rows=changed,
-                    extra_positions=max(0, len(table)-len(prior)),
-                    delta=str(Fraction(measured["value"]) - Fraction(report["original"]["value"])))
+        result = _compare(report, prior, table, doc, new)
+        if not result["withdrawn"] and not result["blocked"] and not (result["mapping"] or {}).get("reason"):
+            raw = _receipt(result, old, new)
+            result["review_sha256"] = sha(raw)
+            if data.get("preview_review") is True or data.get("download_review") is True:
+                if data.get("expect") != sha(raw):
+                    raise Problem("revision_changed", 409)
+                result["review"] = raw.decode("ascii")
+        return result
+
+
+def _compare(report, prior, table, doc, new):
+    key = report["key_column"]
+    index = report["column"] - 1
+    scope = doc["projection"]["scope"]
+
+    def block(code):
+        return dict(report, blocked=code)
+
+    if any(len(row) <= index for row in table):
+        return block("missing")
+    if len(table) > 257:
+        return block("limit")
+    title = prior[0][index]
+    if (not title.strip() or table[0][index] != title or
+            any(t[0].count(title) != 1 for t in (prior, table))):
+        return block("header")
+    mapping = _pair(prior, table, key, index) if key is not None else None
+    report["mapping"] = mapping
+    paired = mapping is not None and mapping["reason"] is None
+    if len(table) < len(prior) and not paired:
+        return block("missing")
+    values = [row[index] for row in table[1:]]
+    try:
+        trial = construct(new["objects"]["original"], new["version"], index+1,
+                          scope["unit"], values, report["stated"], report["recipe"])
+    except Problem as error:
+        if error.code == "variance_sample_size":
+            return block("sample")
+        if error.code == "column_number":
+            return block("number")
+        raise
+    check_table({"packet": trial}, table)
+    changed = [i for i, (x, y) in enumerate(zip(doc["projection"]["values"], values), 2)
+               if decimal(x) != decimal(y)]
+    if paired:
+        mapping["changed"] = [[i, j] for i, j in mapping["pairs"]
+                              if decimal(prior[i-1][index]) != decimal(table[j-1][index])]
+    measured = _measure(trial)
+    return dict(report, trial=measured, changed_rows=changed,
+                extra_positions=max(0, len(table)-len(prior)),
+                delta=str(Fraction(measured["value"]) - Fraction(report["original"]["value"])))
+
+
+def _receipt(result, old, new):
+    fields = ("column", "key_column", "recipe", "unit", "stated", "original", "trial",
+              "mapping", "changed_rows", "delta")
+    sources = [dict(kind=f["kind"], version=f["version"], unit=f["unit"],
+                    sha256=f["objects"]["original"], parser=f["parser_sha256"]) for f in (old, new)]
+    return canonical(dict(format="verid-impact-review/1", sources=sources,
+                          **{name: result[name] for name in fields}))
+
+
+def verify_review(raw, expected, originals):
+    """Rebuild all arithmetic and row correspondences without a study database."""
+    from .service import prepare
+    from .review import unit_name
+    if sha(raw) != expected:
+        raise Problem("anchor_mismatch")
+
+    def require(ok):
+        if not ok:
+            raise Problem("source_mismatch")
+
+    try:
+        r = json.loads(raw.decode("ascii"))
+        require(canonical(r) == raw and r["format"] == "verid-impact-review/1")
+        col, key = r["column"], r["key_column"]
+        require(type(col) is int and 1 <= col <= 1024)
+        require(key is None or type(key) is int and 1 <= key <= 1024)
+        require(len(r["sources"]) == len(originals) == 2)
+        files, tables = [], []
+        for source, (suffix, content) in zip(r["sources"], originals):
+            require(suffix in (".csv", ".xlsx") and sha(content) == source["sha256"])
+            require(unit_name(source["unit"]) in ("unknown", r["unit"]))
+            meta, parts = prepare("source"+suffix, content, {"unit": source["unit"]})
+            meta.update(version=source["version"], objects={"original": sha(content)})
+            files.append(meta)
+            tables.append(json.loads(parts["preview"])["table"])
+        old, new = files
+        require(old["kind"] == new["kind"] and old["version"] != new["version"])
+        prior, table = tables
+        doc = construct(old["objects"]["original"], old["version"], col, r["unit"],
+                        [row[col-1] for row in prior[1:]], r["stated"], r["recipe"])
+        check_table({"packet": doc}, prior)
+        report = dict(column=col, key_column=key, recipe=r["recipe"], unit=r["unit"],
+                      stated=r["stated"], original=_measure(doc), blocked=None)
+        result = _compare(report, prior, table, doc, new)
+        require(not result["blocked"] and not (result["mapping"] or {}).get("reason"))
+        require(_receipt(result, old, new) == raw)
+        return dict(result, originals_checked=True, digest=expected, ledger_checked=False,
+                    units_checked=False, identity_checked=False)
+    except (TypeError, KeyError, IndexError, ValueError, RecursionError, AttributeError) as exc:
+        raise Problem("source_mismatch") from exc

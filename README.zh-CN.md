@@ -2,13 +2,15 @@
 
 ![Verid 个人项目 TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.8
+# Verid 0.1.9
+
+[对照同一声明的两个来源版本](docs/COLUMN.md)。可选稳定键，区分增删、重排和配对值变化。单独批准后下载差异报告，用 `check-impact` 和两份另行授权的合成原件复验。键相同不能证明样本身份，精确结果仍可关联。
 
 [核验备份、查看缺失事件和重建独立历史副本](docs/RECOVERY.md)
 
 [在证据图记录统计声明](docs/COLUMN.md)。重开后可以追溯原件版本和行号，重新复算。矛盾声明并列显示，撤销保留历史。
 
-**写入前先备份。** 旧版无法读取新统计事件。回退时请将写入前的备份恢复到新目录。完整研究包包含所有原件和撤销记录。
+**写入前先备份。** 0.1.6 及更早版本无法读取 0.1.7 引入的统计事件。回退时请将写入前的备份恢复到新目录。完整研究包包含所有原件和撤销记录。
 
 [跨工作区复验合成 CSV 或 XLSX 数值列的均值、样本方差与总体方差](docs/COLUMN.md)。保存前核对全部披露值，命令行可另行核对获准原件。
 
@@ -18,7 +20,7 @@
 
 [核验回执](docs/DIAGNOSTICS.md) · 运行 `python -I -B launch.py verify study.zip --receipt`，在审计历史中打开输出的 JSON 查看耗时与失败位置。只有明确同意隔离复算时才添加 `--replay`。查看回执不会运行附件，回执未签名。
 
-[下载 v0.1.8](https://github.com/Zeruik/verid/releases/tag/v0.1.8) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
+[下载 v0.1.9](https://github.com/Zeruik/verid/releases/tag/v0.1.9) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
 
 在本机从研究声明追溯到原件、数据行、计算代码、环境和运行结果。每次获授权的复算都有编号、精确分数及摘要。修订保留原件和旧意见。**数字相符不能证明研究真实。**
 
@@ -49,9 +51,9 @@ py -3.12 -I -B -X utf8 launch.py verify study.zip --replay
 
 ## 安装与恢复
 
-- **Windows x64**　运行 `Verid-Setup-0.1.8-x64.exe`，分别选择程序目录和可写的研究工作区。保留安装器用于升级、回退和卸载。Windows 便携包内置 Python，解压后双击 `Verid.exe`。应用未签名，打开前请核对发布的 SHA-256。
+- **Windows x64**　运行 `Verid-Setup-0.1.9-x64.exe`，分别选择程序目录和可写的研究工作区。保留安装器用于升级、回退和卸载。Windows 便携包内置 Python，解压后双击 `Verid.exe`。应用未签名，打开前请核对发布的 SHA-256。
 - **Linux**　解压 Linux 包，运行 `python3 -I -B packaging/linux/install.py install`。仅安装在当前用户目录，桌面入口和登录启动均为可选。
-- **Wheel**　在干净虚拟环境中运行 `python -m pip install --no-index --no-deps verid_evidence-0.1.8-py3-none-any.whl`，再运行 `python -I -m verid serve`。
+- **Wheel**　在干净虚拟环境中运行 `python -m pip install --no-index --no-deps verid_evidence-0.1.9-py3-none-any.whl`，再运行 `python -I -m verid serve`。
 - **无桌面**　在启动命令后加 `--no-open`，请勿分享打印的本机专用链接。Ctrl+C 停止服务。重新打开相同数据目录可继续复核。源码入口默认使用当前工作目录下的 `.local/verid`，换目录时请明确指定 `--data-dir`。
 - **只读**　对已有工作区加 `--read-only`。只读用户仍然可以查看和导出整个工作区内的研究。
 
@@ -66,11 +68,11 @@ py -3.12 -I -B -X utf8 launch.py serve --data-dir restored
 
 ## 下载与安装入口
 
-[0.1.8 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.8)提供合成研究包 `verid-0.1.8-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
+[0.1.9 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.9)提供合成研究包 `verid-0.1.9-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
 
-- 通用包 `verid-0.1.8-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
-- Windows 便携包 `Verid-0.1.8-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
-- Linux 包 `verid-0.1.8-linux.tar.gz` 解压后，进入 `verid-0.1.8`，先运行 `python3 -I -B packaging/linux/install.py verify`，再按上文安装。运行 `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve`，在本机打开终端显示的链接。详见 [Linux 安装与数据管理](docs/LINUX.md)。
+- 通用包 `verid-0.1.9-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
+- Windows 便携包 `Verid-0.1.9-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
+- Linux 包 `verid-0.1.9-linux.tar.gz` 解压后，进入 `verid-0.1.9`，先运行 `python3 -I -B packaging/linux/install.py verify`，再按上文安装。运行 `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve`，在本机打开终端显示的链接。详见 [Linux 安装与数据管理](docs/LINUX.md)。
 
 ## 比较修订与增量核验
 

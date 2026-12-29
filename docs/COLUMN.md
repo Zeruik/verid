@@ -100,7 +100,7 @@ Changing the column, unit or stated value clears consent, including during a pen
 
 更改列、单位或声明值会撤销预览授权，已发出的预览响应也会失效。请重新核对，取消勾选保存许可或关闭预览即可放弃下载。
 
-## 换版影响试算 / Source change impact (development)
+## 换版影响试算 / Source change impact
 
 在同一研究里记录合成 CSV 或 XLSX 的统计声明，再导入同名新版本。在证据图选中原 Z 节点，点击「换版影响试算」。核对当前 F 编号，按次授权。即使已撤销，原声明仍可核对。结果不会恢复声明、改绑来源或创建下载。以下编号仅为示例。
 
@@ -110,14 +110,14 @@ Record a synthetic CSV or XLSX statistic, then import a replacement under the sa
 python -I -B launch.py impact --data-dir DATA --study 1 --stat 3 --current 9 --approve
 ```
 
-新文件单位未知时默认阻止试算。仅在有依据时勾选沿用原单位或加 `--assume-unit`。单位冲突、表头改变、缺行列或无效数字不自动修复。全库完整性检查通过后，重读本研究两份原件，要求解析器摘要及表格摘要分别匹配留档。只比较同位置同名唯一列，最多 256 个数据行。新增位置参与试算。变化按行号列出，无法判断样本身份，换序也可能改变行值。例：18、20、22 换序总体方差仍为 8/3；将 22 改为 24 则为 56/9，差 32/9。
+新文件单位未知时默认阻止试算。仅在有依据时勾选沿用原单位或加 `--assume-unit`。单位冲突、表头改变、缺列或无效数字不自动修复。全库完整性检查通过后，重读本研究两份原件，要求解析器摘要及表格摘要分别匹配留档。只比较同位置同名唯一列，最多 256 个数据行。新增位置参与试算。变化按行号列出，无法判断样本身份，换序也可能改变行值。例：18、20、22 换序总体方差仍为 8/3；将 22 改为 24 则为 56/9，差 32/9。
 
-Unknown units block calculation unless explicitly assumed with the checkbox or `--assume-unit`. Conflicting units, renamed columns, missing positions and invalid numbers block trials. After a ledger integrity check, both originals must reproduce their recorded parser and table digests. The same unique header at the same index is required. All rows including additions count, up to 256. Changed numeric positions cannot establish sample identity. Reordering 18, 20, 22 preserves population variance 8/3. Replacing 22 with 24 gives 56/9, a difference of 32/9.
+Unknown units block calculation unless explicitly assumed with the checkbox or `--assume-unit`. Conflicting units, renamed columns, missing columns and invalid numbers block trials. After a ledger integrity check, both originals must reproduce their recorded parser and table digests. The same unique header at the same index is required. All rows including additions count, up to 256. Changed numeric positions cannot establish sample identity. Reordering 18, 20, 22 preserves population variance 8/3. Replacing 22 with 24 gives 56/9, a difference of 32/9.
 
 `verid-source-impact/1` 输出请先检查 `blocked`，受阻时 `trial` 为空。输出有精确值、编号和位置，可关联，不保证匿名或科学真实性。
 Check `blocked` before using the CLI result. A blocked comparison returns a null trial. Exact values, IDs and positions can be linkable. Keep results private. Arithmetic agreement cannot establish scientific validity.
 
-### 可选稳定键 / Optional stable key (development)
+### 可选稳定键 / Optional stable key
 
 默认只比较位置。若两份原件有可靠的观察编号，可在「换版影响试算」中选择该列，再确认授权。CLI 可在上例追加 `--key-column 1` 指定第 1 列。未知单位仍须独立确认。选择只用于本次，不修改图、不下载、不公开键值。
 
@@ -130,3 +130,18 @@ The default compares positions only. If both originals have a stable observation
 
 相同键可能被复用，键变化也可能造成表面增删。配对无法证明真实身份或因果。行号、分数和编号仍可关联。
 Keys may be reused or renamed. Apparent additions and removals depend on that assumption. Pairing cannot establish identity or causality. Row numbers, fractions and IDs can still be linkable.
+
+## 选择版本与离线复验 / Select versions and reproduce offline
+
+1. 在图中选择统计声明 Z，确定其锁定原件。在「换版影响试算」选择同研究、同文件的另一版，包括非活动版本。核对 F 编号、版本、列和单位。CLI 的 `--current` 仍要求真实活动 F 编号，可加 `--target 4` 指定历史 F4。
+2. 选键或保留位置比较。未知单位每次单独确认，单位冲突不换算。核对差值、分母和行号。已撤销、试算受阻或选键失败时不提供下载。
+3. 点「预览差异报告」，逐项检查 JSON。另存显示的 SHA-256。只有再次批准才下载。JSON 不含原件、键值、表头、备注、路径、研究编号；含两份原件与解析器的摘要、版本、列、单位、精确结果和行号，仍可关联。已下载的副本无法召回。
+
+Select a Z node to pin the first version, then compare another version of the same file in that study. The active source stays unchanged. The CLI accepts an optional historical `--target 4` alongside the actual active ID in `--current`. Confirm the key and any unknown unit separately. Check the denominators, differences and row numbers. Withdrawn claims, blocked trials and failed key selection cannot be downloaded. Preview the JSON and keep the displayed digest separately before explicitly approving a local download. The report omits originals, key values, headers, notes, paths and study IDs. Source and parser digests, versions, columns, units, exact results and row positions can be linked. Withdrawal cannot recall downloaded reports.
+
+```
+python -I -B launch.py check-impact verid-impact.json original.csv comparison.csv --expect-sha256 DIGEST --approve
+```
+
+使用另行授权的两份合成原件（也支持 XLSX），顺序为锁定版、对照版。无需数据库。命令检查报告字节、原件摘要和解析器版本，重新计算行配对与全列统计。摘要不能验证发布者身份。版本标签、单位、稳定键假设、撤销状态与真实科研结论须另查。
+Supply two separately authorized synthetic originals in order (also supports XLSX). No database is needed. This verifies report bytes, source hashes, parser version, pairing and arithmetic. It cannot authenticate the publisher or verify version labels, units, identity assumptions, later withdrawal or scientific validity.

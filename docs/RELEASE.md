@@ -37,3 +37,7 @@ Both GitHub jobs passed. All eight published files including SHA256SUMS matched 
 候选 cbaa69e 已完成双研究合成验收、Windows 安装与 Ubuntu WSL 升级回退，两个 Linux x64 安装入口在虚拟 X11 中通过。独立复验将 7 条事件恢复到空白目录，再尝试往同一目录恢复 3 条事件的旧版历史副本，返回 destination_exists，完整库逐字节未变。错误摘要在目标创建前被拒绝。首次用相对路径调用 Windows 启动器返回 database_missing，改用绝对路径后通过。
 
 0.1.6 读取含统计事件的完整库仍可能报告 study_corrupt。保留原库，优先用记录前备份另行恢复。历史副本缺少截断点后的所有研究变更。未签名。ARM64 仅验 Linux 核心及安装入口。Wayland、ARM 图形桌面、物理断电未验。历史间歇性故障根因未明。
+
+## 0.1.9 · 换版与独立复验
+
+对照版可以不是活动版，不切换原件，不新增事件。用 0.1.8 正式包的独立合成工作区验证升级回退，核对包清单和事件头。安装包未签名。原间歇失败根因、Wayland、ARM 图形桌面、实体断电仍待核验。

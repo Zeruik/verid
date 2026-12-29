@@ -32,6 +32,7 @@ def parser():
         ("export", "Export a study up to a chosen revision, with all its originals and notes."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-impact", "Verify a review against two separately authorized synthetic originals."),
         ("check-stat", "Recompute a synthetic column mean or variance with a separate digest."),
         ("check-mean", "Check a synthetic column claim offline with a separate digest."),
         ("verify", "Verify an evidence ZIP. Archived code is never executed."),
@@ -41,6 +42,12 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-impact":
+            for field in ("review", "original", "comparison"):
+                sub.add_argument(field, type=Path)
+            sub.add_argument("--expect-sha256", required=True)
+            sub.add_argument("--approve", action="store_true", required=True)
+            continue
         if name in ("check-mean", "check-stat"):
             sub.add_argument("source", type=Path)
             sub.add_argument("--expect-sha256", required=True)
@@ -68,6 +75,7 @@ def parser():
             for key in ("study", "stat", "current"):
                 sub.add_argument("--" + key, required=True, type=int)
             sub.add_argument("--approve", action="store_true", required=True)
+            sub.add_argument("--target", type=int, help="Another same-study file version ID (default active)")
             sub.add_argument("--key-column", type=int, help="Explicit stable key column (1-based, exact text)")
             sub.add_argument("--assume-unit", action="store_true", help="Apply the recorded unit if the new file has none")
         if name in ("compare", "export"):
@@ -124,6 +132,12 @@ def read_regular(source, limit):
 
 
 def execute(args):
+    if args.command == "check-impact":
+        from .impact import verify_review
+        from .formats import MAX_BYTES
+        raw = read_regular(args.review, 65536)
+        return verify_review(raw, args.expect_sha256.lower(),
+                             [(f.suffix.lower(), read_regular(f, MAX_BYTES)) for f in (args.original, args.comparison)])
     if args.command == "updates":
         from .updates import check_update
         return check_update(__version__, consent=args.allow_network)
@@ -189,7 +203,7 @@ def execute(args):
     if args.command == "impact":
         from .impact import impact
         return impact(path, dict(study=args.study, stat=args.stat, current=args.current,
-                                 consent=args.approve, key_column=args.key_column, assume_unit=args.assume_unit))
+                                 consent=args.approve, target=args.target, key_column=args.key_column, assume_unit=args.assume_unit))
     if args.command == "compare":
         state = perform(path, "state", {"study": args.study}, readonly=True)
         return perform(path, "history", dict(study=args.study, revision=state["revision"],

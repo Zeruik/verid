@@ -216,8 +216,8 @@
     "Commands selected. Copy the text manually."
   ],
   "go": [
-    "首次启动会打开合成案例。选择“复算数据”，核对 observations.csv 后点“授权并复算”。请勿分享应用的本机链接。",
-    "The first launch opens the synthetic study. Choose Recompute, check observations.csv, then select Approve and run. Keep the private launch link to yourself."
+    "首次启动会打开合成案例。选择“复算数据”，核对 observations.csv 后点“授权并复算”。选中图中的统计声明可只读对照来源版本。请勿分享应用的本机链接。",
+    "The first launch opens the synthetic study. Choose Recompute, check observations.csv, then select Approve and run. Select a recorded statistic in the graph to compare source versions. Keep the private launch link to yourself."
   ],
   "scope_head": [
     "复核者需要判断什么？",
