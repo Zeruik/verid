@@ -1,6 +1,6 @@
 # Two-statistic provenance / 两项统计的依赖清单
 
-Development profile 1, after 0.1.16. No archive upgrade. / 0.1.16 后的开发功能，原档格式不变。
+Verid 0.1.17 · Profile 1. Back up before upgrading. The 0.1.16 reader rejects 0.1.17 study ZIPs. / 升级前备份。0.1.16 拒读 0.1.17 研究 ZIP，回退程序不会降级数据。
 
 ## Local walkthrough / 本地操作
 

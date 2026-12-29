@@ -1,5 +1,17 @@
 # Verid · Changes / 版本记录
 
+## 0.1.17 · 两项声明的本地核对 / Local review of two claims
+
+TechABJ · zeruik@qq.com
+
+在证据图选择同一合成列的两项有效声明。默认仅列方法与依赖，原件摘要和精确数值分别选择，确认预览后本地另存。换版会阻止旧批准。接收方在审计历史中只读核对，两组均披露且另行批准原件才复算。等待可取消，超时结果未知，不自动重试。撤回无法召回旧下载。
+
+Select two active claims on one synthetic column. Preview methods and dependencies, separately opt into source identification and exact numbers, then confirm local save. A changed revision blocks the old approval. Recipients can inspect in Audit and separately approve the matching original for replay when both groups are disclosed. Waiting is cancellable. Timeouts remain unknown without automatic retries. Withdrawal cannot recall downloads.
+
+清单为可关联明文。Verid 自有读取器仅支持 JSON-LD / PROV-O 受限映射，未验证第三方 RDF 互操作。哈希及复算不能证明身份、单位、当前权限或科研真实性。升级前备份，程序回退不降级数据。0.1.16 无法读取新版研究 ZIP。历史间歇故障与首次 Edge 超时未归因，受控延迟不解释根因。未签名。Linux 浏览器仅虚拟 X11，ARM64 仅核心及安装入口。未验 Wayland、ARM 桌面或实体断电。
+
+Manifests are plaintext and linkable. The Verid reader handles a restricted JSON-LD / PROV-O mapping. Third-party RDF interoperability is unverified. Hashes and replay cannot establish identity, units, current rights or scientific truth. Back up before upgrading. Program rollback does not downgrade data. 0.1.16 cannot read newer study ZIPs. The historical intermittent failure and initial Edge timeout remain unexplained. Controlled delays do not establish their causes. Unsigned. Linux browser checks use virtual X11. ARM64 covers core and installed entry only. Wayland, ARM desktop and physical power loss remain untested.
+
 ## 0.1.16 · 版本差异与复算记录 / Version comparisons and verification attempts
 
 TechABJ · zeruik@qq.com

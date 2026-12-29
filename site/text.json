@@ -4,8 +4,8 @@
     "Reproducible evidence review"
   ],
   "description": [
-    "在本机追溯原件和声明，比较两版表格的六种差值拆解顺序，复核中断的研究档案核验记录。",
-    "Trace claims to originals, compare two table revisions in six operation orders and review interrupted verification attempts locally."
+    "在证据图选择两项统计声明，预览依赖清单，在本机另行授权原件复算。",
+    "Select two statistical claims, preview their dependencies and separately approve local replay from the original."
   ],
   "skip": [
     "跳至正文",
