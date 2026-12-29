@@ -37,6 +37,36 @@ class Statistics(unittest.TestCase):
         result = self.act("column", **args)
         return self.act("save-stat", **args, digest=result["digest"])["outcome"]["stat"]
 
+    def test_cohort(self):
+        z = self.save(claimed="8/3")
+        sample = self.save(recipe=SAMPLE)
+        mean = self.save(recipe="arithmetic-mean/exact-1", claimed="20")
+        raw = b"site,length\nC,20\nA,18\nD,22\n"
+        f = self.add(raw)
+        before = self.path.read_bytes()
+        args = dict(stat=z, current=f, consent=True)
+        self.assertNotIn("cohort", self.act("impact", **args))
+        r = self.act("impact", **args, also=[sample, mean], key_column=1)
+        a, b, c = r["results"]
+        self.assertEqual(a["source_digests"], [sha(self.raw), sha(raw)])
+        self.assertEqual(a["delta"], "0")
+        self.assertEqual(a["cohort"], dict(n=2, divisor=2, reason=None, pinned="4",
+                         current="1", remove="4/3", paired="-3", add="5/3"))
+        self.assertEqual((b["cohort"]["divisor"], b["cohort"]["paired"]), (1, "-6"))
+        self.assertEqual((c["cohort"]["paired"], c["delta"]), ("-1", "0"))
+        self.assertEqual(self.path.read_bytes(), before)
+        for raw, reason in [(b"X,2\nY,3\n", "no_overlap"), (b"A,2\nX,3\n", "sample")]:
+            f = self.add(b"site,length\n" + raw)
+            r = self.act("impact", stat=sample, current=f, consent=True, key_column=1)
+            self.assertEqual(r["cohort"]["reason"], reason)
+            self.assertIsNotNone(r["trial"])
+        f = self.add(b"site,length\nA,\nB,NA\nC,0\n")
+        r = self.act("impact", stat=z, current=f, consent=True, key_column=1)
+        self.assertEqual(r["invalid_rows"], {"blank": [2], "unsupported": [3]})
+        self.assertIsNone(r["trial"])
+        for field in ("cohort", "review_sha256"):
+            self.assertNotIn(field, r)
+
     def test_impact(self):
         z = self.save(claimed="8/3")
         self.act("toggle-stat", stat=z, enabled=False, reason="withdraw")
@@ -126,7 +156,8 @@ class Statistics(unittest.TestCase):
         self.assertEqual(r["mapping"]["pairs"], [[2, 3], [3, 4], [4, 2]])
         self.assertEqual((r["mapping"]["added"], r["mapping"]["changed"]), ([5], []))
         self.assertEqual((r["trial"]["value"], r["trial"]["divisor"]), ("80/3", 3))
-        self.assertNotRegex(json.dumps(r), "sample-C|private-note|001")
+        self.assertEqual((r["cohort"]["paired"], r["cohort"]["add"]), ("0", "32/3"))
+        self.assertNotRegex(json.dumps(r), 'sample-C|private-note|"001"')
         m = self.act("impact", stat=other, current=current, consent=True, key_column=1)["mapping"]
         self.assertEqual(m, dict(reason="duplicate", first=2, row=3, source="pinned"))
         one = workbook(["001"], [10])

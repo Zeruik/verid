@@ -1016,7 +1016,7 @@ function sharedResults(group,why,line,request){
         `<p>${t('仅限本地复核','Local review only')}</p>`}
       ${r.mapping?.reason?`<p class="warning">${t('键无法用于本声明，未确认行对应关系。','Key unusable for this claim. Row correspondence is unknown.')}</p>`:''}
       ${r.trial&&r.current_unit==='unknown'?`<p>${t('对照单位假设为','Assumed comparison unit')} ${h(r.unit)}</p>`:''}
-      ${r.trial||r.mapping?`<details><summary>${t('行号和配对依据','Row positions and pairing')}</summary>
+      ${r.trial||r.mapping||r.invalid_rows?`<details><summary>${t('行号和配对依据','Row positions and pairing')}</summary>
         ${pairing({...r,shared:true})}
         ${r.trial?`<p>${t('按位置变化','Changed by position')} · ${r.changed_rows.join(', ')||'—'}</p>`:''}</details>`:''}
     </article>`;
@@ -1028,7 +1028,33 @@ function sharedResults(group,why,line,request){
   if(eligible.length)approvedPreviews.set($('#dialog-form'),{eligible,request});
 }
 
+function cohortDetails(r){
+  const c=r.cohort,bad=r.invalid_rows;
+  const sources=r.source_digests?`<details><summary>${t('两版原件摘要 · 原件 → 对照','Source SHA-256 · original → comparison')}</summary>
+    ${r.source_digests.map((v,i)=>`<p class="hash">v${r.versions[i]}<code>${h(v)}</code></p>`).join('')}</details>`:'';
+  if(bad)return sources+`<p class="warning">${t('对照表空白行号','Blank cells at rows')} · ${bad.blank.join(', ')||'—'}<br>
+    ${t('不支持的数值行号','Unsupported numbers at rows')} · ${bad.unsupported.join(', ')||'—'}<br>
+    ${t('请核对原列。未补零、删行或计算子集。','Check the source column. No imputation, row removal or subset calculation.')}</p>`;
+  if(!c)return sources;
+  if(c.reason)return sources+`<p class="warning">${c.reason==='sample'?t('共同键不足两行，无法拆解样本方差。','Sample variance needs two shared keys.'):t('没有共同键，无法拆解差值。','No shared keys. Breakdown unavailable.')}</p>`;
+  const unit=h(r.unit)+(r.recipe==='arithmetic-mean/exact-1'?'':'²');
+  return sources+`<section class="cohort">
+    <h3>${t('全表差值拆解','Full-table difference')} · ${unit}</h3>
+    ${r.delta==='0'&&[c.remove,c.paired,c.add].some(v=>v!=='0')?`<p class="warning">${t('总差为零，但各项变化相互抵消。','Nonzero changes offset each other in the total.')}</p>`:''}
+    <p>${t('共同键','Shared keys')} · n=${c.n} · ${t('分母','divisor')} ${c.divisor} · ${h(c.pinned)} → ${h(c.current)}</p>
+    <ol><li>${t('移除旧版独有行','Remove original-only rows')} · ${h(c.remove)}</li>
+    <li>${t('共同键测量值变化','Change readings on shared keys')} · ${h(c.paired)}</li>
+    <li>${t('加入新版独有行','Add comparison-only rows')} · ${h(c.add)}</li></ol>
+    <p>${t('合计','Total')} · ${h(r.delta)} ${unit}</p>
+    <p>${t('按此顺序计算，换序可能改变各项。仅本地解释，不是因果推断，不替代全表结论。','Order affects the terms. Local explanation only. No causal inference or replacement of full-table results.')}</p>
+  </section>`;
+}
+
 function pairing(r){
+  return pairingRows(r)+cohortDetails(r);
+}
+
+function pairingRows(r){
   const m=r.mapping;
   if(!m)return `<p>${t('未配对，不能确认观察身份。','No pairing. Observation identity is unknown.')}</p>`;
   const key='C'+r.key_column;

@@ -443,7 +443,23 @@ def impact(path, data):
         return result
 
 
+def _cohort(prior, table, index, pairs, recipe, before, after):
+    """One fixed arithmetic path. Never substitute a subset for the full trial."""
+    from statistics import mean, pvariance, variance
+    from .column import MEAN, POPULATION, SAMPLE
+    n = len(pairs)
+    if not n or (recipe == SAMPLE and n < 2):
+        return dict(n=n, reason="sample" if n else "no_overlap")
+    calculate = {MEAN: mean, POPULATION: pvariance, SAMPLE: variance}[recipe]
+    x = calculate(decimal(prior[i-1][index]) for i, _ in pairs)
+    y = calculate(decimal(table[j-1][index]) for _, j in pairs)
+    return dict(reason=None, n=n, divisor=n-1 if recipe == SAMPLE else n,
+                pinned=str(x), current=str(y), remove=str(x-Fraction(before)),
+                paired=str(y-x), add=str(Fraction(after)-y))
+
+
 def _compare(report, prior, table, doc, new):
+    report["source_digests"] = [doc["projection"]["scope"]["source_sha256"], new["objects"]["original"]]
     key = report["key_column"]
     index = report["column"] - 1
     scope = doc["projection"]["scope"]
@@ -472,6 +488,13 @@ def _compare(report, prior, table, doc, new):
         if error.code == "variance_sample_size":
             return block("sample")
         if error.code == "column_number":
+            issues = {"blank": [], "unsupported": []}
+            for row, value in enumerate(values, 2):
+                try:
+                    decimal(value)
+                except Problem:
+                    issues["blank" if not value.strip() else "unsupported"].append(row)
+            report["invalid_rows"] = issues
             return block("number")
         raise
     check_table({"packet": trial}, table)
@@ -481,6 +504,9 @@ def _compare(report, prior, table, doc, new):
         mapping["changed"] = [[i, j] for i, j in mapping["pairs"]
                               if decimal(prior[i-1][index]) != decimal(table[j-1][index])]
     measured = _measure(trial)
+    if paired:
+        report["cohort"] = _cohort(prior, table, index, mapping["pairs"], report["recipe"],
+                                   report["original"]["value"], measured["value"])
     return dict(report, trial=measured, changed_rows=changed,
                 extra_positions=max(0, len(table)-len(prior)),
                 delta=str(Fraction(measured["value"]) - Fraction(report["original"]["value"])))

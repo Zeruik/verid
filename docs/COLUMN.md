@@ -378,3 +378,13 @@ python -I -B launch.py check-brief A.json --expect-sha256 SHA_A --approve --comp
 Keep console output, filenames and digests private. A supplied digest checks bytes only. Its source, current permission, scientific validity and shared origin remain unverified. File replacement clears approval in the UI. Withdrawal cannot recall downloads. No automatic transmission. Device encryption protects offline storage only while locked. For transfer consider a separately managed, vetted recipient-encrypted container. Verid implements neither protection and both JSON formats are plaintext.
 
 终端结果、文件名、摘要与外部精确统计均可能关联研究。所给摘要仅核对字节，来源、当前权限、科学真实性及是否同源均未证实。换文件后需重新勾选。撤回不能召回既有下载。程序不自动发送。设备加密仅在锁定时保护离线存储，传递时可独立评估由接收方管理、经过审查的加密容器。Verid 未实现这些保护，两种 JSON 都是明文。
+
+### 共同键与样本更替 / Shared keys and turnover (development)
+
+选择换版影响试算的对照版本和稳定键，核实单位后授权。检查原件摘要、列号、键配对行号与全表统计。只有两版均可复算且键配对有效时才解释差值。先在原版仅保留共同键，再换成对照版共同键数值，最后加入对照版独有行。每一步按声明的原方法重新计算，后一值减前一值。共同键的均值和总体方差分母为 n，样本方差为 n−1。共同键为零或样本方差只有一个共同键时不拆解。无效数值阻止整列试算，空白与不支持的数字按解析后的表格行号显示。NA 仅说明不符合数字规则，具体含义须研究者核实。不会补零、删行后出结论或采用公式缓存。
+
+With an explicitly chosen key, inspect the version hashes and pairs first. The local `cohort` result follows one ordered path from the full original to its shared rows, then the comparison's shared rows and finally the full comparison. The three signed differences `remove`, `paired`, `add` sum exactly to the full delta. Their allocation depends on order. These are descriptive changes. Equal keys cannot establish identity or causality. Check `blocked`, `mapping.reason` and `cohort.reason` before interpreting terms. Blank cells and unsupported tokens block calculation, with parsed row positions in `invalid_rows`. A numeric sentinel such as −999 cannot be inferred to represent missingness. Check the data dictionary separately.
+
+合成例以 cm 为假设单位。原版 A=18、B=20、C=22，对照 C=30、A=18、D=24。总体方差依次为 8/3、4、36、24 cm²，全表差 64/3 cm²。若对照改为 C=20、A=18、D=22，三段分别为 4/3、−3、5/3，总差为零。配对键和单位的真实含义仍需核实。数值型缺失码可能被当作数字。
+
+The v1 report bytes and disclosure scope are unchanged. The breakdown is recomputed locally by `check-impact` with both approved originals. The report alone cannot establish the intermediate values. Opening or cancelling a trial does not change the active source. An earlier download survives withdrawal. Hashes and exact statistics are linkable. No automatic upload. To exercise the synthetic two-workspace flow on Windows set `$env:VERID_IMPACT='cohort'` in a temporary shell and run `node tools/stat-ledger.mjs`.
