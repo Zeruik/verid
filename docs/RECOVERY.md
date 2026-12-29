@@ -1,8 +1,8 @@
 # Backup and rollback · 全库备份与回退
 
-Recovery workflow in the 0.1.8 candidate. The published 0.1.7 binaries have CLI backup and restore only. Versions 0.1.6 and 0.1.7 both use SQLite schema 1. The event vocabulary determines the boundary.
+Recovery workflow in 0.1.8. The published 0.1.7 binaries have CLI backup and restore only. Versions 0.1.6 and 0.1.7 both use SQLite schema 1. The event vocabulary determines the boundary.
 
-本功能在 0.1.8 候选版中。已发布的 0.1.7 仅有命令行备份与恢复。0.1.6 和 0.1.7 都使用架构版本 1，但可识别的事件类型不同。
+本功能在 0.1.8 中提供。已发布的 0.1.7 仅有命令行备份与恢复。0.1.6 和 0.1.7 都使用架构版本 1，但可识别的事件类型不同。
 
 1. **Before recording** open Event history → Backup and rollback. This verifies the entire local ledger, including other studies. Choose **Back up entire ledger**, review the scope and approve once. Unchecking the box or cancelling before submission writes nothing. Another study appending an event invalidates the preview.
 2. Copy the event count, ledger head and file SHA-256 from the receipt to a separate trusted location. Keep an independent secure copy of the verified database. The folder shown is relative to your current data directory. It shares the same disk and does not protect against failure of that disk. All copies are unencrypted and contain originals and notes. No automatic upload.
@@ -15,6 +15,8 @@ verid check --data-dir COPY_FOLDER
 verid serve --read-only --data-dir COPY_FOLDER
 verid restore COPY_FOLDER/verid.sqlite3 --expect-head RECORDED_HEAD --data-dir NEW_FOLDER
 ```
+
+On Windows pass absolute paths for both the backup and destination. Windows 安装版请为备份文件和目标目录分别指定绝对路径。
 
 Use the target reader for the first two commands. Compare the event count and head before opening read-only. Use the new build for the last command. Specify a fresh destination. Older readers lack the optional head check. Do not point 0.1.6 at the modern ledger. Its study_corrupt message on new events does not by itself establish corruption.
 

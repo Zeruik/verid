@@ -1,6 +1,6 @@
 # Verid · Changes / 版本记录
 
-## 0.1.8 · Candidate / 候选版
+## 0.1.8 · Verified recovery / 可核验恢复
 
 - Inspect omissions by study before creating an earlier ledger copy. Confirm full private backups separately and check the event head with restore --expect-head. Retain the authoritative ledger. See [Recovery](docs/RECOVERY.md).
 - 在审计页按研究查看全库回退时缺失的事件和文件版本。私有备份、单条评审包和单项研究 ZIP 分开授权。撤回不会召回已下载内容。完整回退步骤见[恢复说明](docs/RECOVERY.md)。

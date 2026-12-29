@@ -31,3 +31,9 @@ Both GitHub jobs passed. All eight published files including SHA256SUMS matched 
 - [ ] 使用真实候选安装器重复旧正式版升级。先核对旧包固定摘要，拒绝同版、降级及同目录。运行 `py -3.12 -I -B -X utf8 tools/test_windows_install.py --release .work/candidate --previous .work/baseline --upgrade-from 0.1.3`。安装、迁移、回退、再次切换逐一核对入口版本与审计链头，旧归档严格复算。临时变更版本号的演练不替代正式候选验收。
 - [ ] 相同提交的 Linux 安装包、Windows 安装包、便携包及源码运行回执与界面验收。历史报告、原件、配方和环境兼容性分别核验。检查取消、错误阶段、重选零 API 请求、只读恢复。
 - [ ] 核对候选版本、双语帮助与截图、官网、变更记录、许可证、NOTICE、SBOM、隐私与包扫描、可重复构建、校验和及签名声明。仅在候选全部过关后发布新版本。
+
+## 0.1.8 · 恢复与误操作保护
+
+候选 cbaa69e 已完成双研究合成验收、Windows 安装与 Ubuntu WSL 升级回退，两个 Linux x64 安装入口在虚拟 X11 中通过。独立复验将 7 条事件恢复到空白目录，再尝试往同一目录恢复 3 条事件的旧版历史副本，返回 destination_exists，完整库逐字节未变。错误摘要在目标创建前被拒绝。首次用相对路径调用 Windows 启动器返回 database_missing，改用绝对路径后通过。
+
+0.1.6 读取含统计事件的完整库仍可能报告 study_corrupt。保留原库，优先用记录前备份另行恢复。历史副本缺少截断点后的所有研究变更。未签名。ARM64 仅验 Linux 核心及安装入口。Wayland、ARM 图形桌面、物理断电未验。历史间歇性故障根因未明。
