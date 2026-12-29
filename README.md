@@ -2,7 +2,9 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.11
+# Verid 0.1.12 · candidate
+
+[Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results. Review each version, size, digest, calculation and key before authorizing local download. No extra local paths are attached. Embedded paths remain recoverable. This unencrypted file is linkable. Verify offline with a separately trusted full-package digest. Withdrawal cannot recall a download. Calibration warnings do not alter observations or establish validity.
 
 [Check two sources by key](docs/COLUMN.md) from the evidence graph. Equal averages can conceal swapped measurements. Inspect both pinned claims and review physical units before approving conversion. Variance uses the squared scale. Preview and approve a local JSON report only for two current, active claims. Recipients need a separate digest, permission for both synthetic originals and explicit approval for replay. Exact values and row positions are linkable. Replay cannot establish identity, scientific validity or current permissions. Withdrawal cannot recall copies.
 
@@ -55,9 +57,9 @@ python3 -I -B launch.py verify study.zip --replay
 
 ## Install and recover
 
-- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.11-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
+- **Windows x64** · Choose a program folder and a separate writable workspace in `Verid-Setup-0.1.12-x64.exe`. Keep the setup file for maintenance. The standalone ZIP also contains `Verid.exe` and the embedded Python runtime. The application is unsigned. Check the published SHA-256 before opening it.
 - **Linux** · Extract the Linux archive and run `python3 -I -B packaging/linux/install.py install`. No administrator account is required. Desktop and sign-in entries are optional.
-- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.11-py3-none-any.whl`, then `python -I -m verid serve`.
+- **Wheel** · In a clean virtual environment run `python -m pip install --no-index --no-deps verid_evidence-0.1.12-py3-none-any.whl`, then `python -I -m verid serve`.
 - **Headless** · Append `--no-open` and keep the printed loopback link private. Stop with Ctrl+C. Reopen the same data directory to resume your review. The source launcher's default is `.local/verid` in its working directory. Set `--data-dir` explicitly when moving between folders.
 - **Read-only** · Add `--read-only` for an existing database. The viewer may still read and export all records in it.
 

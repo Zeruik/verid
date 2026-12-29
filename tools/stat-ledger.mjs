@@ -148,7 +148,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
   if(process.env.VERID_IMPACT==='lab'){
     const left=join(folder,'scale.csv'),right=join(folder,'gauge.csv'),cal=join(folder,'checks.csv');
-    await writeFile(left,'order,gap\nA,1\nB,2\nC,3\n');
+    await writeFile(left,'order,gap,note\nA,1,synthetic-path/plot\nB,2,unused\nC,3,unused\n');
     await writeFile(right,'order,gap\nC,30\nA,13\nB,20\n');
     await upload(left);await record('2',false,2,0,6);
     await tab('files');await upload(right);await record('21',false,2,0,5);
@@ -159,7 +159,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       await click('[name=consent]');await confirm();await find('#scale');
       await click('[name=consent]');await confirm();
       await until(async()=>/Δ = 1\/10/.test(await text('#reconciled')),'comparison');
-      await confirm();await find('#impact-json');await act('prepare-lab');await find('#calibration-schema');
+      await confirm();await find('#impact-json');
+      assert.doesNotMatch(await text('#impact-json'),/synthetic-path|scale\.csv|gauge\.csv/);
+      await act('prepare-lab');await find('#calibration-schema');
     };
     await prepare();
     const [header,a,b]=(await text('#calibration-schema')).split('\n');
@@ -176,12 +178,31 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       await click('[name=approve]');await confirm();await find('#lab-digest');
       assert.match(await text('#calibration-result'),/超出校准有效期/);
     };
-    await preview();await close();assert.deepEqual(await readdir(downloads),[]);
-    await prepare();await preview();
+    await preview();
+    const scope=await text('#lab-scope');
+    assert.match(scope,/未加密/);assert.match(scope,/未选列/);assert.match(scope,/Δ = 1\/10/);
+    assert.doesNotMatch(scope,/synthetic-path|scale\.csv|gauge\.csv/);
+    for(const source of [left,right]){
+      const bytes=await readFile(source);
+      assert.ok(scope.includes(createHash('sha256').update(bytes).digest('hex')));
+      assert.ok(scope.includes(bytes.length+' B'));
+    }
+    const count=apiCount();
+    await click('[name=approve]');await confirm();assert.equal(apiCount(),count);
+    await click('[name=fullScope]');await click('[name=approve]');await click('[name=fullScope]');
+    assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+    await close();assert.deepEqual(await readdir(downloads),[]);
+    await prepare();await preview();await click('[name=fullScope]');
     const digest=await text('#lab-digest');
     await click('[name=approve]');await confirm();await completedDownload('verid-measurement.json');
     assert.deepEqual(await readFile(db),frozen);
     const file=join(downloads,'verid-measurement.json');
+    const raw=await readFile(file,'utf8'),doc=JSON.parse(raw);
+    assert.doesNotMatch(raw,/scale\.csv|gauge\.csv|checks\.csv|synthetic-path/);
+    assert.ok(!raw.includes(folder)&&!raw.includes(JSON.stringify(folder).slice(1,-1)));
+    for(const [i,path] of [left,right].entries())
+      assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
+    assert.match(Buffer.from(doc.originals[0],'base64').toString(),/synthetic-path/);
     await inspect(5);await toggle('withdrawn after download');
     const before=await readFile(db),args=['check-lab',file,'--expect-sha256',digest];
     assert.throws(()=>command(...args),e=>e.status===2);

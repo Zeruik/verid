@@ -48,3 +48,7 @@ Browser acceptance uses a locally exported synthetic study. The child process ex
 Run `py -3.12 -I -B -X utf8 tools/replay_probe.py RELEASE_DIR` from the project on Windows with the pinned public 0.1.11 installer and study ZIP in a project-local folder. The probe installs privately, opens an exclusive handle on a fresh sample copy, runs one receipt-bearing verification, releases the handle, compares the digest and makes one explicit second attempt. Separate stdout, stderr and stream sizes and hashes stay in the printed private work directory. Never use a real study. A successful run uninstalls that private program.
 
 本次受控独占读得到退出码 2，只有 read 阶段，archive_access_denied，未进入计算。释放占用后原 ZIP 摘要相同，复算事件 14 成功。历史偶发失败没有同等凭据，仍未归因。先检查失败步骤和原件摘要，保留双流，再决定能否手动重试。不要按退出码推定根因或自动重复执行。安装测试为支持回执的旧版及新构建请求回执。
+
+### V37 · 0.1.12 candidate
+
+Windows x64 安装副本对 0.1.11 合成归档副本做独占读试验。只读阶段失败，退出 2，archive_access_denied。释放句柄后核对 ZIP 摘要再手动重放事件 14 成功。没有自动重试或原件写入。此受控触发不解决历史原因未知的退出。

@@ -49,3 +49,9 @@ Both GitHub jobs passed. All eight published files including SHA256SUMS matched 
 ## 0.1.11 · V35 · 双来源离线复验
 
 旧版 0.1.10 只支持原换版报告。验证新读者重放旧归档，以及跨来源报告在两份授权原件和独立摘要下重放。区分合成反例与真实发行版本差异。未签名，Linux ARM64 仅覆盖核心和安装入口。Wayland、ARM 图形桌面、实体断电未验，早期间歇故障根因未明。
+
+## 0.1.12 · V37 · 候选，尚未发布
+
+先保留写入前独立备份。程序回退不改写数据，0.1.11 无 check-lab，不能读取 0.1.12 导出的新研究归档。保留新原件和新版读取器。Windows 和 Ubuntu 实测升级与回退。完整测量包未加密，含可提取原件，不能自动公开。历史偶发原因未知，未签名，未测 Wayland、ARM 桌面及实体断电。
+
+Keep a separate pre-upgrade backup. Switching programs does not roll back data. 0.1.11 lacks check-lab and rejects new 0.1.12 study archives. Preserve the new files and their reader. Full measurement packages are unencrypted and contain recoverable originals.

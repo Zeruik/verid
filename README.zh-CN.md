@@ -2,7 +2,9 @@
 
 ![Verid 个人项目 TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.11
+# Verid 0.1.12 · 候选
+
+[私有测量包](docs/COLUMN.md)包含两份完整合成原件、未选列和元数据、校准 CSV 及派生结果。核对版本、大小、摘要、计算和键列后再批准本地保存。应用不附加本机路径，原件内的路径仍能取出。文件未加密且可关联。请用独立取得的整包摘要离线复验。撤销不能召回下载。校准警告不会改写观测，复算不能证明科学真实性。
 
 在证据图中[按键核对两份来源](docs/COLUMN.md)。均值相同也可能存在测量错配。核对两条锁定声明和物理单位后再批准换算，方差使用平方系数。仅两条当前有效声明可预览并授权下载本地 JSON。接收方需另行取得摘要和两份合成原件的使用权，明确批准后复算。精确值和行号可关联研究。复算不证明身份、科研真实性或当前授权，撤销无法召回旧副本。
 
@@ -55,9 +57,9 @@ py -3.12 -I -B -X utf8 launch.py verify study.zip --replay
 
 ## 安装与恢复
 
-- **Windows x64**　运行 `Verid-Setup-0.1.11-x64.exe`，分别选择程序目录和可写的研究工作区。保留安装器用于升级、回退和卸载。Windows 便携包内置 Python，解压后双击 `Verid.exe`。应用未签名，打开前请核对发布的 SHA-256。
+- **Windows x64**　运行 `Verid-Setup-0.1.12-x64.exe`，分别选择程序目录和可写的研究工作区。保留安装器用于升级、回退和卸载。Windows 便携包内置 Python，解压后双击 `Verid.exe`。应用未签名，打开前请核对发布的 SHA-256。
 - **Linux**　解压 Linux 包，运行 `python3 -I -B packaging/linux/install.py install`。仅安装在当前用户目录，桌面入口和登录启动均为可选。
-- **Wheel**　在干净虚拟环境中运行 `python -m pip install --no-index --no-deps verid_evidence-0.1.11-py3-none-any.whl`，再运行 `python -I -m verid serve`。
+- **Wheel**　在干净虚拟环境中运行 `python -m pip install --no-index --no-deps verid_evidence-0.1.12-py3-none-any.whl`，再运行 `python -I -m verid serve`。
 - **无桌面**　在启动命令后加 `--no-open`，请勿分享打印的本机专用链接。Ctrl+C 停止服务。重新打开相同数据目录可继续复核。源码入口默认使用当前工作目录下的 `.local/verid`，换目录时请明确指定 `--data-dir`。
 - **只读**　对已有工作区加 `--read-only`。只读用户仍然可以查看和导出整个工作区内的研究。
 

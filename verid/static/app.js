@@ -461,6 +461,22 @@ function statTrace(r,unit){
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
 }
 
+function packageScope(s){
+  const unit=x=>h(x.power===2?statUnit(x.unit):x.unit);
+  return `<section id="lab-scope">
+    <h3>${t('完整测量包 · 未加密','Full measurement package · Unencrypted')} · ${s.size} B</h3>
+    <p class="warning">${t('两份原件均可完整取出，含未选列和元数据。应用不会另存本机路径或文件名，但原件内的路径、姓名和批注会原样保留。请先检查原件。','Both originals can be extracted in full, including unused columns and metadata. No separate local paths or filenames are added. Embedded paths, names and comments remain. Inspect originals first.')}</p>
+    ${s.inventory.map((x,i)=>`<article>
+      <strong>${i?t('右原件','Right original'):t('左原件','Left original')} · ${h(x.kind.toUpperCase())} v${x.version} · ${x.size} B</strong>
+      <p>${t('键列','Key')} C${x.key} · ${t('统计列','Statistic')} C${x.column} · n=${x.n} · ${h(x.value)} ${unit(x)}</p>
+      <div class="hash">SHA-256<code>${h(x.sha256)}</code></div></article>`).join('')}
+    <p>${t('另含完整校准 CSV、声明、解析器摘要、公式、行号配对和精确差值。','Also includes calibration CSV, claims, parser hashes, formulas, paired row numbers and exact differences.')}</p>
+    <p>${t('已配对','Pairs')} ${s.pairs} · ${t('数值不同','Unequal')} ${s.differences} · Δ = ${h(s.delta)} ${unit(s.inventory[0])}</p>
+    <div class="hash">${t('内嵌差异报告','Embedded comparison')} SHA-256<code>${h(s.review_sha256)}</code></div>
+    <p>${t('摘要可关联相同内容，不提供保密或匿名保证。请单独核对整包摘要。撤销无法召回下载。','Digests can link identical content and provide no confidentiality or anonymity. Check the full package digest separately. Withdrawal cannot recall copies.')}</p>
+  </section>`;
+}
+
 function calibrationView(summary){
   const names={left:t('左原件','Left source'),right:t('右原件','Right source'),
     left_claim:t('左统计','Left statistic'),right_claim:t('右统计','Right statistic'),
@@ -531,10 +547,10 @@ function reconciliation(r,request,lab=null){
     <details><summary>${t('全部配对行号','All paired rows')}</summary>${rows(m.pairs.map(([i,j])=>i+'→'+j))}</details>`;
   show(t('跨来源核对结果','Cross-source results'),`<section id="${remote?'verified-impact':'reconciled'}">
     ${remote?`<p id="offline-status" class="warning">${t('已按原件重算。当前状态未知，未核对来源库、版本标签或撤销状态。撤销无法召回旧下载。','Rebuilt from originals. Current status unknown. Ledger, version labels and withdrawal unverified. Copies cannot be recalled.')}</p>
-      <div class="hash">${lab?t('内嵌差异报告','Embedded comparison'):''} SHA-256<code>${h(r.digest)}</code></div>`:''}
+      ${lab?'':`<div class="hash">SHA-256<code>${h(r.digest)}</code></div>`}`:''}
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
-    ${lab?calibrationView(lab):''}
+    ${lab?packageScope(lab)+calibrationView(lab):''}
     ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
     ${preview?'':outcome}
@@ -782,15 +798,17 @@ async function submit(form){
         const summary=await api('reconcile',{...request,lab:'preview'});
         if(!valid())return;
         show(t('私有测量包预览','Private measurement preview'),`
-          <p class="warning">${summary.size} B · ${t('未加密，包含两份完整原件。请单独保存摘要，撤销不能召回下载。','Unencrypted. Includes two complete originals. Keep the digest separately. Withdrawal cannot recall downloads.')}</p>
+          ${packageScope(summary)}
           ${calibrationView(summary)}
+          <label class="agree"><input required type="checkbox" name="fullScope">${t('已核查两份完整原件及未选内容，确认可保存未加密副本','I reviewed both originals including unused content and can save an unencrypted copy')}</label>
           <label class="agree"><input required type="checkbox" name="approve">${t('已审阅校准结果，批准将完整私有包保存到本机','I reviewed the checks and approve this full local download')}</label>`,
           'download-lab',t('下载私有包','Save private package'),true);
         approvedPreviews.set($('#dialog-form'),{request,digest:summary.digest});return;
       }
+      if(data.fullScope!=='on'||$('#lab-digest').textContent!==saved.digest)fail('consent_required');
       const result=await api('reconcile',{...saved.request,lab:'download',approve_lab:true,lab_digest:saved.digest});
       if(await digestHex(new TextEncoder().encode(result.raw))!==saved.digest)fail('lab_digest');
-      if(!valid())return;
+      if(!valid()||!form.elements.fullScope.checked||$('#lab-digest').textContent!==saved.digest)return;
       download(new Blob([result.raw],{type:'application/json'}),'verid-measurement.json');close();return;
     }
     if(op==='preview-cross'||op==='download-cross'){

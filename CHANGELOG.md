@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.12 · Candidate / 候选
+
+[Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results. Review each version, size, digest, calculation and key before authorizing local download. No extra local paths are attached. Embedded paths remain recoverable. This unencrypted file is linkable. Verify offline with a separately trusted full-package digest. Withdrawal cannot recall a download. Calibration warnings do not alter observations or establish validity.
+
+[私有测量包](docs/COLUMN.md)包含两份完整合成原件、未选列和元数据、校准 CSV 及派生结果。核对版本、大小、摘要、计算和键列后再批准本地保存。应用不附加本机路径，原件内的路径仍能取出。文件未加密且可关联。请用独立取得的整包摘要离线复验。撤销不能召回下载。校准警告不会改写观测，复算不能证明科学真实性。
+
 ## 0.1.11 · Cross-source replay / 跨来源复验
 
 [Check two sources by key](docs/COLUMN.md) from the evidence graph. Equal averages can conceal swapped measurements. Inspect both pinned claims and review physical units before approving conversion. Variance uses the squared scale. Preview and approve a local JSON report only for two current, active claims. Recipients need a separate digest, permission for both synthetic originals and explicit approval for replay. Exact values and row positions are linkable. Replay cannot establish identity, scientific validity or current permissions. Withdrawal cannot recall copies.

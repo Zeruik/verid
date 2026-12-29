@@ -79,7 +79,15 @@ def assemble(report, originals, calibration):
     raw = canonical(data)
     if len(raw) > LIMIT:
         raise Problem("lab_limit")
+    inventory = [
+        dict(kind=src["kind"], version=src["version"], sha256=src["sha256"], size=len(content),
+             key=review["key_column" if i == 0 else "right_key"], column=claim["column"],
+             n=claim["n"], value=claim["value"], unit=claim["unit"], power=claim["power"])
+        for i, (src, claim, content) in enumerate(zip(review["sources"], review["claims"], originals))
+    ]
     return raw, dict(digest=sha(raw), checks=checks, protocol=protocol,
+                     inventory=inventory, review_sha256=sha(report), delta=review["delta"],
+                     pairs=len(review["mapping"]["pairs"]), differences=len(review["differences"]),
                      calibration_sha256=data["calibration_sha256"], size=len(raw))
 
 
