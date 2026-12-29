@@ -164,7 +164,7 @@ async function operate(action,el){
     show(t('换版影响试算','Source change impact'),`
       <p>Z${id} · ${t('锁定原件','Pinned original')} F${s.file} · v${item(ui.state.files,s.file).version}</p>
       <label>${t('只读对照版本（不切换活动文件）','Compare without switching active file')}
-        <select name="target">${choices.map(x=>`<option value="${x.id}" ${x.id===selected.id?'selected':''}>F${x.id} · v${x.version} · ${h(x.unit)} ${x.id===f.id?t('（活动）','(active)'):''}</option>`).join('')}</select></label>
+        <select autofocus name="target">${choices.map(x=>`<option value="${x.id}" ${x.id===selected.id?'selected':''}>F${x.id} · v${x.version} · ${h(x.unit)} ${x.id===f.id?t('（活动）','(active)'):''}</option>`).join('')}</select></label>
       <p>${t('全库完整性核验后，仅重解析本研究选定的两个合成原件。按相同列位置和唯一表头比较，新增行计入试算。未改变声明或分享数据。','Check ledger integrity, then reparse only the two synthetic originals in this study. Compare the same column position and unique header, including additional rows. No edits or sharing.')}</p>
       <label>${t('可选 · 我选择以下列作为两版稳定键','Optional · Use this column as a stable key across versions')}
         <select name="pairKey"><option value="">${t('仅按位置，不配对','Positions only, no pairing')}</option>

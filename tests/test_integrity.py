@@ -279,6 +279,16 @@ class Integrity(unittest.TestCase):
                         verify_bundle(self.raw, replay=True, receipt=trace)
                     self.assertEqual(trace.steps[-1]["phase"], "render")
 
+    def test_previous_patch_rebuild(self):
+        from verid import __version__
+        from verid.bundle import _payload
+        series, patch_number = __version__.rsplit(".", 1)
+        previous = f"{series}.{int(patch_number)-1}"
+        objects = {sha(value): value for value in self.parts.values()}
+        state = json.loads(self.parts["evidence.json"])
+        prior = _payload(state, self.events, objects.__getitem__, producer=previous)
+        self.assertTrue(verify_bundle(pack(prior))["report_rebuilt"])
+
     def test_archived_producer_is_bounded_and_rebuilt(self):
         from verid.bundle import _payload, Receipt
         objects = {sha(value): value for value in self.parts.values()}

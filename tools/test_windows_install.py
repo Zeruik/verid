@@ -29,6 +29,13 @@ def call(*args, ok=True):
             match = re.fullmatch(rb"Verid [^\r\n]{1,4} ([A-Za-z_0-9]{1,64})", raw.strip())
             if match:
                 codes.append(name + "=" + match[1].decode("ascii"))
+        if "--receipt" in args and len(result.stderr) <= 65536:
+            try:
+                status = json.loads(result.stderr).get("status")
+                if isinstance(status, str) and re.fullmatch("[a-z_0-9]{1,64}", status):
+                    codes.append("receipt=" + status)
+            except (AttributeError, ValueError, RecursionError):
+                pass
         raise RuntimeError(f"Unexpected exit {result.returncode} " + " ".join(codes))
     return result.stdout.decode("utf-8", "replace").strip()
 

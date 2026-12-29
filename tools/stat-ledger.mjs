@@ -42,6 +42,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await click('.agree input');await confirm();await find('#preview table');
   };
   const select=async(name,i)=>{
+    // The impact picker waits for the pinned header before opening.
+    await find('dialog[open] select[name="'+name+'"]');
     for(let j=0;j<9;j++){
       if(await expression('document.activeElement.name')===name)break;
       await press('Tab',9);
