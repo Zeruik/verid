@@ -166,7 +166,8 @@ def _receipt(result, old, new):
 
 def verify_review(raw, expected, originals):
     """Rebuild all arithmetic and row correspondences without a study database."""
-    from .service import prepare
+    from .service import prepare, source_hash
+    from .formats import parser_sources
     from .review import unit_name
     if sha(raw) != expected:
         raise Problem("anchor_mismatch")
@@ -186,6 +187,9 @@ def verify_review(raw, expected, originals):
         for source, (suffix, content) in zip(r["sources"], originals):
             require(suffix in (".csv", ".xlsx") and "." + source["kind"] == suffix
                     and sha(content) == source["sha256"])
+        local_parser = source_hash(parser_sources())
+        if any(s["parser"] != local_parser for s in r["sources"]):
+            raise Problem("review_parser_mismatch")
         files, tables = [], []
         for source, (suffix, content) in zip(r["sources"], originals):
             require(unit_name(source["unit"]) in ("unknown", r["unit"]))
@@ -203,9 +207,17 @@ def verify_review(raw, expected, originals):
                       stated=r["stated"], original=_measure(doc), blocked=None)
         result = _compare(report, prior, table, doc, new)
         require(not result["blocked"] and not (result["mapping"] or {}).get("reason"))
-        require(_receipt(result, old, new) == raw)
+        if _receipt(result, old, new) != raw:
+            raise Problem("review_result_mismatch")
         return dict(result, originals_checked=True, digest=expected, ledger_checked=False,
                     versions=[old["version"], new["version"]], source_units=[old["unit"], new["unit"]],
-                    units_checked=False, identity_checked=False)
+                    units_checked=False, identity_checked=False, version_labels_checked=False,
+                    current_status="unknown", withdrawal_checked=False, report_linkable=True)
+    except Problem as exc:
+        # Problem inherits ValueError. Preserve actionable, path-free stage failures.
+        if exc.code in ("review_parser_mismatch", "review_result_mismatch", "parser_timeout",
+                        "parser_start_failed", "parser_unavailable", "source_mismatch"):
+            raise
+        raise Problem("source_mismatch") from exc
     except (TypeError, KeyError, IndexError, ValueError, RecursionError, AttributeError) as exc:
         raise Problem("source_mismatch") from exc

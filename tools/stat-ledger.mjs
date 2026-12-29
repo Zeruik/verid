@@ -24,30 +24,52 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     const before=await readFile(db),[report,digest,original,comparison]=incoming;
     await tab('audit');await act('open-impact');
     const count=apiCount();
-    await attach([report],'[name=reportFile]');await type('[name=digest]','0'.repeat(64));
-    await attach([original],'[name=firstSource]');await attach([original],'[name=secondSource]');
-    const refuse=async pattern=>{
-      await click('[name=consent]');await confirm();
-      await until(async()=>pattern.test(await text('#dialog-error')),'specific rejection');
-      assert.equal(apiCount(),count);
-      assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+    const snapshot=await readFile(report,'utf8');
+    const loadReport=async(path,hash)=>{
+      await attach([path],'[name=reportFile]');await type('[name=digest]',hash);await confirm();
     };
-    await refuse(/摘要不符/);
-    await type('[name=digest]',digest);await refuse(/对照原件不符/);
+    const originals=async()=>{
+      await attach([original],'[name=firstSource]');await attach([comparison],'[name=secondSource]');
+    };
+    const refuse=async pattern=>{
+      await until(async()=>pattern.test(await text('#dialog-error')),'specific rejection');
+    };
+    assert.match(await text('dialog'),/匿名/);
+    await loadReport(report,'0'.repeat(64));await refuse(/摘要不符/);
+    const altered=async(name,modify)=>{
+      const doc=JSON.parse(snapshot);modify(doc);
+      const raw=JSON.stringify(doc),path=join(folder,name+'.json');
+      await writeFile(path,raw);await loadReport(path,createHash('sha256').update(raw).digest('hex'));
+    };
+    await altered('future',doc=>doc.format='verid-impact-review/99');await refuse(/版本不受支持/);
+    assert.equal(await expression('!!document.querySelector("[name=firstSource]")'),false);
+    await loadReport(report,digest);await find('#report-scope');
+    assert.match(await text('dialog'),/尚未复算[\s\S]*v1[\s\S]*v2/);
+    await attach([original],'[name=firstSource]');await attach([original],'[name=secondSource]');
+    await click('[name=consent]');await confirm();await refuse(/对照原件不符/);
+    assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
     await click('[name=consent]');await attach([comparison],'[name=secondSource]');
     assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
     await click('[name=consent]');await close();assert.equal(apiCount(),count);
-    await act('open-impact');await attach([report],'[name=reportFile]');await type('[name=digest]',digest);
-    await attach([original],'[name=firstSource]');await attach([comparison],'[name=secondSource]');
+    for(const [name,change,why] of [
+      ['parser',doc=>doc.sources[0].parser='0'.repeat(64),/未解析原件/],
+      ['wrong-delta',doc=>doc.delta='0',/无法从两份原件重建报告/]
+    ]){
+      await act('open-impact');await altered(name,change);await find('#report-scope');await originals();
+      await click('[name=consent]');await confirm();await refuse(why);await close();
+    }
+    await act('open-impact');await loadReport(report,digest);await find('#report-scope');await originals();
     await click('[name=consent]');await confirm();await find('#verified-impact');
     const result=await text('#verified-impact');
     assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
     assert.ok(result.includes(digest));assert.doesNotMatch(result,/draw\.csv|omit-/);
-    assert.equal(apiCount(),count+1);
+    assert.match(await text('#offline-status'),/当前状态未知.*撤销无法召回/);
+    assert.equal(apiCount(),count+3);
+    assert.equal(await readFile(report,'utf8'),snapshot);
     await screenshot('verified-impact');await close();
     assert.deepEqual(await readFile(db),before);
     assert.deepEqual(await readdir(downloads),[]);
-    console.log('PASS receive comparison in empty read-only study, digest mismatch, wrong original, consent reset, cancel before transfer, one approved local check');return;
+    console.log('PASS receive comparison in empty read-only study, digest mismatch, wrong original, consent reset, cancel before transfer, two rejected rehashed reports, unchanged historical copy and unknown withdrawal state');return;
   }
   if(incoming.length){
     await restart(true);

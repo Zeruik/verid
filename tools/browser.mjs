@@ -74,11 +74,13 @@ async function connect(){
     {cwd:root,windowsHide:true,stdio:'ignore',env:{...process.env,TMP:folder,TEMP:folder}});
   processes.add(edge);
   const endpoint=await until(async()=>{
-    if(edge.exitCode!==null)throw new Error('Browser exited '+edge.exitCode);
+    // Edge may return success after handing the new, private profile to a child.
+    if(edge.exitCode!==null&&!(windows&&edge.exitCode===0))throw new Error('Browser exited '+edge.exitCode);
     const port=await readFile(join(profile,'DevToolsActivePort'),'utf8').catch(()=>'');
     const [n,p]=port.trim().split(/\r?\n/);
     if(/^\d+$/.test(n)&&p?.startsWith('/devtools/browser/'))return 'ws://127.0.0.1:'+n+p;
   },'new isolated browser');
+  if(edge.exitCode===0)console.log('Launcher returned 0 before the private endpoint was ready');
   socket=new WebSocket(endpoint);
   await once(socket,'open');
   socket.onmessage=ev=>{
@@ -201,7 +203,8 @@ async function finish(){
 
 export async function run(test){
   if(!existsSync('verid/static/index.html'))throw new Error('Run at the Verid source root');
-  await mkdir(profile,{recursive:true});await mkdir(downloads,{recursive:true});
+  await mkdir(join(root,'.work','browser'),{recursive:true});
+  await mkdir(folder);await mkdir(profile);await mkdir(downloads);
   console.log('Acceptance directory',folder.slice(root.length+1));
   try{
     await launchServer();await connect();await navigate(serverURL);await ready();

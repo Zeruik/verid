@@ -206,13 +206,11 @@ async function operate(action,el){
   }
   if(action==='open-impact'){
     show(t('复验差异报告','Verify comparison report'),`
-      <p>${t('另行取得可信摘要。按报告顺序选择两份获授权的合成原件。先在浏览器核对三个摘要，再交给本机解析器。不会导入研究。','Obtain a trusted digest separately. Choose two authorized synthetic originals in order. All three digests are checked in the browser before local parsing. No study import.')}</p>
+      <p>${t('先选择报告并填入另行取得的可信摘要。本步只在浏览器检查报告，不读取原件。','Select a report and enter a trusted digest obtained separately. This step checks only the report in your browser.')}</p>
+      <p class="warning">${t('报告中的精确值、配对行号和原件摘要可能关联到研究。请勿当作匿名材料转发。','Exact values, paired rows and file digests may identify a study. Do not treat reports as anonymous.')}</p>
       <label>${t('差异报告','Comparison report')} · JSON<input type="file" required name="reportFile" accept=".json"></label>
-      <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
-      <label>1 · ${t('锁定原件','Pinned original')}<input type="file" name="firstSource" required accept=".csv,.xlsx"></label>
-      <label>2 · ${t('对照原件','Comparison original')}<input type="file" name="secondSource" required accept=".csv,.xlsx"></label>
-      <label class="agree"><input required type="checkbox" name="consent">${t('两份原件均为合成数据，授权本次本地复验','Both originals are synthetic. Approve this local check')}</label>`,
-      'inspect-impact',t('只读复验','Verify read-only'));return;
+      <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>`,
+      'preview-received',t('核对报告摘要','Check report digest'));return;
   }
   if(action==='open-column'||action==='compare-column'){
     const previous=action==='compare-column'?approvedPreviews.get($('#dialog-form')):null;
@@ -439,18 +437,54 @@ function pairing(r){
   </section>`;
 }
 
+async function digestHex(bytes){
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function previewImpact(form,data){
+  const ticket={};
+  approvedPreviews.set(form,ticket);
+  const valid=()=>form.isConnected&&$('#modal').open&&approvedPreviews.get(form)===ticket;
+  let reason=t('报告无法读取或超过 64 KiB。','Unreadable report or larger than 64 KiB.');
+  try{
+    if(!data.reportFile.size||data.reportFile.size>65536)fail('invalid_slice');
+    const bytes=await data.reportFile.arrayBuffer(),expected=data.digest.toLowerCase();
+    reason=t('报告摘要不符。请向提供者另行核对 SHA-256。','Report digest mismatch. Verify SHA-256 separately with the provider.');
+    if(await digestHex(bytes)!==expected)fail('invalid_slice');
+    if(!valid())return;
+    reason=t('摘要相符，但报告格式或版本不受支持。未读取原件。','Digest matches but the report format or version is unsupported. No originals read.');
+    const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),doc=JSON.parse(raw);
+    if(doc.format!=='verid-impact-review/1'||!Array.isArray(doc.sources)||doc.sources.length!==2||
+       doc.sources.some(s=>!['csv','xlsx'].includes(s.kind)||!Number.isSafeInteger(s.version)||s.version<1||
+         typeof s.sha256!=='string'||!/^[0-9a-f]{64}$/.test(s.sha256))||
+       doc.sources[0].version===doc.sources[1].version)fail('invalid_slice');
+    const inputs=doc.sources.map((s,i)=>`<label>${i+1} · ${i?t('对照原件','Comparison original'):t('锁定原件','Pinned original')} · v${s.version} · ${s.kind.toUpperCase()}
+      <span class="hash">SHA-256<code>${s.sha256}</code></span>
+      <input type="file" name="${i?'secondSource':'firstSource'}" required accept=".${s.kind}"></label>`).join('');
+    show(t('报告摘要相符，尚未复算','Report digest matches · not yet recomputed'),`
+      <p id="report-scope">${t('版本标签来自报告。摘要只用于比对字节，不能验证发件人。请逐项核对两份原件的授权。','Version labels come from the report. Digests check bytes only and cannot authenticate the sender. Check permission for each original.')}</p>
+      <details><summary>${t('报告 SHA-256','Report SHA-256')}</summary><div class="hash"><code>${expected}</code></div></details>
+      ${inputs}
+      <p>${t('两份原件摘要都相符后才交给本机解析器。不会写入研究或对外发送。','Both files must match before local parsing. No study writes or external transfer.')}</p>
+      <label class="agree"><input required type="checkbox" name="consent">${t('我有权使用这两份合成原件，批准本次本地复算','I have permission for both synthetic originals and approve this local calculation')}</label>`,
+      'inspect-impact',t('只读复验','Verify read-only'));
+    impactInputs.set($('#dialog-form'),{doc,raw,expected});
+  }catch{
+    if(valid())$('#dialog-error').textContent=reason;
+  }
+}
+
+const impactInputs=new WeakMap();
 async function inspectImpact(form,data){
   const ticket={};
   approvedPreviews.set(form,ticket);
   const valid=()=>form.isConnected&&$('#modal').open&&form.elements.consent.checked&&approvedPreviews.get(form)===ticket;
-  const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-  let reason=t('差异报告无效或摘要不符，请查对报告和独立摘要。','Invalid report or digest mismatch. Check the report and separate digest.');
+  const prepared=impactInputs.get(form);
+  if(!prepared||!valid())fail('consent_required');
+  const {doc,raw,expected}=prepared;
+  let reason='';
   try{
-    if(!valid()||!data.reportFile.size||data.reportFile.size>65536)fail('invalid_slice');
-    const bytes=await data.reportFile.arrayBuffer(),expected=data.digest.toLowerCase();
-    if(await digest(bytes)!==expected)fail('invalid_slice');
-    const raw=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes),doc=JSON.parse(raw);
-    if(doc.format!=='verid-impact-review/1'||doc.sources?.length!==2)fail('invalid_slice');
     const inputs=[];
     for(const [i,file] of [data.firstSource,data.secondSource].entries()){
       if(!valid())return;
@@ -458,7 +492,7 @@ async function inspectImpact(form,data){
       const suffix=file.name.match(/\.(csv|xlsx)$/i)?.[0].toLowerCase();
       if(!suffix||suffix!=='.'+doc.sources[i].kind||!file.size||file.size>4194304)fail('invalid_slice');
       const buf=new Uint8Array(await file.arrayBuffer());
-      if(await digest(buf)!==doc.sources[i].sha256)fail('invalid_slice');
+      if(await digestHex(buf)!==doc.sources[i].sha256)fail('invalid_slice');
       inputs.push({suffix,data:encodeBytes(buf)});
     }
     if(!valid())return;
@@ -466,7 +500,9 @@ async function inspectImpact(form,data){
     const r=await api('inspect-impact',{raw,digest:expected,inputs,consent:true});
     if(!valid())return;
     const line=(x,i)=>`v${r.versions[i]} · ${h(x.value)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor} · ${statusLabel(x.verdict)}`;
-    show(t('报告已复现','Report reproduced'),`<section id="verified-impact">
+    show(t('离线复算结果','Offline calculation'),`<section id="verified-impact">
+      <p>${t('报告与两份原件摘要相符。统计和行号差异已复现。','Report and both original digests match. Statistics and row differences reproduced.')}</p>
+      <p id="offline-status" class="warning">${t('当前状态未知。来源库可能已换版或撤销声明，撤销无法召回已下载的报告。引用前请向提供者核对。','Current status unknown. The source may have changed or the claim may have been withdrawn. Withdrawal cannot recall downloads. Ask the provider before citing.')}</p>
       <p>C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.recipe==='arithmetic-mean/exact-1'?'':'²'}</p>
       <h3>${t('声明值','Claim')} ${h(r.stated)} · Δ = ${h(r.delta)}</h3>
       <p>${t('锁定原件','Pinned original')} · ${line(r.original,0)}</p>
@@ -488,6 +524,10 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
+  if(event.target.closest('form[data-op="preview-received"]')){
+    approvedPreviews.delete(event.target.form);
+    $('#dialog-error').textContent='';
+  }
   if(event.target.closest('form[data-op="inspect-impact"]')){
     approvedPreviews.delete(event.target.form);
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
@@ -630,6 +670,7 @@ async function submit(form){
       download(new Blob([result.raw],{type:'application/json'}),op==='save-column'?result.filename:'verid-claim.json');
       approvedPreviews.delete(form);close();return;
     }
+    if(op==='preview-received')return await previewImpact(form,data);
     if(op==='inspect-impact')return await inspectImpact(form,data);
     if(op==='inspect-slice'||op==='inspect-column'){
       let reason=t('无法读取文件，请确认下载完成后重新选择。','Cannot read the file. Finish downloading and choose it again.');

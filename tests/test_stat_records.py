@@ -194,6 +194,21 @@ class Statistics(unittest.TestCase):
         self.assertEqual((r["delta"], r["versions"], r["mapping"]["changed"]), ("80/9", [1, 2], [[4, 2]]))
         self.assertFalse(r["ledger_checked"] or r["identity_checked"] or r["units_checked"])
         self.assertNotRegex(json.dumps(r), r"site|length|\\.csv")
+        self.assertEqual(r["current_status"], "unknown")
+        self.assertTrue(r["report_linkable"])
+        self.assertFalse(r["withdrawal_checked"] or r["version_labels_checked"])
+        altered = json.loads(raw)
+        altered["sources"][1]["parser"] = "0"*64
+        mismatch = canonical(altered)
+        with patch("verid.service.prepare", side_effect=AssertionError("incompatible parser started")):
+            with self.assertRaisesRegex(Problem, "review_parser_mismatch"):
+                receive(raw=mismatch.decode(), digest=sha(mismatch))
+        self.act("toggle-stat", stat=z, enabled=False, reason="withdraw after download")
+        self.add(self.raw.replace(b"22", b"27"))
+        after = self.path.read_bytes()
+        self.assertEqual(receive(), r)
+        self.assertEqual(self.path.read_bytes(), after)
+        self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
     def test_history_and_replay(self):

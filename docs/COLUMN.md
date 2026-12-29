@@ -148,6 +148,11 @@ Supply two separately authorized synthetic originals in order (also supports XLS
 
 ## 接收方界面 / Receiving a report (development branch)
 
-已发行的 0.1.9 可使用上面的命令行。开发分支还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，然后依次选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
+已发行的 0.1.9 可使用上面的命令行。开发分支还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，先点击“核对报告摘要”。核对两个预期摘要及报告所列版本后，再按顺序选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
 
-Use the CLI above in 0.1.9. The development branch also supports **Event history → Verify comparison report** in a blank read-only workspace. Select the JSON (64 KiB maximum), enter its separately obtained SHA-256, then select the pinned and comparison synthetic originals in order (CSV or XLSX, up to 4 MiB each). Changing any selection requires fresh approval. The check does not import files or establish current withdrawal status, identity or scientific validity.
+Use the CLI above in 0.1.9. The development branch also supports **Event history → Verify comparison report** in a blank read-only workspace. Select the JSON (64 KiB maximum), enter its separately obtained SHA-256, then choose **Check report digest**. Check the two expected hashes and reported versions before selecting the pinned and comparison synthetic originals in order (CSV or XLSX, up to 4 MiB each). Changing any selection requires fresh approval. The check does not import files or establish current withdrawal status, identity or scientific validity.
+
+- 摘要相符只说明字节匹配。遇到版本不支持或解析器不匹配，请与提供者核对可信软件版本。重建失败时检查原件、运算和行配对。不要改写报告以消除提示。
+- 来源库换版或撤销无法召回旧下载。即使旧副本复算通过，引用前仍需核实最新状态。报告含精确统计、配对行号和原件摘要，可能关联到研究。
+- A digest match covers bytes only. Confirm unsupported report or parser versions with the provider. If reconstruction fails, check the inputs, calculation and paired rows.
+- Later changes or withdrawal cannot recall previous downloads. Confirm current status before citing a reproduced snapshot. Exact results, paired positions and digests can link reports to a study.
