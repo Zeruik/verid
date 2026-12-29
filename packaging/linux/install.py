@@ -14,7 +14,7 @@ import stat
 import subprocess
 import sys
 
-VERSION = "0.1.9"
+VERSION = "0.1.10"
 MANAGER = "packaging/linux/install.py"
 ICON = "verid/static/brand/icon-256.png"
 REQUIRED = {"launch.py", MANAGER, "verid/__init__.py", "verid/__main__.py",

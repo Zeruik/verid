@@ -241,7 +241,12 @@ class Statistics(unittest.TestCase):
         self.assertEqual((b["trial"]["value"], b["trial"]["verdict"]), ("17/2", "conflict"))
         self.assertEqual((c["trial"]["value"], c["trial"]["divisor"], c["withdrawn"]), ("34/3", 3, True))
         self.assertEqual((d["blocked"], e["blocked"]), ("number", "unknown"))
-        self.assertNotRegex(json.dumps(batch), "review_sha256|station|survey|depth")
+        self.assertNotRegex(json.dumps(batch), '"review"|station|survey|depth')
+        self.assertEqual(["review_sha256" in x for x in batch["results"]], [True, True, False, False, False])
+        pick = dict(args, stat=pop, also=[], preview_review=True, expect=b["review_sha256"])
+        self.assertEqual(json.loads(self.act("impact", **pick)["review"])["delta"], "7/2")
+        with self.assertRaises(Problem):
+            self.act("impact", **dict(pick, expect=a["review_sha256"]))
         mixed = self.act("impact", **{**args, "also": [depth], "key_column": 3})["results"]
         self.assertIsNone(mixed[0]["mapping"]["reason"])
         self.assertEqual(mixed[1]["mapping"], {"reason": "key_header"})

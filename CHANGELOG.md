@@ -1,5 +1,11 @@
 # Verid · Changes / 版本记录
 
+## 0.1.10 · Shared sources and offline review / 同源复核与离线重放
+
+[Compare several claims on one table](docs/COLUMN.md) in the evidence graph. Inspect conflicts, missing values and withdrawn history locally. Choose one eligible claim, review the exact JSON and approve its download. In a separate workspace use Event history → Verify comparison report with a separately obtained digest and two authorized synthetic originals. Exact values and row positions can link studies. Replay cannot establish current authorization, withdrawal, identity or scientific validity.
+
+在证据图中[对照同一张表的多条声明](docs/COLUMN.md)，逐项检查冲突、缺值和已撤销历史。只选一条符合条件的声明，审阅 JSON 后批准下载。在另一工作区通过「审计历史 → 复验差异报告」，使用另行取得的摘要和两份获授权的合成原件复算。精确值与行号可关联研究，复算不能确认当前授权、撤销状态、身份或科学真实性。
+
 ## 0.1.9 · Version comparison / 换版复核
 
 [Compare a recorded statistic across source versions](docs/COLUMN.md). Choose an optional stable key, inspect additions, removals and changed pairs, then approve a local JSON report. Run `check-impact` with both separately authorized synthetic originals. A matching key cannot prove sample identity. Exact results may be linkable.

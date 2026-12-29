@@ -148,9 +148,9 @@ Supply two separately authorized synthetic originals in order (also supports XLS
 
 ## 接收方界面 / Receiving a report (development branch)
 
-已发行的 0.1.9 可使用上面的命令行。开发分支还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，先点击“核对报告摘要”。核对两个预期摘要及报告所列版本后，再按顺序选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
+已发行的 0.1.9 可使用上面的命令行。0.1.10 还可在空白只读工作区进入“审计历史 → 复验差异报告”。选择 JSON（最多 64 KiB），填入另行取得的 SHA-256，先点击“核对报告摘要”。核对两个预期摘要及报告所列版本后，再按顺序选择锁定原件和对照原件（合成 CSV 或 XLSX，每份最多 4 MiB）。检查授权再复验。重新选文件或修改摘要后须再次批准。报告数值相符不能验证最新撤销状态、身份或科学真实性。
 
-Use the CLI above in 0.1.9. The development branch also supports **Event history → Verify comparison report** in a blank read-only workspace. Select the JSON (64 KiB maximum), enter its separately obtained SHA-256, then choose **Check report digest**. Check the two expected hashes and reported versions before selecting the pinned and comparison synthetic originals in order (CSV or XLSX, up to 4 MiB each). Changing any selection requires fresh approval. The check does not import files or establish current withdrawal status, identity or scientific validity.
+Use the CLI above in 0.1.9. Version 0.1.10 also supports **Event history → Verify comparison report** in a blank read-only workspace. Select the JSON (64 KiB maximum), enter its separately obtained SHA-256, then choose **Check report digest**. Check the two expected hashes and reported versions before selecting the pinned and comparison synthetic originals in order (CSV or XLSX, up to 4 MiB each). Changing any selection requires fresh approval. The check does not import files or establish current withdrawal status, identity or scientific validity.
 
 - 摘要相符只说明字节匹配。遇到版本不支持或解析器不匹配，请与提供者核对可信软件版本。重建失败时检查原件、运算和行配对。不要改写报告以消除提示。
 - 来源库换版或撤销无法召回旧下载。即使旧副本复算通过，引用前仍需核实最新状态。报告含精确统计、配对行号和原件摘要，可能关联到研究。
@@ -167,6 +167,6 @@ In source change impact, choose a comparison version and explicitly select addit
 python -I -B launch.py impact --data-dir ./demo --study 1 --stat 3 --current 8 --also 4 --also 5 --also 7 --key-column 1 --approve
 ```
 
-单位未知时，只有确认能沿用主声明单位才加 `--assume-unit`。配对键不能同时充当该声明的测量列。未配对时不能推断观察身份。共享原件不提供多份独立证据。已撤销项只展示历史试算。多选结果仅供本地查看，终端输出含可关联的精确值和行号。旧下载不能召回。复算不证明授权、身份或研究真实性。
+单位未知时，只有确认能沿用主声明单位才加 `--assume-unit`。配对键不能同时充当该声明的测量列。未配对时不能推断观察身份。共享原件不提供多份独立证据。已撤销项只展示历史试算。多选结果仅供本地查看。可另选一条有效、试算成功且无配对错误的声明，预览并批准下载 verid-impact-review/1。其他声明的冲突与缺失不会随附。终端输出含可关联的精确值和行号。旧下载不能召回。复算不证明授权、身份或研究真实性。
 
-Only add `--assume-unit` if justified for the primary unit. A measured column cannot pair its own observations. Unpaired rows have unknown correspondence. These claims share evidence. Withdrawn claims remain historical. Multi-selection is local only. Terminal output contains linkable values and row positions. Previous downloads cannot be recalled. Recalculation cannot establish permission, identity or scientific validity.
+Only add `--assume-unit` if justified for the primary unit. A measured column cannot pair its own observations. Unpaired rows have unknown correspondence. These claims share evidence. Withdrawn claims remain historical. Multi-selection is local only. Select one active claim with a successful calculation and no pairing error for separate preview and approved download in verid-impact-review/1. Conflicts or gaps in other claims are omitted. Terminal output contains linkable values and row positions. Previous downloads cannot be recalled. Recalculation cannot establish permission, identity or scientific validity.

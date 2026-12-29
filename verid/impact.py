@@ -117,12 +117,19 @@ def impact(path, data):
                 table = _table(db, new)
             return _compare(report, prior, table, doc, new)
 
+        def eligible(result):
+            return not (result["withdrawn"] or result["blocked"] or (result["mapping"] or {}).get("reason"))
+
         if also:
             results = [evaluate(record) for record in records]
+            # Anchor individual candidates without granting a batch download.
+            for item in results:
+                if eligible(item):
+                    item["review_sha256"] = sha(_receipt(item, old, new))
             return dict(format="verid-shared-impact/1", study=sid, revision=state["revision"],
                         pinned=old["id"], current=new["id"], active=fid, results=results)
         result = evaluate(stat)
-        if not result["withdrawn"] and not result["blocked"] and not (result["mapping"] or {}).get("reason"):
+        if eligible(result):
             raw = _receipt(result, old, new)
             result["review_sha256"] = sha(raw)
             if data.get("preview_review") is True or data.get("download_review") is True:

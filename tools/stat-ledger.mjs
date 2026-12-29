@@ -61,7 +61,9 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('open-impact');await loadReport(report,digest);await find('#report-scope');await originals();
     await click('[name=consent]');await confirm();await find('#verified-impact');
     const result=await text('#verified-impact');
-    assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
+    if(process.env.VERID_IMPACT==='shared'){
+      assert.match(result,/7\/2[\s\S]*17\/2[\s\S]*2→3, 5→2[\s\S]*单位未知[\s\S]*撤销状态/);
+    }else assert.match(result,/80\/9[\s\S]*104\/9[\s\S]*4→2[\s\S]*单位未知[\s\S]*撤销状态/);
     assert.ok(result.includes(digest));assert.doesNotMatch(result,/draw\.csv|omit-/);
     assert.match(await text('#offline-status'),/当前状态未知.*撤销无法召回/);
     assert.equal(apiCount(),count+3);
@@ -156,9 +158,12 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.match(await text(card(4)),/总体方差[\s\S]*17\/2[\s\S]*Δ = 7\/2[\s\S]*核对结论改变/);
     assert.match(await text(card(5)),/已撤销[\s\S]*34\/3[\s\S]*分母 3/);
     assert.match(await text(card(7)),/非数值/);
-    assert.equal(await expression('!!document.querySelector("#confirm")'),false);
+    assert.deepEqual(await expression('Array.from(document.querySelectorAll("[name=onlyStat]"),x=>[x.value,x.checked])'),[['3',false],['4',false]]);
     await click(card(3)+' summary');assert.match(await text(card(3)),/2→3, 5→2/);
-    await screenshot('shared-source');await close();
+    await screenshot('shared-source');
+    await click('[name=onlyStat][value="3"]');await confirm();await find('#impact-json');
+    assert.match(await text('#preview-claim'),/Z3 .*Δ = 0/);
+    await click('[name=approve]');await close();assert.deepEqual(await readdir(downloads),[]);
     await act('impact');await select('pairKey',2);
     assert.equal(await expression('document.activeElement.value'),'3');
     await click('[name=also][value="7"]');
@@ -173,6 +178,21 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.equal(r.results[2].withdrawn,true);
     assert.equal(command(...args,'--also','4').results.length,2);
     assert.deepEqual(await readFile(db),before);assert.deepEqual(await readdir(downloads),[]);
+    await act('impact');await select('pairKey',1);
+    for(const id of [4,5,7])await click('[name=also][value="'+id+'"]');
+    await click('[name=assume]');await click('[name=consent]');await confirm();await find('#shared-results');
+    await click('[name=onlyStat][value="4"]');await confirm();await find('#impact-json');
+    assert.match(await text('#preview-claim'),/Z4 .*Δ = 7\/2/);
+    const digest=await text('#impact-hash'),json=await text('#impact-json');
+    assert.equal(digest,r.results[1].review_sha256);
+    assert.doesNotMatch(json,/station|survey|depth|span|history only|study|revision|arithmetic-mean|sample-variance|withdrawn/);
+    await click('[name=approve]');await confirm();await completedDownload('verid-impact.json');
+    const report=join(downloads,'verid-impact.json');
+    assert.equal(await readFile(report,'utf8'),json);
+    const result=command('check-impact',report,original,comparison,'--expect-sha256',digest,'--approve');
+    assert.deepEqual([result.delta,result.current_status,result.ledger_checked],['7/2','unknown',false]);
+    assert.deepEqual(await readFile(db),before);assert.deepEqual(await readdir(downloads),['verid-impact.json']);
+    out.push(report,digest,original,comparison);
     console.log('PASS shared table: unchanged mean, two variance methods, withdrawn history, blocked depth, explicit subset');return;
   }
   if(process.env.VERID_IMPACT==='workbook'){

@@ -419,7 +419,7 @@ function sharedSelection(s){
   const others=ui.state.statistics.filter(x=>x.id!==s.id&&x.file===s.file);
   if(!others.length)return '';
   return `<fieldset id="shared-selection"><legend>${t('同一锁定原件 · 可选声明','Same pinned original · optional claims')}</legend>
-    <p>${t('仅复算所选声明。多选时不提供下载。单位未知时，只能批准沿用主声明的单位。','Only selected claims are recomputed. Multiple selection disables download. Only the primary unit can be assumed.')}</p>
+    <p>${t('仅复算所选声明。复核后可单独预览一条符合条件的声明。单位未知时，只能批准沿用主声明的单位。','Only selected claims are recomputed. After review, preview one eligible claim at a time. Only the primary unit can be assumed.')}</p>
     ${others.map(x=>{
       const {projection:p,result:r,claim:c}=x.packet;
       return `<label class="agree"><input type="checkbox" name="also" value="${x.id}">
@@ -428,7 +428,8 @@ function sharedSelection(s){
     }).join('')}</fieldset>`;
 }
 
-function sharedResults(group,why,line){
+function sharedResults(group,why,line,request){
+  const eligible=group.results.filter(r=>r.review_sha256);
   const [first]=group.results;
   const cards=group.results.map(r=>{
     const unit=h(r.power===2?statUnit(r.unit):r.unit);
@@ -440,17 +441,21 @@ function sharedResults(group,why,line){
       <p>${t('原件','Original')} · ${line(r.original)}</p>
       ${r.blocked?'':`<p>${t('对照','Comparison')} · ${line(r.trial)} · Δ = ${h(r.delta)} ${unit}</p>`}
       <strong>${effect}</strong>
+      ${r.review_sha256?`<label class="agree"><input type="radio" name="onlyStat" value="${r.stat}" required>
+        ${t('只预览这一条','Preview only this claim')} · Z${r.stat}</label>`:
+        `<p>${t('仅限本地复核','Local review only')}</p>`}
       ${r.mapping?.reason?`<p class="warning">${t('键无法用于本声明，未确认行对应关系。','Key unusable for this claim. Row correspondence is unknown.')}</p>`:''}
       ${r.trial&&r.current_unit==='unknown'?`<p>${t('对照单位假设为','Assumed comparison unit')} ${h(r.unit)}</p>`:''}
       ${r.trial||r.mapping?`<details><summary>${t('行号和配对依据','Row positions and pairing')}</summary>
-        ${pairing(r)}
+        ${pairing({...r,shared:true})}
         ${r.trial?`<p>${t('按位置变化','Changed by position')} · ${r.changed_rows.join(', ')||'—'}</p>`:''}</details>`:''}
     </article>`;
   }).join('');
   show(t('同源声明换版复核','Review claims sharing a source'),`<section id="shared-results">
     <p>S${group.study} · F${group.pinned} v${first.versions[0]} → F${group.current} v${first.versions[1]} · ${group.results.length} ${t('条已选声明','selected claims')}</p>
     <p class="warning">${t('同一张表，不能当作多份独立证据。逐条计算，未改绑、恢复或分享。精确值和行号可关联，配对不能证明身份或科研真实性。','One shared table cannot count as independent evidence. No edits, reactivation or sharing. Exact results and rows are linkable. Pairing cannot establish identity or scientific validity.')}</p>
-    ${cards}</section>`,'','',true);
+    ${cards}</section>`,eligible.length?'preview-selected':'',eligible.length?t('预览单条差异报告','Preview one report'):'',true);
+  if(eligible.length)approvedPreviews.set($('#dialog-form'),{eligible,request});
 }
 
 function pairing(r){
@@ -467,7 +472,7 @@ function pairing(r){
     return `<p class="warning">${key} · ${why[m.reason]}${where} · ${t('无法确认配对，仅可按位置比较。','Cannot pair. Position comparison only.')}</p>`;
   }
   const rows=a=>a.join(', ')||'—',pairs=a=>rows(a.map(([i,j])=>i+'→'+j));
-  return `<section id="pair-result">
+  return `<section ${r.shared?'class="pair-result"':'id="pair-result"'}>
     <h3>${key} · ${t('精确文本配对','Exact text pairs')} (${m.pairs.length})</h3>
     <p>${t('新增行（对照）','Added (comparison)')} ${rows(m.added)} · ${t('移除行（原件）','Removed (original)')} ${rows(m.removed)}</p>
     ${m.changed?`<p>${t('配对数值变化','Changed within pairs')} (${m.changed.length}) · ${pairs(m.changed)}</p>`:''}
@@ -573,7 +578,7 @@ document.addEventListener('input',event=>{
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
     $('#dialog-error').textContent='';
   }
-  if(event.target.closest('form[data-op="impact"]'))impactChecks.delete(event.target.form);
+  if(event.target.closest('form[data-op="impact"],form[data-op="preview-selected"]'))impactChecks.delete(event.target.form);
   if(event.target.closest('form[data-op="impact"]')&&event.target.name!=='consent'){
     const form=event.target.form;
     form.elements.consent.checked=false;
@@ -606,13 +611,19 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(op==='preview-impact'||op==='download-impact'){
+    if(op==='preview-impact'||op==='preview-selected'||op==='download-impact'){
       const saved=approvedPreviews.get(form),save=op==='download-impact';
       if(!saved||save&&data.approve!=='on')fail('consent_required');
-      const {request,expect}=saved;
+      const pick=op==='preview-selected'?saved.eligible.find(r=>String(r.stat)===data.onlyStat):null;
+      if(op==='preview-selected'&&!pick)fail('consent_required');
+      const request=pick?{...saved.request,stat:pick.stat,also:[]}:saved.request;
+      const expect=pick?pick.review_sha256:saved.expect;
+      const ticket={};
+      impactChecks.set(form,ticket);
       const result=await api('impact',{...request,expect,[save?'download_review':'preview_review']:true});
       if(!form.isConnected||!$('#modal').open||approvedPreviews.get(form)!==saved)return;
-      if(!result.review||result.review_sha256!==expect)fail('revision_changed');
+      if(impactChecks.get(form)!==ticket||pick&&form.elements.onlyStat.value!==data.onlyStat)return;
+      if(!result.review||result.review_sha256!==expect||result.stat!==request.stat)fail('revision_changed');
       if(save){
         if(!form.elements.approve.checked||result.review!==saved.raw||$('#impact-json').textContent!==saved.raw||
            $('#impact-hash').textContent!==expect)fail('consent_required');
@@ -620,6 +631,8 @@ async function submit(form){
         download(new Blob([saved.raw],{type:'application/json'}),'verid-impact.json');close();return;
       }
       show(t('核对差异报告','Review comparison report'),`
+        <h3 id="preview-claim">Z${result.stat} · C${result.column} · ${h(statistics()[result.recipe])} · Δ = ${h(result.delta)}</h3>
+        <p>${t('仅含这一条声明。其他同源声明及其冲突或缺失未包含。','One claim only. Other claims, conflicts and missing values are outside this report.')}</p>
         <p>${t('包含精确统计、声明、配对行号、版本、单位和原件摘要，仍可关联。排除原件、键值、表头、路径和批注。仅保存到本机，撤销无法召回副本。','Exact statistics, claim, paired positions, versions, units and source hashes can be linked. No originals, key values, headers, paths or notes. Download locally only. Withdrawal cannot recall copies.')}</p>
         <p>${t('分开保管摘要。离线复验需另行授权两份合成原件。','Keep this digest separately. Offline verification requires both independently authorized synthetic originals.')}</p>
         <div class="hash">SHA-256<code id="impact-hash">${expect}</code></div>
@@ -648,7 +661,7 @@ async function submit(form){
         origin:t('只允许合成文件','Only synthetic files allowed')
       };
       const line=x=>`${h(x.value)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor} · ${statusLabel(x.verdict)}`;
-      if(r.format==='verid-shared-impact/1')return sharedResults(r,why,line);
+      if(r.format==='verid-shared-impact/1')return sharedResults(r,why,line,request);
       show(t('换版影响试算','Source change impact'),`<section id="impact-result">
         <p>S${r.study} · Z${r.stat} · C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.power===2?'²':''}</p>
         <h3>${t('声明值','Claim')} ${h(r.stated)} · ${r.withdrawn?t('已撤销，仍保留历史','Withdrawn, history retained'):t('未撤销','Not withdrawn')}</h3>

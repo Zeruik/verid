@@ -5,7 +5,7 @@ backend-path = ["tools"]
 
 [project]
 name = "verid-evidence"
-version = "0.1.9"
+version = "0.1.10"
 requires-python = ">=3.11"
 description = "Offline, reproducible research evidence review"
 authors = [{name = "TechABJ", email = "zeruik@qq.com"}]
