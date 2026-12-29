@@ -222,3 +222,137 @@ def verify_lab(raw, expected, *, approved=False):
         raise
     except (KeyError, TypeError, IndexError, ValueError, RecursionError, AttributeError) as exc:
         raise Problem("lab_invalid") from exc
+
+
+LINK = "verid-report-link/1"
+LOCAL = "verid-local-link/1"
+LINK_LIMIT = 32768
+
+
+def _node(digest, report, calibration, sides):
+    return dict(package=digest, report=report, calibration=calibration,
+                sources=[dict(sha256=s["source_sha256"], version=s["version"]) for s in sides])
+
+
+def report_link(mode, summary, previous, result):
+    if mode not in ("local", "minimal"):
+        raise Problem("link_invalid")
+    base = summary["baseline"]
+    edge = dict(format=LINK, package_format=FORMAT,
+                parent=_node(base["digest"], previous["history"]["review_digest"],
+                             base["prior_calibration"], previous["sides"]),
+                child=_node(summary["digest"], summary["review_sha256"],
+                            summary["calibration_sha256"], result["sides"]))
+    if mode == "local":
+        def claims(pair):
+            return [dict(saved=s["stat"], withdrawn=s["withdrawn"],
+                         toggles=[e["event"] for e in pair["history"]["changes"]
+                                  if e["side"] == i and e["kind"] in ("stat.withdrawn", "stat.restored")])
+                    for i, s in enumerate(pair["sides"])]
+        edge = dict(format=LOCAL, edge=edge, through=base["through"],
+                    parent_claims=claims(previous), child_claims=claims(result))
+    raw = canonical(edge)
+    check_link(raw, sha(raw))
+    return dict(raw=raw.decode("ascii"), digest=sha(raw))
+
+
+def _validate_link(doc):
+    def require(condition):
+        if not condition:
+            raise Problem("link_invalid")
+
+    def number(v):
+        return type(v) is int and 0 < v < 2**53
+
+    edge = doc
+    if doc["format"] not in (LOCAL, LINK):
+        raise Problem("link_version")
+    if doc["format"] == LOCAL:
+        require(set(doc) == {"format", "edge", "through", "parent_claims", "child_claims"})
+        edge = doc["edge"]
+        require(number(doc["through"]))
+        seen = {}
+        for role in ("parent_claims", "child_claims"):
+            pair = doc[role]
+            require(type(pair) is list and len(pair) == 2)
+            for c in pair:
+                require(set(c) == {"saved", "withdrawn", "toggles"})
+                start, events = c["saved"], c["toggles"]
+                require(number(start) and type(events) is list and all(map(number, events)))
+                seq = [start, *events]
+                require(seq == sorted(set(seq)) and seq[-1] <= doc["through"])
+                require(c["withdrawn"] is bool(len(events) % 2))
+                require(role != "child_claims" or not c["withdrawn"])
+                for event in seq:
+                    require(seen.setdefault(event, c) == c)
+            require(pair[0]["saved"] != pair[1]["saved"])
+    if edge["format"] != LINK or edge["package_format"] != FORMAT:
+        raise Problem("link_version")
+    require(set(edge) == {"format", "package_format", "parent", "child"})
+    for role in ("parent", "child"):
+        node = edge[role]
+        require(set(node) == {"package", "report", "calibration", "sources"})
+        sources = node["sources"]
+        require(type(sources) is list and len(sources) == 2)
+        for s in sources:
+            require(set(s) == {"sha256", "version"} and number(s["version"]))
+        for digest in [node["package"], node["report"], node["calibration"], *(s["sha256"] for s in sources)]:
+            require(re.fullmatch("[0-9a-f]{64}", digest))
+    require(edge["parent"]["package"] != edge["child"]["package"])
+    return edge
+
+
+def check_link(raw, digest, parent=None, child=None, *, approved=False):
+    if not 0 < len(raw) <= LINK_LIMIT:
+        raise Problem("link_invalid")
+    if sha(raw) != digest:
+        raise Problem("anchor_mismatch")
+    try:
+        doc = json.loads(raw.decode("ascii"))
+        if canonical(doc) != raw:
+            raise Problem("link_invalid")
+        edge = _validate_link(doc)
+    except Problem:
+        raise
+    except (TypeError, ValueError, KeyError, IndexError, RecursionError, AttributeError) as exc:
+        raise Problem("link_invalid") from exc
+    result = dict(record=doc, missing=[], replayed=[], changes=None, current_status="unknown",
+                  local_events_verified=False, issuance_verified=False)
+    verified = []
+    for role, content in (("parent", parent), ("child", child)):
+        if content is None:
+            result["missing"].append(role)
+            continue
+        if approved is not True:
+            raise Problem("consent_required", 403)
+        node = edge[role]
+        if sha(content) != node["package"]:
+            raise Problem("link_" + role)
+        lab = verify_lab(content, node["package"], approved=True)
+        actual = _node(lab["digest"], lab["review_sha256"], lab["calibration_sha256"], lab["review"]["sides"])
+        if actual != node:
+            raise Problem("link_binding")
+        verified.append(lab)
+        result["replayed"].append(role)
+    if len(verified) == 2:
+        a, b = verified
+        result["changes"] = compare_measurements(a["review"], b["review"], a["checks"], b["checks"])
+    return result
+
+
+def check_chain(items):
+    """Check supplied edges in order. No inference about unobserved history."""
+    if not 1 <= len(items) <= 32:
+        raise Problem("link_limit")
+    nodes = []
+    for position, (raw, digest) in enumerate(items, 1):
+        doc = check_link(raw, digest)["record"]
+        edge = doc.get("edge", doc)
+        if nodes and edge["parent"] != nodes[-1]:
+            return dict(connected=False, mismatch_at=position, replayed=False)
+        if not nodes:
+            nodes.append(edge["parent"])
+        nodes.append(edge["child"])
+    packages = [node["package"] for node in nodes]
+    return dict(connected=True, packages=packages, repeated=len(set(packages)) != len(packages),
+                replayed=False, issuance_verified=False, complete_history_verified=False)

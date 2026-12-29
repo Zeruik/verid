@@ -197,6 +197,7 @@ export function audit(){
   return `<section class="panel detail"><div class="section-head"><div><div class="eyebrow">${t('仅本项目','Current study')}</div><h2>${t('审计历史','Event history')}</h2></div>
     <div class="actions">${ui.anchor?btn('incremental',t('核验新增记录','Check additions'),'','outline'):''}
     ${btn('recovery',t('全库备份与回退','Backup and rollback'),'','outline')}
+    ${btn('open-link',t('核对报告关系','Inspect report link'),'','outline')}
     ${btn('open-lab',t('复验私有测量包','Verify private measurement package'),'','outline')}
     ${btn('open-impact',t('复验差异报告','Verify comparison report'),'','outline')}
     ${btn('open-column',t('复验均值或方差','Verify mean or variance'),'','outline')}

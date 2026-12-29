@@ -33,6 +33,8 @@ def parser():
         ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-chain", "Check ordered report links without originals or replay."),
+        ("check-link", "Inspect a report link and optionally replay authorized packages."),
         ("check-lab", "Replay a private measurement snapshot with both embedded synthetic originals."),
         ("check-impact", "Verify a review against two separately authorized synthetic originals."),
         ("check-stat", "Recompute a synthetic column mean or variance with a separate digest."),
@@ -44,6 +46,18 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-chain":
+            sub.add_argument("--edge", nargs=2, metavar=("FILE", "SHA256"), action="append", required=True)
+            sub.add_argument("--approve", action="store_true", required=True)
+            continue
+        if name == "check-link":
+            sub.add_argument("link", type=Path)
+            sub.add_argument("--expect-sha256", required=True)
+            sub.add_argument("--approve", action="store_true", required=True)
+            sub.add_argument("--parent", type=Path)
+            sub.add_argument("--child", type=Path)
+            sub.add_argument("--approve-originals", action="store_true")
+            continue
         if name == "check-lab":
             sub.add_argument("--previous", type=Path, help="Also compare a previous authorized package")
             sub.add_argument("--previous-sha256")
@@ -159,6 +173,23 @@ def read_regular(source, limit):
 
 
 def execute(args):
+    if args.command == "check-chain":
+        from .measurement import LINK_LIMIT, check_chain
+        if len(args.edge) > 32:
+            raise Problem("link_limit")
+        chain = check_chain([(read_regular(Path(name), LINK_LIMIT), digest.lower()) for name, digest in args.edge])
+        if not chain["connected"]:
+            raise Problem("link_mismatch_at_" + str(chain["mismatch_at"]))
+        return chain
+    if args.command == "check-link":
+        from .measurement import LIMIT, LINK_LIMIT, check_link
+        if (args.parent or args.child) and not args.approve_originals:
+            raise Problem("consent_required", 403)
+        raw = read_regular(args.link, LINK_LIMIT)
+        digest = args.expect_sha256.lower()
+        check_link(raw, digest)
+        return check_link(raw, digest, read_regular(args.parent, LIMIT) if args.parent else None,
+                          read_regular(args.child, LIMIT) if args.child else None, approved=args.approve_originals)
     if args.command == "check-lab":
         from .measurement import LIMIT, verify_lab
         result = verify_lab(read_regular(args.package, LIMIT), args.expect_sha256.lower(), approved=args.approve)

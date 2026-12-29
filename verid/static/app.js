@@ -107,6 +107,17 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='open-link'){
+    show(t('核对报告关系','Inspect a report link'),`
+      <p>${t('仅核对摘要不能复算。两份完整包可选，未加密，含未选列。','A digest alone cannot replay results. Optional unencrypted packages include unused columns.')}</p>
+      <label>${t('关系文件','Link file')} JSON<input required type="file" name="link" accept=".json"></label>
+      <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
+      <label>${t('父包','Parent')}<input type="file" name="parent" accept=".json"></label>
+      <label>${t('新包','Child')}<input type="file" name="child" accept=".json"></label>
+      <label class="agree"><input type="checkbox" name="originals">${t('允许复算所选完整包的所有合成原件和校准','Allow replay of all selected synthetic originals and checks')}</label>
+      <label class="agree"><input type="checkbox" name="approve" required>${t('批准本地核对关系文件','Approve local link inspection')}</label>`,
+      'inspect-link',t('核对','Inspect'));return;
+  }
   if(action==='open-lab'){
     show(t('复验私有测量包','Verify private measurement package'),`
       <p class="warning">${t('包含两份完整合成原件和校准记录。核对独立摘要并确认两份原件的使用权。只读复算，无法查询当前撤销状态。','Includes two full synthetic originals and calibration records. Confirm permission and a separate digest. Read-only replay cannot establish current withdrawal.')}</p>
@@ -585,11 +596,43 @@ function renewalPreview(summary,request){
     ${packageScope(summary)}${calibrationView(summary)}
     <p>${t('另存为新文件，保留旧包及两份独立摘要','Save separately. Retain both files and independent digests.')}</p>
     <code id="renewal-name">${filename}</code>
+    <label>${t('可选关系文件 · 摘要可关联，另行预览','Optional link · linkable digests, separate preview')}
+      <select name="linkMode"><option value="">${t('不生成','None')}</option>
+      <option value="minimal">${t('最小记录 · 包、报告、校准和来源摘要及版本','Minimal · package, report, calibration and source hashes and versions')}</option>
+      <option value="local">${t('私有索引 · 另含本地修订号、声明和撤回恢复事件','Private · also includes local revision, claim and withdrawal/restore events')}</option></select></label>
     <label class="agree"><input required type="checkbox" name="changes">${t('已重新审核版本、校准、声明和数值差异','I reviewed versions, calibration, claims and numeric changes')}</label>
     <label class="agree"><input required type="checkbox" name="fullScope">${t('批准完整原件、未选列与元数据的未加密副本','Approve unencrypted originals, unused columns and metadata')}</label>
     <label class="agree"><input required type="checkbox" name="approve">${t('批准仅在本机另存新包','Approve a separate local download')}</label>`,
     'download-lab',t('另存新包','Save new package'),true);
   approvedPreviews.set($('#dialog-form'),{request:{...request,reviewed_changes:true,renewal_digest:summary.renewal_digest},digest:summary.digest,filename});
+}
+
+function linkView(result){
+  const doc=result.record, edge=doc.edge||doc;
+  const row=(role,title)=>{
+    const node=edge[role],claims=doc[role+'_claims'];
+    return `<article><h3>${title} · ${result.replayed.includes(role)?t('已复算','Replayed'):t('缺包，未复算','Missing · not replayed')}</h3>
+      <div class="hash">SHA-256<code>${h(node.package)}</code></div>
+      ${node.sources.map((s,i)=>`<p>${i?t('右','Right'):t('左','Left')} v${s.version} · ${h(s.sha256.slice(0,12))}
+      ${claims?` · #${claims[i].saved} ${claims[i].toggles.map((id,k)=>`#${id} ${k%2?t('恢复','Restored'):t('撤回','Withdrawn')}`).join(' ')}`:''}</p>`).join('')}</article>`;
+  };
+  show(t('关系核对','Link inspection'),`<section id="link-result">
+    <p>${doc.edge?t('本地事件快照，未独立核实 · 截至 #','Unverified local event snapshot through #')+doc.through:t('最小记录，无本地事件','Minimal record without local events')}</p>
+    ${row('parent',t('父包','Parent'))}${row('child',t('新包','Child'))}
+    <strong>${result.changes? t('统计差变化量 ','Change in delta ')+h(result.changes.delta_change):t('缺少完整包，无法比较数值。请另获授权后选择两包。','Cannot compare. Obtain permission and select both packages.')}</strong>
+    <p>${t('摘要可关联。未核实签发、共同来源、当前撤回状态、权限或科学真实性。','Linkable digests. Issuance, common origin, current status, rights and validity remain unknown.')}</p>
+    <details><summary>JSON</summary><pre>${h(JSON.stringify(doc,null,2))}</pre></details></section>`);
+}
+
+function linkPreview(link){
+  const filename='verid-link-'+crypto.randomUUID()+'.json';
+  show(t('单独保管关系文件','Keep the link separately'),`
+    <p>${t('已请求新包下载。取消此步不保存关系文件。摘要可关联，另存下方 SHA-256。事件仅为当时的本地记录，不能证明签发或当前授权。','Package download requested. Cancel to skip the link. Keep this digest separately. Linkable records cannot establish issuance or current rights.')}</p>
+    <div class="hash">SHA-256<code id="link-digest">${h(link.digest)}</code></div>
+    <code id="link-name">${filename}</code><pre id="link-json">${h(link.raw)}</pre>
+    <label class="agree"><input type="checkbox" name="approve" required>${t('核对以上全部字段，批准单独保存在本机','Approve these fields for a separate local file')}</label>`,
+    'save-link',t('另存关系文件','Save link separately'),true);
+  approvedPreviews.set($('#dialog-form'),{...link,filename});
 }
 
 function pairHistory(r){
@@ -853,7 +896,7 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
-  if(event.target.closest('form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+  if(event.target.closest('form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
     $('#dialog-error').textContent='';
@@ -912,11 +955,31 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
-    if(['inspect-lab','prepare-lab','download-lab'].includes(op)){
+    if(['inspect-link','save-link','inspect-lab','prepare-lab','download-lab'].includes(op)){
       if(data.approve!=='on')fail('consent_required');
       const ticket={},saved=approvedPreviews.get(form);
       impactChecks.set(form,ticket);
       const valid=()=>form.isConnected&&$('#modal').open&&form.elements.approve.checked&&impactChecks.get(form)===ticket;
+      if(op==='save-link'){
+        if(!saved||$('#link-json').textContent!==saved.raw||$('#link-digest').textContent!==saved.digest)fail('link_invalid');
+        if(!valid())return;
+        download(new Blob([saved.raw],{type:'application/json'}),saved.filename);close();return;
+      }
+      if(op==='inspect-link'){
+        const payload={digest:data.digest.toLowerCase(),approve_link:true,approve_lab:data.originals==='on'};
+        for(const name of ['link','parent','child']){
+          const f=data[name];
+          if(name!=='link'&&!f.name)continue;
+          if(name!=='link'&&!payload.approve_lab)fail('consent_required');
+          if(f.size>(name==='link'?32768:3*1024*1024))fail('lab_limit');
+          if(!valid())return;
+          payload[name==='link'?'raw':name]=new TextDecoder('utf-8',{ignoreBOM:true}).decode(await f.arrayBuffer());
+        }
+        if(!valid())return;
+        const result=await api(op,payload);
+        if(valid())linkView(result);
+        return;
+      }
       if(op==='inspect-lab'){
         if(data.package.size>3*1024*1024)fail('lab_limit');
         const bytes=await data.package.arrayBuffer(),digest=data.digest.toLowerCase();
@@ -945,10 +1008,11 @@ async function submit(form){
       }
       if(data.fullScope!=='on'||$('#lab-digest').textContent!==saved.digest)fail('consent_required');
       if(saved.filename&&data.changes!=='on')fail('consent_required');
-      const result=await api('reconcile',{...saved.request,lab:'download',approve_lab:true,lab_digest:saved.digest});
+      const result=await api('reconcile',{...saved.request,lab:'download',approve_lab:true,lab_digest:saved.digest,link_mode:data.linkMode||null});
       if(await digestHex(new TextEncoder().encode(result.raw))!==saved.digest)fail('lab_digest');
       if(!valid()||!form.elements.fullScope.checked||$('#lab-digest').textContent!==saved.digest)return;
-      download(new Blob([result.raw],{type:'application/json'}),saved.filename||'verid-measurement.json');close();return;
+      download(new Blob([result.raw],{type:'application/json'}),saved.filename||'verid-measurement.json');
+      if(result.link)linkPreview(result.link);else close();return;
     }
     if(op==='preview-cross'||op==='download-cross'){
       const saved=approvedPreviews.get(form),save=op==='download-cross';

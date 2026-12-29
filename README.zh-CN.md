@@ -114,3 +114,5 @@ value 列需要声明数值单位才能核对可比性，样本量独立计数�
 ## 归属
 
 Verid 原创部分 © 2026 TechABJ · [zeruik@qq.com](mailto:zeruik@qq.com)。参见 [LICENSE](LICENSE)、[NOTICE](NOTICE) 和[软件物料清单](SBOM.json)。第三方材料保留原作者和对应许可。
+
+开发预览 · [可选本地报告关系](docs/COLUMN.md#report-links--独立关系记录) 尚未包含在 0.1.13 下载中。摘要可关联，无法证明签发或授权。

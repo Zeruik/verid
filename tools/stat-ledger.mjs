@@ -19,7 +19,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
-  if(incoming.length===5&&incoming[2]==='lab'){
+  if(incoming.length===7&&incoming[2]==='lab'){
     await restart(true);
     const before=await readFile(db);
     await tab('audit');await act('open-lab');
@@ -31,7 +31,22 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await attach([incoming[3]],'[name=package]');await type('[name=digest]',incoming[4]);
     await click('[name=approve]');await confirm();await find('#verified-impact');
     assert.match(await text('#verified-impact'),/Δ = 2\/5/);
-    assert.equal(await text('#lab-digest'),incoming[4]);
+    assert.equal(await text('#lab-digest'),incoming[4]);await close();
+    const link=async(parent,child)=>{
+      await act('open-link');await attach([incoming[5]],'[name=link]');await type('[name=digest]',incoming[6]);
+      if(parent)await attach([parent],'[name=parent]');
+      if(child)await attach([child],'[name=child]');
+      if(parent||child)await click('[name=originals]');
+      await click('[name=approve]');await confirm();
+    };
+    await link(null,incoming[3]);await find('#link-result');
+    assert.match(await text('#link-result'),/父包 · 缺包/);await close();
+    await link(incoming[3],incoming[0]);
+    await until(async()=>/父包摘要不符/.test(await text('#dialog-error')),'wrong parent refused');await close();
+    await link(incoming[0],incoming[3]);await find('#link-result');
+    assert.match(await text('#link-result'),/变化量 3\/10/);
+    assert.match(await text('#link-result'),/#10 撤回 #11 恢复 #17 撤回/);
+    console.log('PASS partial replay, reversed edge rejected, local history and exact replay');
     assert.deepEqual(await readFile(db),before);
     console.log('PASS new read-only recipient replay and calibration warnings');return;
   }
@@ -346,6 +361,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     assert.deepEqual(await readdir(downloads),['verid-measurement.json']);
     await renew();
     const newName=await text('#renewal-name'),newDigest=await text('#lab-digest');
+    assert.equal(await expression('document.querySelector("[name=linkMode]").value'),'');
+    await select('linkMode',2);
     assert.match(newName,/^verid-reviewed-[0-9a-f-]+\.json$/);
     await click('[name=changes]');await click('[name=fullScope]');await click('[name=approve]');
     await confirm();await completedDownload(newName);
@@ -360,7 +377,17 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       assert.equal(await readFile(path,'utf8'),i<2?changed[i]:freshCSV);
     for(const [i,path] of [left,right].entries())assert.deepEqual(await readFile(path),Buffer.from(doc.originals[i],'base64'));
     assert.equal(await readFile(cal,'utf8'),csv);
-    out.push(file,digest,'lab',newer,newDigest);
+    await find('#link-name');
+    const linkName=await text('#link-name'),linkDigest=await text('#link-digest');
+    const linkPath=join(downloads,linkName);
+    assert.equal((await readdir(downloads)).length,2);
+    await click('[name=approve]');await confirm();await completedDownload(linkName);
+    assert.equal(hashOf(await readFile(linkPath)),linkDigest);
+    const check=['check-link',linkPath,'--expect-sha256',linkDigest,'--approve'];
+    assert.deepEqual(command(...check).missing,['parent','child']);
+    assert.equal(command(...check,'--parent',file,'--child',newer,'--approve-originals').changes.delta_change,'3/10');
+    assert.deepEqual(await readFile(db),snapshot);
+    out.push(file,digest,'lab',newer,newDigest,linkPath,linkDigest);
     console.log('PASS approved revision, cancel, save separately, exact comparison',digest,newDigest);return;
   }
   if(process.env.VERID_IMPACT==='exchange'){

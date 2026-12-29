@@ -20,7 +20,7 @@ TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".ico": "image/x-icon"}
 BINARY = {"image": "image/png", "raw": "application/octet-stream", "chart": "image/svg+xml",
           "export": "application/zip"}
-ACTIONS = frozenset(("state", "focus", "check", "reconcile", "impact", "inspect-lab", "inspect-impact", "recovery", "preview", "compare", "image", "raw", "chart", "export",
+ACTIONS = frozenset(("state", "focus", "check", "reconcile", "impact", "inspect-link", "inspect-lab", "inspect-impact", "recovery", "preview", "compare", "image", "raw", "chart", "export",
                      "create", "run", "import", "select", "claim", "require", "mirror", "history", "updates", "summary", "slice", "inspect-slice", "column", "inspect-column",
                      "revise", "undo", "review", "save-stat", "toggle-stat", "recheck-stat"))
 POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
@@ -157,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
         if len(sizes) != 1 or not sizes[0].isascii() or not sizes[0].isdecimal() or len(sizes[0]) > 9:
             raise Problem("bad_request")
         size = int(sizes[0])
-        limit = MAX_REQUEST if action in ("import", "inspect-impact", "inspect-lab") else 32768
+        limit = MAX_REQUEST if action in ("import", "inspect-impact", "inspect-lab", "inspect-link") else 32768
         if not 0 < size <= limit:
             raise Problem("upload_limit", 413)
         raw = self.rfile.read(size)

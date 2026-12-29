@@ -251,6 +251,9 @@ def _renew(db, state, data, files, tables, result):
                 or data.get("lab_digest") != summary["digest"]
                 or data.get("renewal_digest") != sha(canonical(summary))):
             raise Problem("consent_required", 403)
+        if data.get("link_mode") is not None:
+            from .measurement import report_link
+            summary["link"] = report_link(data["link_mode"], summary, previous, result)
         summary["raw"] = package.decode("ascii")
     else:
         summary["renewal_digest"] = sha(canonical(summary))

@@ -358,7 +358,36 @@ class Statistics(unittest.TestCase):
         args["reviewed_changes"] = True
         with self.assertRaisesRegex(Problem, "consent_required"):
             self.act("reconcile", **dict(args, renewal_digest="a"*64))
-        fresh = self.act("reconcile", **args)["raw"].encode()
+        from verid.measurement import check_link
+        default = self.act("reconcile", **args)
+        self.assertNotIn("link", default)
+        fresh = default["raw"].encode()
+        for mode in ("local", "minimal"):
+            linked = self.act("reconcile", **args, link_mode=mode)
+            self.assertEqual(linked["raw"].encode(), fresh)
+            raw = linked["link"]["raw"].encode()
+            doc = json.loads(raw)
+            self.assertEqual("through" in doc, mode == "local")
+            self.assertNotIn(b"originals", raw)
+            self.assertEqual(check_link(raw, sha(raw))["missing"], ["parent", "child"])
+            self.assertEqual(check_link(raw, sha(raw), child=fresh, approved=True)["missing"], ["parent"])
+            checked = check_link(raw, sha(raw), old, fresh, approved=True)
+            self.assertEqual(checked["changes"]["delta_change"], "-32/9")
+            with self.assertRaisesRegex(Problem, "consent_required"):
+                check_link(raw, sha(raw), old)
+            with self.assertRaisesRegex(Problem, "link_parent"):
+                check_link(raw, sha(raw), fresh, old, approved=True)
+            edge = doc.get("edge", doc)
+            edge["parent"]["sources"][0]["version"] += 1
+            changed = canonical(doc)
+            with self.assertRaisesRegex(Problem, "anchor_mismatch"):
+                check_link(changed, sha(raw))
+            with self.assertRaisesRegex(Problem, "link_binding"):
+                check_link(changed, sha(changed), old, fresh, approved=True)
+            edge["package_format"] = "unknown"
+            changed = canonical(doc)
+            with self.assertRaisesRegex(Problem, "link_version"):
+                check_link(changed, sha(changed))
         self.assertEqual(verify_lab(old, sha(old), approved=True)["delta"], "2/9")
         self.assertEqual(verify_lab(fresh, summary["digest"], approved=True)["delta"], "-10/3")
         self.assertEqual(before, self.path.read_bytes())
@@ -368,6 +397,31 @@ class Statistics(unittest.TestCase):
         self.act("toggle-stat", stat=right, enabled=True, reason="restore")
         with self.assertRaisesRegex(Problem, "consent_required"):
             self.act("reconcile", **args)
+        # Calibration alone produces a new node even when the reported numbers stay fixed.
+        from verid.measurement import check_chain
+        from verid.__main__ import execute, parser
+        cal2 = cal.replace(sha(self.raw)+",1", sha(revised)+",2").replace("01-03", "01-04")
+        args.update(calibration_file=add("checks.csv", cal2.encode()), lab="preview",
+                    baseline=dict(baseline, left=args["left"], digest=sha(fresh)))
+        next_preview = self.act("reconcile", **args)
+        args.update(lab="download", renewal_digest=next_preview["renewal_digest"],
+                    lab_digest=next_preview["digest"], link_mode="local")
+        final = self.act("reconcile", **args)
+        last = final["link"]["raw"].encode()
+        last_package = final["raw"].encode()
+        self.assertNotEqual(sha(fresh), sha(last_package))
+        self.assertEqual(check_link(last, sha(last), fresh, last_package, approved=True)["changes"]["delta_change"], "0")
+        items = [(raw, sha(raw)), (last, sha(last))]
+        self.assertEqual(check_chain(items)["packages"], [sha(old), sha(fresh), sha(last_package)])
+        self.assertEqual(check_chain(items[::-1])["mismatch_at"], 2)
+        options = ["check-chain", "--approve"]
+        for i, (content, digest) in enumerate(items):
+            path = self.path.parent / f"edge{i}.json"
+            path.write_bytes(content)
+            options.extend(["--edge", str(path), digest])
+        self.assertEqual(execute(parser().parse_args(options)), check_chain(items))
+        with self.assertRaisesRegex(Problem, "link_mismatch_at_3"):
+            execute(parser().parse_args(options + options[-3:]))
 
     def test_measurement(self):
         from verid.measurement import HEADER, verify_lab

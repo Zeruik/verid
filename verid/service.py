@@ -406,6 +406,21 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     if op == "recovery":
         from .recovery import recovery
         return recovery(path, data, readonly=readonly)
+    if op == "inspect-link":
+        from .measurement import check_link
+        if data.get("approve_link") is not True:
+            raise Problem("consent_required", 403)
+
+        def content(name):
+            value = data.get(name)
+            if value is None and name != "raw":
+                return None
+            if type(value) is not str or not value.isascii():
+                raise Problem("link_invalid")
+            return value.encode("ascii")
+
+        return check_link(content("raw"), data.get("digest"), content("parent"), content("child"),
+                          approved=data.get("approve_lab"))
     if op == "inspect-lab":
         from .measurement import verify_lab
         raw = data.get("raw")

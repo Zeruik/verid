@@ -288,3 +288,31 @@ python launch.py check-lab new.json --expect-sha256 NEW_HASH --approve --previou
 ```
 
 离线命令逐包重算，按列位置、格式、方法和单位比较。请另核对字段含义与样本身份。Offline comparison checks positions, formats, methods and units after separate replays. Confirm field meaning independently. No proof of common lineage, sample identity, current permission or scientific validity. 程序回退不保证归档降级。Retain the newer reader for new study archives.
+
+## Report links · 独立关系记录
+
+Draft protocol v1. One directed edge per file. Keep these files apart from the two unmodified v1 packages. To follow multiple edges match the entire child package SHA-256 to the next parent. A fork is possible. No claim of completeness, authorship or time ordering beyond local event numbers.
+
+重审另存前自愿选择关系记录，默认关闭。另存新包后单独预览、确认，取消不保存关系文件。每个文件只描述一条有向关系，按完整包摘要串联，允许分叉。不得据此断言历史完整。请另存关系文件的独立 SHA-256。
+
+* verid-report-link/1 · Parent and child package digests in order, canonical report and calibration digests, ordered source hashes and file versions. No values, original bytes, names, paths, user identities, dates or local events. 摘要可关联，无法匿名。
+* verid-local-link/1 · Includes that edge plus the study revision, ordered claim event numbers, withdrawals and restorations at that point. Keep private. 仅反映本地记录，不能核实当前权限、签发或真实性。无签名，不修改研究事件。
+
+Canonical UTF-8 JSON with sorted keys and no whitespace. Verify using an independently retained digest. Missing packages yield partial results. Only supplied and authorized packages are replayed. Both are required for numeric comparison. Local history is a snapshot assertion, never reconstructed from an offline pair. A substituted edge and matching substituted digest cannot establish origin.
+
+审查页可只读检查关系文件。只有摘要时不复算，只有一包时仅复算该包。提供两包才显示变化量。若父包缺失，向授权保管人核对独立摘要和原文件，不用新包补造。完整包未加密，含未选列，下载后无法召回。
+
+```
+python launch.py check-link link.json --expect-sha256 LINK_HASH --approve
+python launch.py check-link link.json --expect-sha256 LINK_HASH --approve --parent old.json --child new.json --approve-originals
+```
+
+### Ordered links / 按顺序核对多次修订
+
+```
+python launch.py check-chain --approve --edge first.json FIRST_HASH --edge second.json SECOND_HASH
+```
+
+Provide 1–32 independently anchored files, oldest first. Each child must match the next parent across all node fields. An error suffix identifies the first mismatched edge, counting from one. Repeated package bytes are flagged. Branches can be inspected separately. This command does not read packages or check the local event sequence against a database. For arithmetic, run check-link on each pair with authorized packages.
+
+按顺序指定最多 32 份关系文件和独立摘要。相邻两条必须完整匹配中间节点的全部字段，错链编号从 1 开始。重复出现同一包会提示，分叉请分别核对。不会自动读取原件或历史库。每个关系文件限 32 KiB，本地索引过长时选最小记录。私有索引仅含所选声明保存、撤回和恢复事件号，按事件先后交替记录，不含个人、理由或时间戳。更换索引和摘要、遗漏整段历史或伪造本地事件无法仅凭离线记录排除。
