@@ -6,7 +6,7 @@ import unicodedata
 from .column import construct, decimal
 from .ledger import Ledger, Problem, canonical, sha
 from .review import find
-from .stat_records import check_table, validate_packet
+from .stat_records import LIMIT, check_table, validate_packet
 
 
 def _table(db, file):
@@ -79,29 +79,49 @@ def impact(path, data):
         new = find(state["files"], fid if target is None else target, "no_file")
         if new["id"] == old["id"] or new["name"].casefold() != old["name"].casefold():
             raise Problem("source_mismatch", 409)
-        checked = validate_packet(old, stat)
-        doc = stat["packet"]
-        scope = checked["scope"]
+        also = data.get("also", [])
+        if (type(also) is not list or len(also) >= LIMIT
+                or any(type(i) is not int or not 0 < i < 2**63 for i in also)
+                or len(set([zid, *also])) != len(also) + 1):
+            raise Problem("bad_request")
+        if also and any(data.get(k) for k in ("preview_review", "download_review", "expect")):
+            raise Problem("consent_required", 403)
+        records = [stat] + [find(state["statistics"], i, "no_claim") for i in also]
+        if any(s["file"] != old["id"] or s["current_file"] != fid for s in records):
+            raise Problem("source_mismatch", 409)
+
+        # A single read transaction and one parse per file, even for several methods.
         prior = _table(db, old)
-        check_table(stat, prior)
-        report = dict(format="verid-source-impact/1", study=sid, revision=state["revision"],
-                      stat=zid, withdrawn=not stat["enabled"], pinned=old["id"], current=new["id"], active=fid,
-                      versions=[old["version"], new["version"]], column=scope["column"],
-                      recipe=doc["result"]["recipe"], unit=scope["unit"], current_unit=new["unit"],
-                      power=doc["result"].get("unit_power", 1), stated=doc["claim"]["stated"],
-                      original=_measure(doc), trial=None, blocked=None, key_column=key, mapping=None)
+        table = None
+        assumed = stat["packet"]["projection"]["scope"]["unit"] if data.get("assume_unit") is True else None
 
-        def block(code):
-            return dict(report, blocked=code)
+        def evaluate(record):
+            nonlocal table
+            scope = validate_packet(old, record)["scope"]
+            doc = record["packet"]
+            check_table(record, prior)
+            report = dict(format="verid-source-impact/1", study=sid, revision=state["revision"],
+                          stat=record["id"], withdrawn=not record["enabled"], pinned=old["id"],
+                          current=new["id"], active=fid, versions=[old["version"], new["version"]],
+                          column=scope["column"], recipe=doc["result"]["recipe"],
+                          unit=scope["unit"], current_unit=new["unit"],
+                          power=doc["result"].get("unit_power", 1), stated=doc["claim"]["stated"],
+                          original=_measure(doc), trial=None, blocked=None, key_column=key, mapping=None)
+            if new["origin"] != "synthetic":
+                return dict(report, blocked="origin")
+            if new["unit"] not in ("unknown", scope["unit"]):
+                return dict(report, blocked="unit")
+            if new["unit"] == "unknown" and assumed != scope["unit"]:
+                return dict(report, blocked="unknown")
+            if table is None:
+                table = _table(db, new)
+            return _compare(report, prior, table, doc, new)
 
-        if new["origin"] != "synthetic":
-            return block("origin")
-        if new["unit"] not in ("unknown", scope["unit"]):
-            return block("unit")
-        if new["unit"] == "unknown" and data.get("assume_unit") is not True:
-            return block("unknown")
-        table = _table(db, new)
-        result = _compare(report, prior, table, doc, new)
+        if also:
+            results = [evaluate(record) for record in records]
+            return dict(format="verid-shared-impact/1", study=sid, revision=state["revision"],
+                        pinned=old["id"], current=new["id"], active=fid, results=results)
+        result = evaluate(stat)
         if not result["withdrawn"] and not result["blocked"] and not (result["mapping"] or {}).get("reason"):
             raw = _receipt(result, old, new)
             result["review_sha256"] = sha(raw)

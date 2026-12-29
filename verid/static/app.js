@@ -170,6 +170,7 @@ async function operate(action,el){
         <select name="pairKey"><option value="">${t('仅按位置，不配对','Positions only, no pairing')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <p>${t('按解析后的文本精确匹配。两版键须唯一且非空。统计覆盖各版全部行，含未配对的行。','Exact parsed text only. Keys must be unique and nonempty in each version. Statistics include all rows, even unmatched ones.')}</p>
+      ${sharedSelection(s)}
       <label id="unit-assumption" class="agree" ${selected.unit==='unknown'?'':'hidden'}><input type="checkbox" name="assume">${t('当前文件单位未知，允许假设沿用','Unit unknown. Allow assuming')} ${h(unit)}</label>
       <label class="agree"><input required type="checkbox" name="consent">${t('批准本次只读对照','Approve this read-only comparison')}</label>`,
       'impact',t('只读试算','Compare'));
@@ -414,6 +415,44 @@ function statTrace(r,unit){
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
 }
 
+function sharedSelection(s){
+  const others=ui.state.statistics.filter(x=>x.id!==s.id&&x.file===s.file);
+  if(!others.length)return '';
+  return `<fieldset id="shared-selection"><legend>${t('同一锁定原件 · 可选声明','Same pinned original · optional claims')}</legend>
+    <p>${t('仅复算所选声明。多选时不提供下载。单位未知时，只能批准沿用主声明的单位。','Only selected claims are recomputed. Multiple selection disables download. Only the primary unit can be assumed.')}</p>
+    ${others.map(x=>{
+      const {projection:p,result:r,claim:c}=x.packet;
+      return `<label class="agree"><input type="checkbox" name="also" value="${x.id}">
+        Z${x.id} · C${p.scope.column} · ${h(statistics()[r.recipe])} · ${h(c.stated)} ${h(r.unit_power===2?statUnit(p.scope.unit):p.scope.unit)}
+        ${x.enabled?'':t('（已撤销）','(withdrawn)')}</label>`;
+    }).join('')}</fieldset>`;
+}
+
+function sharedResults(group,why,line){
+  const [first]=group.results;
+  const cards=group.results.map(r=>{
+    const unit=h(r.power===2?statUnit(r.unit):r.unit);
+    const effect=r.blocked?why[r.blocked]:r.original.verdict!==r.trial.verdict?
+      t('核对结论改变','Verdict changed'):r.delta==='0'?t('统计值不变','Statistic unchanged'):t('统计值改变，核对结论不变','Statistic changed, same verdict');
+    return `<article data-stat="${r.stat}">
+      <h3>Z${r.stat} · C${r.column} · ${h(statistics()[r.recipe])} · ${h(r.stated)} ${unit}
+        ${r.withdrawn?t('（已撤销，仅历史试算）','(withdrawn, historical trial only)'):''}</h3>
+      <p>${t('原件','Original')} · ${line(r.original)}</p>
+      ${r.blocked?'':`<p>${t('对照','Comparison')} · ${line(r.trial)} · Δ = ${h(r.delta)} ${unit}</p>`}
+      <strong>${effect}</strong>
+      ${r.mapping?.reason?`<p class="warning">${t('键无法用于本声明，未确认行对应关系。','Key unusable for this claim. Row correspondence is unknown.')}</p>`:''}
+      ${r.trial&&r.current_unit==='unknown'?`<p>${t('对照单位假设为','Assumed comparison unit')} ${h(r.unit)}</p>`:''}
+      ${r.trial||r.mapping?`<details><summary>${t('行号和配对依据','Row positions and pairing')}</summary>
+        ${pairing(r)}
+        ${r.trial?`<p>${t('按位置变化','Changed by position')} · ${r.changed_rows.join(', ')||'—'}</p>`:''}</details>`:''}
+    </article>`;
+  }).join('');
+  show(t('同源声明换版复核','Review claims sharing a source'),`<section id="shared-results">
+    <p>S${group.study} · F${group.pinned} v${first.versions[0]} → F${group.current} v${first.versions[1]} · ${group.results.length} ${t('条已选声明','selected claims')}</p>
+    <p class="warning">${t('同一张表，不能当作多份独立证据。逐条计算，未改绑、恢复或分享。精确值和行号可关联，配对不能证明身份或科研真实性。','One shared table cannot count as independent evidence. No edits, reactivation or sharing. Exact results and rows are linkable. Pairing cannot establish identity or scientific validity.')}</p>
+    ${cards}</section>`,'','',true);
+}
+
 function pairing(r){
   const m=r.mapping;
   if(!m)return `<p>${t('未配对，不能确认观察身份。','No pairing. Observation identity is unknown.')}</p>`;
@@ -476,6 +515,7 @@ async function previewImpact(form,data){
 }
 
 const impactInputs=new WeakMap();
+const impactChecks=new WeakMap();
 async function inspectImpact(form,data){
   const ticket={};
   approvedPreviews.set(form,ticket);
@@ -533,6 +573,7 @@ document.addEventListener('input',event=>{
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
     $('#dialog-error').textContent='';
   }
+  if(event.target.closest('form[data-op="impact"]'))impactChecks.delete(event.target.form);
   if(event.target.closest('form[data-op="impact"]')&&event.target.name!=='consent'){
     const form=event.target.form;
     form.elements.consent.checked=false;
@@ -590,9 +631,12 @@ async function submit(form){
     if(op==='impact'){
       const req=approvedPreviews.get(form);
       if(!req||data.consent!=='on')fail('consent_required');
-      const request={...req,target:Number(data.target),consent:true,key_column:data.pairKey?Number(data.pairKey):null,assume_unit:data.assume==='on'};
+      const also=new FormData(form).getAll('also').map(Number);
+      const request={...req,also,target:Number(data.target),consent:true,key_column:data.pairKey?Number(data.pairKey):null,assume_unit:data.assume==='on'};
+      const ticket={};
+      impactChecks.set(form,ticket);
       const r=await api(op,request);
-      if(!form.isConnected||!$('#modal').open||!form.elements.consent.checked)return;
+      if(!form.isConnected||!$('#modal').open||!form.elements.consent.checked||impactChecks.get(form)!==ticket)return;
       const why={
         header:t('所选列的表头改变、为空或不唯一','Column header changed, empty or ambiguous'),
         unit:t('单位不符，未自动换算','Units differ. No automatic conversion'),
@@ -604,6 +648,7 @@ async function submit(form){
         origin:t('只允许合成文件','Only synthetic files allowed')
       };
       const line=x=>`${h(x.value)} · n=${x.n} · ${t('分母','divisor')} ${x.divisor} · ${statusLabel(x.verdict)}`;
+      if(r.format==='verid-shared-impact/1')return sharedResults(r,why,line);
       show(t('换版影响试算','Source change impact'),`<section id="impact-result">
         <p>S${r.study} · Z${r.stat} · C${r.column} · ${h(r.recipe)} · ${h(r.unit)}${r.power===2?'²':''}</p>
         <h3>${t('声明值','Claim')} ${h(r.stated)} · ${r.withdrawn?t('已撤销，仍保留历史','Withdrawn, history retained'):t('未撤销','Not withdrawn')}</h3>

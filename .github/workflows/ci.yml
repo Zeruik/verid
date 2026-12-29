@@ -65,6 +65,7 @@ jobs:
           VERID_IMPACT=review VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           VERID_IMPACT=keys VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           VERID_IMPACT=workbook VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
+          VERID_IMPACT=shared VERID_LAUNCHER="$launcher" xvfb-run -a -s "-screen 0 1920x1200x24 -nolisten tcp" node tools/stat-ledger.mjs
           python -I -B "$XDG_DATA_HOME/verid/install.py" uninstall
 
   linux-arm64:

@@ -156,3 +156,17 @@ Use the CLI above in 0.1.9. The development branch also supports **Event history
 - 来源库换版或撤销无法召回旧下载。即使旧副本复算通过，引用前仍需核实最新状态。报告含精确统计、配对行号和原件摘要，可能关联到研究。
 - A digest match covers bytes only. Confirm unsupported report or parser versions with the provider. If reconstruction fails, check the inputs, calculation and paired rows.
 - Later changes or withdrawal cannot recall previous downloads. Confirm current status before citing a reproduced snapshot. Exact results, paired positions and digests can link reports to a study.
+
+## 同源声明换版复核 / Review claims sharing one table
+
+在统计声明的换版影响试算中，选择对照版本，勾选同一锁定原件的其他声明，按需选键并确认单位，再批准。修改选择会清除批准。按声明查看原值、分母、对照值、差值与冲突，展开核对行号。以下编号只是示例，替换为本地研究中的编号。
+
+In source change impact, choose a comparison version and explicitly select additional claims pinned to the same original. Check the key and unit before approving. Changing the selection clears approval. Inspect each divisor, delta, verdict and row mapping. Substitute local IDs in this example.
+
+```sh
+python -I -B launch.py impact --data-dir ./demo --study 1 --stat 3 --current 8 --also 4 --also 5 --also 7 --key-column 1 --approve
+```
+
+单位未知时，只有确认能沿用主声明单位才加 `--assume-unit`。配对键不能同时充当该声明的测量列。未配对时不能推断观察身份。共享原件不提供多份独立证据。已撤销项只展示历史试算。多选结果仅供本地查看，终端输出含可关联的精确值和行号。旧下载不能召回。复算不证明授权、身份或研究真实性。
+
+Only add `--assume-unit` if justified for the primary unit. A measured column cannot pair its own observations. Unpaired rows have unknown correspondence. These claims share evidence. Withdrawn claims remain historical. Multi-selection is local only. Terminal output contains linkable values and row positions. Previous downloads cannot be recalled. Recalculation cannot establish permission, identity or scientific validity.

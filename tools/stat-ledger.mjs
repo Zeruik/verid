@@ -127,6 +127,54 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='shared'){
+    const original=join(folder,'survey.csv'),comparison=join(other,'survey.csv');
+    await writeFile(original,'station,span,depth\nP,2,7\nQ,4,8\nR,6,9\nS,8,10\n');
+    await writeFile(comparison,'station,span,depth\nS,9,10\nP,1,7\nR,6,NA\nQ,4,8\n');
+    await upload(original);
+    await record('5',false,2,0);
+    await tab('files');await record('5',false,2,2);
+    await tab('files');await record('20/3',false,2,1);
+    await toggle('history only');
+    await tab('files');await record('8.5',false,3,0);
+    await tab('files');await upload(comparison);
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'second version');
+    const before=await readFile(db);
+    await restart(true);await inspect(3);
+    await act('impact');await find('#shared-selection');
+    const count=apiCount();
+    assert.equal(await expression('document.querySelectorAll("[name=also]:checked").length'),0);
+    await click('[name=consent]');await click('[name=also][value="4"]');
+    assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+    await close();assert.equal(apiCount(),count); // cancelling never starts a trial
+    await act('impact');await select('pairKey',1);
+    for(const id of [4,5,7])await click('[name=also][value="'+id+'"]');
+    await click('[name=assume]');await click('[name=consent]');await confirm();
+    await find('#shared-results');
+    const card=i=>'#shared-results [data-stat="'+i+'"]';
+    assert.match(await text(card(3)),/算术均值[\s\S]*Δ = 0[\s\S]*统计值不变/);
+    assert.match(await text(card(4)),/总体方差[\s\S]*17\/2[\s\S]*Δ = 7\/2[\s\S]*核对结论改变/);
+    assert.match(await text(card(5)),/已撤销[\s\S]*34\/3[\s\S]*分母 3/);
+    assert.match(await text(card(7)),/非数值/);
+    assert.equal(await expression('!!document.querySelector("#confirm")'),false);
+    await click(card(3)+' summary');assert.match(await text(card(3)),/2→3, 5→2/);
+    await screenshot('shared-source');await close();
+    await act('impact');await select('pairKey',2);
+    assert.equal(await expression('document.activeElement.value'),'3');
+    await click('[name=also][value="7"]');
+    await click('[name=assume]');await click('[name=consent]');await confirm();
+    await find('#shared-results');
+    assert.match(await text(card(7)),/键无法用于本声明/);
+    assert.doesNotMatch(await text(card(3)),/键无法用于本声明/);
+    await close();
+    const args=['impact','--data-dir',data,'--study','1','--stat','3','--current','8','--approve','--key-column','1','--assume-unit'];
+    const r=command(...args,'--also','4','--also','5','--also','7');
+    assert.deepEqual(r.results.map(x=>x.trial?.value??x.blocked),['5','17/2','34/3','number']);
+    assert.equal(r.results[2].withdrawn,true);
+    assert.equal(command(...args,'--also','4').results.length,2);
+    assert.deepEqual(await readFile(db),before);assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS shared table: unchanged mean, two variance methods, withdrawn history, blocked depth, explicit subset');return;
+  }
   if(process.env.VERID_IMPACT==='workbook'){
     const a=join(folder,'review.xlsx'),b=join(other,'review.xlsx');
     execFileSync(python,[...flags,'-B','-X','utf8','-c',[

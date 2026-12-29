@@ -211,6 +211,47 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_shared_source_impact(self):
+        from verid.column import MEAN
+        from verid.impact import _table
+        data = b"station,span,depth\nP,2,7\nQ,4,8\nR,6,9\nS,8,10\n"
+        def add(raw):
+            return self.act("import", files=[upload("survey.csv", raw, unit="unknown")])["outcome"]["files"][0]
+        f = add(data)
+        mean = self.save(file=f, recipe=MEAN, claimed="5")
+        pop = self.save(file=f, claimed="5")
+        sample = self.save(file=f, recipe=SAMPLE, claimed="20/3")
+        depth = self.save(file=f, column=3, recipe=MEAN, claimed="8.5")
+        mm = self.save(file=f, recipe=MEAN, claimed="5", unit="mm")
+        self.act("toggle-stat", stat=sample, enabled=False, reason="review history")
+        other = self.save()
+        g = add(b"station,span,depth\nS,9,10\nP,1,7\nR,6,NA\nQ,4,8\n")
+        newer = self.save(file=g, claimed="17/2")
+        first = self.sid
+        self.sid = self.act("create", name="B synthetic")["outcome"]["created"]
+        foreign = self.save(file=add(data), claimed="5")
+        self.sid = first
+        args = dict(stat=mean, current=g, also=[pop, sample, depth, mm], consent=True, assume_unit=True, key_column=1)
+        frozen = self.path.read_bytes()
+        with patch("verid.impact._table", wraps=_table) as parse:
+            batch = self.act("impact", **args)
+            self.assertEqual(parse.call_count, 2)
+        a, b, c, d, e = batch["results"]
+        self.assertEqual((a["delta"], a["mapping"]["changed"]), ("0", [[2, 3], [5, 2]]))
+        self.assertEqual((b["trial"]["value"], b["trial"]["verdict"]), ("17/2", "conflict"))
+        self.assertEqual((c["trial"]["value"], c["trial"]["divisor"], c["withdrawn"]), ("34/3", 3, True))
+        self.assertEqual((d["blocked"], e["blocked"]), ("number", "unknown"))
+        self.assertNotRegex(json.dumps(batch), "review_sha256|station|survey|depth")
+        mixed = self.act("impact", **{**args, "also": [depth], "key_column": 3})["results"]
+        self.assertIsNone(mixed[0]["mapping"]["reason"])
+        self.assertEqual(mixed[1]["mapping"], {"reason": "key_header"})
+        with patch("verid.impact._table", side_effect=AssertionError("unexpected parse")):
+            for changes in (dict(also=[mean]), dict(also=[pop,pop]), dict(also=[False]), dict(also=[other]),
+                            dict(also=[newer]), dict(also=[foreign]), dict(consent=False), dict(download_review=True)):
+                with self.assertRaises(Problem):
+                    self.act("impact", **{**args, **changes})
+        self.assertEqual(self.path.read_bytes(), frozen)
+
     def test_history_and_replay(self):
         a = self.save()
         b = self.save(claimed="8/3")
