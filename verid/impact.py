@@ -150,12 +150,25 @@ def reconcile(path, data):
                       differences=[], blocked=None, historical=any(
                           x["withdrawn"] or x["active"] != x["file"] for x in sides),
                       same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
+        tracing = data.get("calibration_file") is not None or data.get("prior_package") is not None
+        if tracing:
+            if type(data.get("calibration_file")) is not int or data.get("approve_calibrations") is not True:
+                raise Problem("consent_required", 403)
+            result["calibration_scope"] = data["calibration_file"]
         result = _align(result, tables, data.get("confirm_conversion"))
         result["history"] = _pair_history(state, files, result, data.get("prior_review"))
         mode = data.get("lab")
         if mode is not None and (mode not in ("preview", "download") or data.get("include_originals") is not True):
             raise Problem("consent_required", 403)
         wants_report = mode is not None or data.get("preview_review") is True or data.get("download_review") is True
+        if tracing:
+            if wants_report:
+                raise Problem("consent_required", 403)
+            if result["history"]["review_digest"]:
+                from .measurement import calibration_history
+                result["history"]["calibrations"] = calibration_history(
+                    db, state, files, result["history"], _cross_receipt(result), data)
+            return result
         if (result["history"]["prior"] != "different_content" and not result["blocked"]
                 and not result["historical"] and result["mapping"]["pairs"]):
             raw = _cross_receipt(result)

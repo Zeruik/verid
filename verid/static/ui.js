@@ -123,6 +123,7 @@ export function errorMessage(code){
     source_mismatch:t('原件与记录不匹配，请按摘要核对源文件及版本，重新取得完整包。','Source mismatch. Check source digests and versions and obtain an intact copy.'),
     lab_digest:t('包摘要不符，请独立核对可信摘要和原包。','Package digest mismatch. Recheck the trusted digest and package separately.'),
     calibration_missing:t('缺少校准记录。请补齐左、右两行。','Missing calibration. Supply both rows, left first.'),
+    calibration_limit:t('校准链超过 16 版，未做部分核验。','More than 16 calibration versions. No partial checks performed.'),
     calibration_binding:t('校准绑定不匹配。核对左右顺序、原件摘要、版本和单位，请勿改写原件。','Calibration binding mismatch. Check side, source digest, version and unit. Preserve originals.'),
     calibration_invalid:t('核对校准 CSV 表头、日期范围、十进制读数和非负容差。限 ASCII 4096 字节。','Check calibration CSV header, dates, decimal readings and nonnegative tolerance. ASCII up to 4096 bytes.'),
     lab_invalid:t('测量包结构或复算不符。请取得完整的受支持版本。','Invalid or inconsistent measurement package. Request an intact supported copy.'),

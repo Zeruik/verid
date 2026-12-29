@@ -256,7 +256,52 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     for(const [i,path] of [left,right].entries())
       assert.deepEqual(Buffer.from(doc.originals[i],'base64'),await readFile(path));
     assert.match(Buffer.from(doc.originals[0],'base64').toString(),/synthetic-path/);
+    const series=[csv,csv.replace('right,','left,'),csv.split('\n').slice(0,2).join('\n'),
+      csv.replace('2026-02-01','2026-01-03').replace('10,12,1','10,11,1')];
+    const paths=[cal];
+    for(const [i,content] of series.entries()){
+      if(i){
+        const dir=join(folder,'revision'+i);await mkdir(dir);
+        paths.push(join(dir,'checks.csv'));await writeFile(paths[i],content);
+      }
+      await tab('files');await upload(paths[i]);
+      await until(()=>expression('!document.querySelector("dialog[open]")'),'calibration import');
+    }
     await inspect(5);await toggle('withdrawn after download');
+    await inspect(5);await toggle('reinstated for independent check');
+    const frozenHistory=await readFile(db);
+    await restart(true);await inspect(3);await act('reconcile');
+    await select('right',1);await select('matchKey',1);
+    const index=await expression('Array.from(document.querySelector("[name=calFile]").options).findIndex(x=>x.value==="9")');
+    assert.ok(index>0);await select('calFile',index);
+    await click('[name=calConsent]');await type('[name=priorPackage]',digest);
+    assert.equal(await expression('document.querySelector("[name=calConsent]").checked'),false);
+    const n=apiCount();await click('[name=consent]');await confirm();assert.equal(apiCount(),n);
+    await click('[name=calConsent]');await click('[name=consent]');await confirm();await find('#scale');
+    await click('[name=consent]');await confirm();await find('#cal-history');
+    const view=await text('#cal-history');
+    for(const term of ['F6 v1','F7 v2','F8 v3','F9 v4','测量日不在有效期内','超出容差','缺少校准依据',
+      '版本或单位不符','日期及容差相符','撤回','恢复','旧报告不能直接沿用','测量日已变更'])
+      assert.ok(view.includes(term),term);
+    assert.match(view,/旧整包摘要 · F6/);
+    assert.match(await text('#reconciled'),/Δ = 1\/10/);
+    await close();
+    const historyArgs=['reconcile','--data-dir',data,'--study','1','--left','3','--right','5','--key-column','1',
+      '--approve','--calibration-file','9','--prior-package',digest];
+    assert.throws(()=>command(...historyArgs),e=>e.status===2);
+    const full=[...historyArgs,'--approve-calibrations'];
+    const trace=command(...full,'--confirm-conversion',command(...full).conversion.digest);
+    const timeline=trace.history.calibrations;
+    assert.deepEqual(timeline.prior_matches,[6]);
+    assert.deepEqual([timeline.baseline,timeline.measurement_date_changed,timeline.records[3].changed_dates],[6,true,['right']]);
+    assert.deepEqual(timeline.records.map(v=>v.status),['warning','calibration_binding','calibration_missing','within_limits']);
+    assert.deepEqual(timeline.intervals.slice(-3).map(v=>v.joint),[true,false,true]);
+    assert.equal(trace.review_sha256,undefined);
+    for(const [i,path] of paths.entries())assert.equal(await readFile(path,'utf8'),series[i]);
+    assert.equal(await readFile(file,'utf8'),raw);
+    assert.deepEqual(await readFile(db),frozenHistory);
+    assert.deepEqual(await readdir(downloads),['verid-measurement.json']);
+    console.log('PASS four calibration revisions, approved digest reconstruction, withdrawal and restoration');
     const before=await readFile(db),args=['check-lab',file,'--expect-sha256',digest];
     assert.throws(()=>command(...args),e=>e.status===2);
     const result=command(...args,'--approve');

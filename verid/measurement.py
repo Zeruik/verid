@@ -91,6 +91,83 @@ def assemble(report, originals, calibration):
                      calibration_sha256=data["calibration_sha256"], size=len(raw))
 
 
+def calibration_history(db, state, files, history, report, data):
+    """Read only the explicitly selected synthetic calibration series in this study."""
+    from .review import find
+    fid, prior = data.get("calibration_file"), data.get("prior_package")
+    if data.get("approve_calibrations") is not True or type(fid) is not int:
+        raise Problem("consent_required", 403)
+    selected = find(state["files"], fid)
+    name = selected["name"].casefold()
+    if not selected["active"] or name in {f["name"].casefold() for f in files}:
+        raise Problem("calibration_binding")
+    chain = {f["id"]: f for f in state["files"] if f["name"].casefold() == name}
+    if len(chain) > 16:
+        raise Problem("calibration_limit")
+    if any(f["kind"] != "csv" or f["origin"] != "synthetic" for f in chain.values()):
+        raise Problem("consent_required", 403)
+    if prior is not None and (not isinstance(prior, str) or not re.fullmatch("[a-fA-F0-9]{64}", prior)):
+        raise Problem("bad_request")
+    review = json.loads(report)
+    originals = [db.get(f["objects"]["original"]) for f in files] if prior else []
+    if any(len(b) > SOURCE_LIMIT for b in originals):
+        raise Problem("lab_limit")
+    records, matches = {}, []
+    for key, f in chain.items():
+        item = records[key] = dict(file=key, version=f["version"], sha256=f["objects"]["original"])
+        if f["size"] > 4096:
+            item.update(status="calibration_invalid")
+            continue
+        raw = db.get(item["sha256"])
+        try:
+            text = raw.decode("ascii")
+            checks = _calibration(text, review)
+        except UnicodeDecodeError:
+            item.update(status="calibration_invalid")
+            continue
+        except Problem as error:
+            item.update(status=error.code)
+            continue
+        item.update(status="warning" if any(x["issues"] for x in checks) else "within_limits",
+                    checks=checks)
+        if prior and sha(assemble(report, originals, text)[0]) == prior.lower():
+            matches.append(key)
+
+    # Compare only like-bound records. A changed measurement date is a new assertion.
+    baseline = matches[0] if matches else next((k for k, v in records.items() if "checks" in v), None)
+    for item in records.values():
+        if "checks" in item:
+            item["changed_dates"] = [x["side"] for x, ref in zip(item["checks"], records[baseline]["checks"])
+                                     if x["measured"] != ref["measured"]]
+    # Intersect file selections and claim events in ledger order, never wall-clock order.
+    pair = {x["event"]: x for x in history["changes"]}
+    intervals = []
+    active, joint = None, False
+    for event in state["audit"]:
+        seq, kind = event["id"], event["kind"]
+        if seq in pair:
+            joint = pair[seq]["joint"]
+        elif kind in ("file.added", "file.selected"):
+            key = seq if kind == "file.added" else event["related"]
+            if key not in records:
+                continue
+            active = key
+        else:
+            continue
+        if intervals:
+            intervals[-1]["stop"] = seq
+        status = records[active]["status"] if active else "calibration_missing"
+        intervals.append(dict(start=seq, stop=None, at=event["at"], kind=kind, file=active,
+                              joint=joint, status=status))
+    if active != fid or joint != history["joint"]:
+        raise Problem("projection_mismatch")
+    return dict(format="verid-calibration-history/1", records=list(records.values()),
+                intervals=intervals, active=active, status=records[active]["status"],
+                prior_matches=matches, compared=prior is not None, authenticated=False,
+                baseline=baseline, measurement_date_changed=bool(records[active].get("changed_dates")),
+                correction_applied=False)
+
+
 def verify_lab(raw, expected, *, approved=False):
     from .impact import CROSS, verify_review
     if approved is not True:

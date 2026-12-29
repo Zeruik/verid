@@ -82,6 +82,10 @@ def parser():
         if name == "restore":
             sub.add_argument("--expect-head", help="Require the independently retained event head before writing")
         if name == "reconcile":
+            sub.add_argument("--calibration-file", type=int, help="Active calibration CSV file ID")
+            sub.add_argument("--approve-calibrations", action="store_true",
+                             help="Approve checking all same-name synthetic CSV versions in this study")
+            sub.add_argument("--prior-package", metavar="SHA256", help="Optional full measurement package digest")
             sub.add_argument("--prior-review", metavar="SHA256",
                              help="Compare a prior cross-review digest, not a full package hash")
             sub.add_argument("--confirm-conversion", metavar="SHA256",
@@ -228,6 +232,8 @@ def execute(args):
         from .impact import reconcile
         return reconcile(path, dict(study=args.study, left=args.left, right=args.right,
                                     key_column=args.key_column, consent=args.approve,
+                                    calibration_file=args.calibration_file, prior_package=args.prior_package,
+                                    approve_calibrations=args.approve_calibrations,
                                     confirm_conversion=args.confirm_conversion, prior_review=args.prior_review))
     if args.command == "impact":
         from .impact import impact

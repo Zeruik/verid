@@ -263,6 +263,63 @@ class Statistics(unittest.TestCase):
         self.assertNotIn("history", json.loads(self.act("reconcile", **args, preview_review=True,
                                                         expect=original)["review"]))
 
+    def test_calibration_timeline(self):
+        from verid.measurement import HEADER
+        def add(name, content):
+            return self.act("import", files=[upload(name, content, unit="cm")])["outcome"]["files"][0]
+        left = self.save(claimed="8/3")
+        raw = b"site,length\nA,18\nB,20\nC,23\n"
+        g = add("second.csv", raw)
+        right = self.save(file=g, claimed="4")
+        args = dict(left=left, right=right, consent=True, key_column=1)
+        both = self.act("reconcile", **args)
+        first = (HEADER + "\nleft," + sha(self.raw) + ",1,cm,2026-01-01,2026-01-01,2026-01-03,1,1,0\n"
+                 + "right," + sha(raw) + ",1,cm,2026-01-03,2026-01-01,2026-01-03,1,1.1,0.1\n")
+        prior = self.act("reconcile", **args, expect=both["review_sha256"], include_originals=True,
+                         calibration=first, lab="preview")["digest"]
+        def record(text):
+            return add("reference.csv", text.encode())
+        a = record(first)
+        b = record(first.replace("1.1,0.1", "1.2,0.1").replace("01-03,2026", "01-04,2026"))
+        c = record(first.replace(",1,cm", ",2,cm"))
+        d = record(first.split("right,")[0])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args, calibration_file=d)
+        args.update(approve_calibrations=True, prior_package=prior)
+        with self.assertRaisesRegex(Problem, "calibration_binding"):
+            self.act("reconcile", **args, calibration_file=a)
+        with self.assertRaisesRegex(Problem, "calibration_binding"):
+            self.act("reconcile", **args, calibration_file=g)
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args, calibration_file=d, preview_review=True)
+        before = self.path.read_bytes()
+        r = self.act("reconcile", **args, calibration_file=d)
+        self.assertEqual(r["delta"], both["delta"])
+        self.assertNotIn("review_sha256", r)
+        timeline = r["history"]["calibrations"]
+        self.assertEqual(timeline["prior_matches"], [a])
+        self.assertEqual([x["status"] for x in timeline["records"]],
+                         ["within_limits", "warning", "calibration_binding", "calibration_missing"])
+        self.assertEqual(timeline["records"][1]["checks"][1]["issues"], ["outside_window", "outside_tolerance"])
+        self.assertEqual(timeline["records"][1]["changed_dates"], ["right"])
+        self.assertEqual([x["file"] for x in timeline["intervals"][-4:]], [a, b, c, d])
+        self.assertEqual(self.path.read_bytes(), before)
+        self.act("select", file=a, reason="back")
+        self.act("toggle-stat", stat=right, enabled=False, reason="pause")
+        self.act("toggle-stat", stat=right, enabled=True, reason="resume")
+        self.add(b"site,length\nA,19\nB,21\nC,23\n")
+        later = self.act("reconcile", **args, calibration_file=a)["history"]["calibrations"]
+        self.assertEqual([i["joint"] for i in later["intervals"][-4:]], [True, False, True, False])
+        self.assertEqual(later["prior_matches"], [a])
+        self.assertEqual(later["status"], "within_limits")
+        self.assertFalse(later["correction_applied"])
+        other = self.act("create", name="B synthetic")["outcome"]["created"]
+        foreign = perform(self.path, "import", dict(study=other, revision=other,
+                          files=[upload("reference.csv", first.encode(), unit="cm")]))["outcome"]["files"][0]
+        with self.assertRaisesRegex(Problem, "not_found"):
+            self.act("reconcile", **args, calibration_file=foreign)
+        self.assertEqual(self.act("reconcile", **args, calibration_file=a)["history"]["calibrations"], later)
+
     def test_measurement(self):
         from verid.measurement import HEADER, verify_lab
         raw = b"site,length\nC,220\nB,210\nA,180\n"

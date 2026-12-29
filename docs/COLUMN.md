@@ -256,3 +256,19 @@ In the graph choose a saved statistic, a second source and a unique key. Optiona
 新来源需另行授权核查。锁定值的冲突和是否在用分别显示。摘要不同先核对左右顺序、版本、键及计算方法，本次不开放新导出。摘要相同也无法证明签发时间、研究归属、当前授权、校准或科学真实性。原报告与撤回历史不变。完整测量包未加密，含未选列和元数据，不能视为匿名。
 
 Recheck newer sources separately. A pinned claim may conflict even while active. A digest mismatch blocks new export in this comparison. Check side order, versions, key and recipe. Identical content cannot prove issue date, study identity, current permission, calibration or scientific validity. No ledger history is appended to the review. Full measurement packages are unencrypted and linkable, including unused columns and metadata.
+
+## 校准版本时间线 / Calibration history (development)
+
+按上面的测量包格式准备双行校准 CSV。把它作为单独的合成来源导入同一研究。替换时从其他目录选取同名修订文件，保留旧原件。文件页可以明确切回某版。选两条统计声明、唯一键和当前校准文件，另行批准读取同名合成 CSV 的所有版本。最多 16 版，每份校准记录限 ASCII 4096 字节。可填旧**完整测量包**摘要，按所选左右顺序、键和记录重建匹配。确认换算时必须保留同一组参数。
+
+Import the two-row calibration CSV described above as its own synthetic source in the same study. Keep old files and import same-name replacements from separate folders. To switch back, make an earlier revision current in Files. Choose two recorded claims, a unique key and the active calibration file. Approve all synthetic CSV versions with that name (up to 16, each ASCII up to 4096 bytes). Optionally supply the **full measurement package** digest. Keep the same arguments when confirming conversion.
+
+```sh
+python -I -B launch.py reconcile --data-dir WORKSPACE --study 1 --left 3 --right 5 --key-column 1 --approve --calibration-file 9 --approve-calibrations --prior-package DIGEST
+```
+
+若返回换算预览，核对规则后再加 `--confirm-conversion SHA256`。示例编号应换成本库编号。时间线模式只读，不下载。核对结果在 `history.calibrations`，区间末端不包含结束事件。首次导入前显示缺失，声明撤回或来源切换后应分别检查依赖状态和锁定版本的校准状态。测量日有效期含首尾，容差含等号。日期变化基准优先取旧包匹配记录，否则取首份绑定相符的记录。无匹配时核对来源字节、版本、单位、键、校准换行和左右顺序。相同字节可匹配多版，不能推断报告生成时刻。
+
+Replace example IDs with local ones. For a conversion preview inspect the rule before adding `--confirm-conversion SHA256`. This read-only mode has no download. In `history.calibrations`, intervals exclude the end event. Missing evidence before import, withdrawal and changed sources must be read separately from the pinned calibration checks. Validity dates and tolerances include both endpoints. Date changes use the first prior-package match, otherwise the first correctly bound record. If no match, check original bytes, versions, units, key, line endings and side order. Identical copies can match multiple revisions. The ledger cannot establish issuance time.
+
+校准依据由用户选择，不自动推断来源或证书真伪。完整包未加密、可关联，下载后不能召回。离线复算不证明当前授权或科学真实性。Calibration selection is manual. No certificate authentication, automatic correction or sharing. Full packages are unencrypted, linkable and cannot be recalled. Replay cannot establish current permission or scientific validity.

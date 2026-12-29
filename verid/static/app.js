@@ -196,6 +196,16 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
         <select required name="matchKey"><option value="">${t('请选择','Choose')}</option>
         ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
       <p>${t('按唯一同名表头找右表键列，精确匹配非空键。复算两份锁定原件的全部行。同名测量列及方法须一致。不同物理单位需另行确认换算。','The right key must have the same unique header. Match exact nonempty keys. Recompute all rows of both pinned originals. Measurement headers and methods must agree. Physical conversion requires separate approval.')}</p>
+      <label>${t('可选 · 校准 CSV 版本链（仅查看）','Optional · Calibration CSV history (view only)')}
+        <select name="calFile"><option value="">${t('不读取校准文件','Skip calibration')}</option>
+        ${files.filter(v=>v.active&&v.kind==='csv'&&v.origin==='synthetic'&&v.id!==s.current_file).map(v=>
+          `<option value="${v.id}">F${v.id} v${v.version} · ${h(v.name)}</option>`).join('')}</select></label>
+      <section id="cal-options" hidden>
+        <p>${t('选独立导入的校准 CSV。核对本研究下同名的全部版本（最多 16 版）。不会改写原件或生成下载。','Choose a separately imported calibration CSV. Check all same-name versions in this study (up to 16). No edits or downloads.')}</p>
+        <label>${t('可选 · 旧完整测量包 SHA-256','Optional · Prior full measurement package SHA-256')}
+          <input name="priorPackage" autocomplete="off" pattern="[a-fA-F0-9]{64}" maxlength="64"></label>
+        <label class="agree"><input type="checkbox" name="calConsent">${t('另行批准本地核对这些合成校准版本','Also approve local review of these synthetic calibration versions')}</label>
+      </section>
       <label>${t('可选 · 旧双来源差异报告 SHA-256（不要填整包摘要）','Optional · Previous comparison SHA-256 (not the full package digest)')}
         <input name="priorReview" pattern="[a-fA-F0-9]{64}" maxlength="64" autocomplete="off"></label>
       <label class="agree"><input required name="consent" type="checkbox">${t('我有权核对这两份合成原件，批准仅在本地读取','I may check both synthetic originals and approve this local read')}</label>`,
@@ -500,6 +510,35 @@ function calibrationView(summary){
     <div class="hash">${t('完整测量包','Full measurement package')} SHA-256<code id="lab-digest">${h(summary.digest)}</code></div></section>`;
 }
 
+function calibrationHistory(x){
+  const log=x.calibrations;
+  const status={calibration_binding:t('原件、顺序、版本或单位不符','Source, order, version or unit mismatch'),
+    calibration_missing:t('缺少校准依据','Missing calibration'),calibration_invalid:t('格式无效','Invalid format'),
+    warning:t('需复核','Review needed'),within_limits:t('日期及容差相符','Within date and tolerance limits')};
+  const matches=log.prior_matches.map(id=>'F'+id).join(', ');
+  const actions={'file.added':t('导入','Import'),'file.selected':t('切换','Switch'),'stat.saved':t('保存声明','Save claim'),
+    'stat.withdrawn':t('撤回','Withdraw'),'stat.restored':t('恢复','Restore')};
+  return `<section id="cal-history">
+    <h3>${t('校准版本与依赖','Calibration versions and dependencies')}</h3>
+    <p>${t('当前校准文件','Current calibration')} F${log.active} · ${status[log.status]}</p>
+    ${log.compared?`<p>${t('重建字节匹配旧整包摘要','Rebuilt bytes matching prior package digest')} · ${matches||t('无匹配','No match')}</p>`:''}
+    ${log.baseline?`<p>${t('测量日比对基准（匹配旧包，或首份绑定相符的记录）','Date baseline (matched package or first bound record)')} · F${log.baseline}</p>`:''}
+    ${!x.joint||log.measurement_date_changed||log.status!=='within_limits'||log.compared&&!log.prior_matches.includes(log.active)?
+      `<p class="warning">${t('请重新审核来源、声明与校准依据。旧报告不能直接沿用。','Review sources, claims and calibration again before reuse.')}</p>`:''}
+    ${log.records.map(v=>`<article><strong>F${v.file} v${v.version} · ${status[v.status]}</strong>
+      ${(v.checks||[]).map(z=>`<p>${z.side==='left'?t('左','Left'):t('右','Right')} · ${z.measured} · [${z.start}, ${z.end}] · ${h(z.residual)} ${h(z.unit)} (±${h(z.tolerance)})
+      ${v.changed_dates.includes(z.side)?`<strong class="warning">${t('测量日已变更，须核对原始日期','Measurement date changed. Verify the original date.')}</strong>`:''}
+      ${z.issues.includes('outside_window')?t('测量日不在有效期内','Measurement outside validity window'):''}
+      ${z.issues.includes('outside_tolerance')?t('超出容差','Outside tolerance'):''}</p>`).join('')}
+      <details><summary>CSV SHA-256</summary><code>${h(v.sha256)}</code></details></article>`).join('')}
+    <h4>${t('本库区间，结束事件不计入 · 最近 40 条 / 共','Local intervals, end excluded · Latest 40 / total')} ${log.intervals.length}</h4>
+    ${log.intervals.slice(-40).reverse().map(i=>`<p>#${i.start} → ${i.stop?'#'+i.stop:t('当前','Now')} · ${h(i.at)} · ${actions[i.kind]}
+      · ${i.joint?t('双声明与原件在用','Both claims and originals active'):t('依赖未同时在用','Inactive dependencies')}
+      · ${i.file?'F'+i.file:''} ${status[i.status]}</p>`).join('')}
+    <p>${t('按每版填报的测量日核对，不据导入时间推断校准生效或出具时间。不认证证书，不校正观测。','Uses each declared measurement date. Import time cannot establish certificate validity or issue date. No authentication or correction.')}</p>
+  </section>`;
+}
+
 function pairHistory(r){
   const x=r.history;
   const times=new Map(x.changes.map(e=>[e.event,e.at]));
@@ -528,6 +567,7 @@ function pairHistory(r){
     </details>
     ${comparison[x.prior]?`<p class="${x.prior==='different_content'?'warning':''}">${comparison[x.prior]}</p>`:''}
     ${x.review_digest?`<div class="hash">${t('重建差异报告','Rebuilt comparison')} SHA-256<code>${h(x.review_digest)}</code></div>`:''}
+    ${x.calibrations?calibrationHistory(x):''}
     <p>${t('仅本研究的事件记录。区间不能证明签发时间、校准有效性、结论正确或当前授权。撤回不召回旧下载。','Local study events only. Intervals cannot prove issue time, calibration, validity or current permission. Downloads cannot be recalled.')}</p>
   </section>`;
 }
@@ -764,6 +804,14 @@ document.addEventListener('input',event=>{
     $('#dialog-error').textContent='';
   }
   if(event.target.closest('form[data-op="reconcile"],form[data-op="scale"]')){
+    if(event.target.form.dataset.op==='reconcile'){
+      const f=event.target.form.elements;
+      if(event.target.name==='calFile'){
+        $('#cal-options').hidden=!f.calFile.value;f.priorPackage.value='';
+        f.calConsent.required=!!f.calFile.value;
+      }
+      if(!['calConsent','consent'].includes(event.target.name))f.calConsent.checked=false;
+    }
     impactChecks.delete(event.target.form);
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
   }
@@ -904,6 +952,10 @@ async function submit(form){
       if(!scope||data.consent!=='on')fail('consent_required');
       impactChecks.set(form,ticket);
       const request=op==='scale'?scope:{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true,prior_review:data.priorReview||null};
+      if(op==='reconcile'&&data.calFile){
+        if(data.calConsent!=='on')fail('consent_required');
+        Object.assign(request,{calibration_file:Number(data.calFile),approve_calibrations:true,prior_package:data.priorPackage||null});
+      }
       if(op==='scale'&&request.confirm_conversion!==$('#scale-digest').textContent)fail('consent_required');
       const r=await api('reconcile',request);
       if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r,request);
