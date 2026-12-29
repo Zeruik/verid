@@ -2,9 +2,13 @@
 
 ![Verid 个人项目 TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.12 · 候选
+# Verid 0.1.12
 
-[私有测量包](docs/COLUMN.md)包含两份完整合成原件、未选列和元数据、校准 CSV 及派生结果。核对版本、大小、摘要、计算和键列后再批准本地保存。应用不附加本机路径，原件内的路径仍能取出。文件未加密且可关联。请用独立取得的整包摘要离线复验。撤销不能召回下载。校准警告不会改写观测，复算不能证明科学真实性。
+[私有测量包](docs/COLUMN.md)包含两份完整合成原件、未选列和元数据、校准 CSV 及派生结果。
+
+**下载前**请核对两份完整原件，包括未选列和元数据。确认范围后，再批准本地保存。JSON 未加密，会保留原件内的路径。摘要和精确结果可能关联研究。离线复算无法证明当前许可、校准真实性或科学结论。撤销声明不能召回下载。
+
+**升级前**请单独备份。回退程序会保留研究数据，0.1.11 不能读取 0.1.12 新研究归档或测量包。请保留新版读取器和原件。
 
 在证据图中[按键核对两份来源](docs/COLUMN.md)。均值相同也可能存在测量错配。核对两条锁定声明和物理单位后再批准换算，方差使用平方系数。仅两条当前有效声明可预览并授权下载本地 JSON。接收方需另行取得摘要和两份合成原件的使用权，明确批准后复算。精确值和行号可关联研究。复算不证明身份、科研真实性或当前授权，撤销无法召回旧副本。
 
@@ -26,7 +30,7 @@
 
 [核验回执](docs/DIAGNOSTICS.md) · 运行 `python -I -B launch.py verify study.zip --receipt`，在审计历史中打开输出的 JSON 查看耗时与失败位置。只有明确同意隔离复算时才添加 `--replay`。查看回执不会运行附件，回执未签名。
 
-[下载 v0.1.11](https://github.com/Zeruik/verid/releases/tag/v0.1.11) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
+[下载 v0.1.12](https://github.com/Zeruik/verid/releases/tag/v0.1.12) · [Windows 安装](docs/WINDOWS.md) · [Linux 安装](docs/LINUX.md)
 
 在本机从研究声明追溯到原件、数据行、计算代码、环境和运行结果。每次获授权的复算都有编号、精确分数及摘要。修订保留原件和旧意见。**数字相符不能证明研究真实。**
 
@@ -74,11 +78,11 @@ py -3.12 -I -B -X utf8 launch.py serve --data-dir restored
 
 ## 下载与安装入口
 
-[0.1.11 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.11)提供合成研究包 `verid-0.1.11-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
+[0.1.12 发行页](https://github.com/Zeruik/verid/releases/tag/v0.1.12)提供合成研究包 `verid-0.1.12-study.zip` 和固定案例测试结果 `benchmark.json`。使用上文的核验命令时，将 `study.zip` 换成实际文件名。将下载文件的 SHA-256 与从可信渠道取得的 `SHA256SUMS` 对照。校验值本身不能证明发布者身份。
 
-- 通用包 `verid-0.1.11-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
-- Windows 便携包 `Verid-0.1.11-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
-- Linux 包 `verid-0.1.11-linux.tar.gz` 解压后，进入 `verid-0.1.11`，先运行 `python3 -I -B packaging/linux/install.py verify`，再按上文安装。运行 `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve`，在本机打开终端显示的链接。详见 [Linux 安装与数据管理](docs/LINUX.md)。
+- 通用包 `verid-0.1.12-portable.zip` 需要本机的 64 位 CPython，可用上文的 `launch.py` 命令启动。
+- Windows 便携包 `Verid-0.1.12-windows-x64.zip` 包含 Python。工作区位于程序旁的 `data` 子目录，更换程序目录前请备份。
+- Linux 包 `verid-0.1.12-linux.tar.gz` 解压后，进入 `verid-0.1.12`，先运行 `python3 -I -B packaging/linux/install.py verify`，再按上文安装。运行 `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve`，在本机打开终端显示的链接。详见 [Linux 安装与数据管理](docs/LINUX.md)。
 
 ## 比较修订与增量核验
 

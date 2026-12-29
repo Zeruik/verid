@@ -217,7 +217,7 @@ python -I -B launch.py check-impact verid-cross.json clock.csv logger.xlsx --exp
 
 For example, compare 1.1, 1.2 and 1.3 seconds against 1300, 1130 and 1200 milliseconds in third, first, second order. The means differ by 1/100 second. The first matched observation differs by 3/100 second. Offline replay does not check the source ledger, withdrawal or actual measurement units.
 
-## 私有测量包 / Private measurement package (development)
+## 私有测量包 / Private measurement package (0.1.12)
 
 仅限获准披露的合成材料。选同一研究内两份当前原件的同类统计，选择唯一键，核对单位并明确批准换算。在双来源报告预览中选“另建私有测量包”。复制界面给出的表头与左右绑定前缀，为每行补上测量日期、有效期首尾、标准值、读数、非负容差。日期用 YYYY-MM-DD，首尾含当日，后三项用该侧原始单位的十进制数。CSV 限 ASCII 4096 字节，无引号。缺行或绑定错时请找回对应版本的依据。过期和超差保留为警告，不自动校正。核对预览再批准下载。
 

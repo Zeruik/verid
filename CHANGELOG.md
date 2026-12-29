@@ -1,6 +1,6 @@
 # Verid · Changes / 版本记录
 
-## 0.1.12 · Candidate / 候选
+## 0.1.12 · Private measurement packages / 私有测量包
 
 [Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results. Review each version, size, digest, calculation and key before authorizing local download. No extra local paths are attached. Embedded paths remain recoverable. This unencrypted file is linkable. Verify offline with a separately trusted full-package digest. Withdrawal cannot recall a download. Calibration warnings do not alter observations or establish validity.
 

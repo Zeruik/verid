@@ -236,16 +236,16 @@
     "Review the calculation"
   ],
   "process": [
-    "本版只对合成表格执行固定的双组均值差分析。每次都需要授权。受限子进程不运行附件代码，无法建立隔离时会停止。",
-    "This version runs a fixed two-group comparison on synthetic tables only. Each run needs approval. The restricted process never executes attachments. If isolation fails, the run stops."
+    "对合成表格复算双组均值差，或按唯一键核对两份来源的均值和方差。换算前核对单位。校准过期或超差会显示警告，原始观测保持不变。",
+    "Recompute a two-group difference or compare means and variances across synthetic tables by unique key. Confirm units before conversion. Expired or out-of-tolerance calibration triggers warnings without changing observations."
   ],
   "archive_head": [
     "审慎分享证据包",
     "Inspect the evidence bundle"
   ],
   "archive": [
-    "导出的 ZIP 包含原件、批注和历史版本。分享前检查许可和敏感信息。数值相符无法证明实验真实、设计合理或存在因果关系。",
-    "The ZIP includes originals, notes and previous versions. Check permissions and sensitive content before sharing. Matching numbers cannot establish authenticity, study quality or causality."
+    "研究 ZIP 含原件、批注和历史。私有测量 JSON 未加密，含两份完整原件、未选列和元数据。核对范围后再授权下载。摘要可关联，撤销不能召回副本。复算无法证明当前权限或科学真实性。",
+    "Study ZIPs include originals, notes and history. Unencrypted measurement JSON embeds both originals, unused columns and metadata. Review scope before approving download. Digests are linkable. Copies cannot be recalled. Replay cannot prove current permission or scientific validity."
   ],
   "back": [
     "Verid · 返回页首",

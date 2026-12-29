@@ -2,9 +2,13 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.12 · candidate
+# Verid 0.1.12
 
-[Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results. Review each version, size, digest, calculation and key before authorizing local download. No extra local paths are attached. Embedded paths remain recoverable. This unencrypted file is linkable. Verify offline with a separately trusted full-package digest. Withdrawal cannot recall a download. Calibration warnings do not alter observations or establish validity.
+[Private measurement packages](docs/COLUMN.md) include two complete synthetic originals, unused cells and metadata, calibration CSV and derived results.
+
+**Before downloading** review both full originals, including unused columns and metadata. Confirm the scope, then approve the local download. The unencrypted JSON preserves embedded paths. Its hashes and exact results can link studies. Offline replay cannot establish current permission, calibration authenticity or scientific validity. Withdrawing a claim cannot recall a download.
+
+**Before upgrading** keep a separate pre-upgrade backup. Program rollback leaves research data in place. Version 0.1.11 cannot read new 0.1.12 study archives or measurement packages. Keep the newer reader and originals.
 
 [Check two sources by key](docs/COLUMN.md) from the evidence graph. Equal averages can conceal swapped measurements. Inspect both pinned claims and review physical units before approving conversion. Variance uses the squared scale. Preview and approve a local JSON report only for two current, active claims. Recipients need a separate digest, permission for both synthetic originals and explicit approval for replay. Exact values and row positions are linkable. Replay cannot establish identity, scientific validity or current permissions. Withdrawal cannot recall copies.
 
@@ -26,7 +30,7 @@
 
 [Verification receipts](docs/DIAGNOSTICS.md) · Run `python -I -B launch.py verify study.zip --receipt`. Open the resulting JSON in Event history to inspect timings and failures locally. Add `--replay` only to approve isolated replay. The viewer never runs attachments. A receipt is unsigned.
 
-[Download v0.1.11](https://github.com/Zeruik/verid/releases/tag/v0.1.11) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
+[Download v0.1.12](https://github.com/Zeruik/verid/releases/tag/v0.1.12) · [Windows setup](docs/WINDOWS.md) · [Linux installation](docs/LINUX.md)
 
 A local workbench for tracing a research claim to its source, input table, code, environment and computed output. Each approved run has an ID, exact fractions and hashes. Revisions preserve original files and previous judgments. **A numerical match cannot establish the authenticity of a study.**
 
@@ -74,11 +78,11 @@ Only restore a trusted local backup. Existing databases are never replaced. Back
 
 ## Downloads and launchers
 
-[Version 0.1.11](https://github.com/Zeruik/verid/releases/tag/v0.1.11) includes a synthetic `verid-0.1.11-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
+[Version 0.1.12](https://github.com/Zeruik/verid/releases/tag/v0.1.12) includes a synthetic `verid-0.1.12-study.zip` for the verification commands above and `benchmark.json` with fixed-case results. Substitute the downloaded archive name for `study.zip`. Compare each download's SHA-256 with the corresponding entry in `SHA256SUMS` obtained from a trusted source. A checksum alone cannot authenticate the publisher.
 
-- `verid-0.1.11-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
-- `Verid-0.1.11-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
-- Extract `verid-0.1.11-linux.tar.gz`. Inside `verid-0.1.11` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
+- `verid-0.1.12-portable.zip` requires 64-bit CPython. Use the `launch.py` commands above.
+- `Verid-0.1.12-windows-x64.zip` includes Python. The portable workspace lives in the `data` subfolder next to the executable. Back it up before replacing the folder.
+- Extract `verid-0.1.12-linux.tar.gz`. Inside `verid-0.1.12` run `python3 -I -B packaging/linux/install.py verify`, then install as described above. Start with `python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/verid/install.py" serve` and open the printed link on that machine. See [Linux lifecycle and storage](docs/LINUX.md).
 
 ## Revision comparison and incremental checks
 
