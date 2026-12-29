@@ -20,7 +20,7 @@ from .standards import crate, original, prov
 
 FORMAT = "verid-evidence/1"
 # Previously checked writers for this format. A version match never skips reconstruction.
-PRIOR_WRITERS = tuple(f"0.1.{patch}" for patch in range(14))
+PRIOR_WRITERS = tuple(f"0.1.{patch}" for patch in range(15))
 NOTICE = """Verid · TechABJ · zeruik@qq.com
 This package records a local review. It does not grant rights to third-party works.
 For each original see evidence.json, including origin, license label and source.

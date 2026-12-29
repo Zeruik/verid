@@ -50,3 +50,9 @@ The Windows probe exercises form buttons and process exits after writing the pen
 ```powershell
 py -3.12 -B -X utf8 tools/test_windows_install.py --release dist
 ```
+
+## CLI paths · 开发分支
+
+The 0.1.14 launcher interprets relative arguments from its installed application folder. Use absolute paths on that release, including after rollback. In the development build, explicit CLI commands resolve relative arguments from the calling directory. Installer checks and the graphical launcher still use their application directory. Keep archives and workspace data outside the program folder.
+
+0.1.14 启动器从安装目录解释相对参数。使用该版本或回退到它时，请提供绝对路径。开发版的显式命令行以调用目录解释相对参数。安装器内部检查和图形启动仍使用程序目录。研究档案与工作区应放在程序目录之外。

@@ -240,22 +240,25 @@ namespace VeridDesktop
             return b.ToString();
         }
 
-        internal static ProcessStartInfo Start(string app, string[] args, bool pipe)
+        internal static ProcessStartInfo Start(string app, string[] args, bool pipe, bool cli=false)
         {
             var all=new List<string>{"-I","-B","-X","utf8",Safe(app,"launch.py")};
             all.AddRange(args);
             var p=new ProcessStartInfo(Safe(app,"runtime/python.exe"),String.Join(" ",all.Select(Quote)))
             {
-                WorkingDirectory=app,UseShellExecute=false,CreateNoWindow=true,
+                // Only explicit CLI commands interpret relative paths from the caller.
+                // Runtime and entry point stay absolute, with isolated Python (-I).
+                WorkingDirectory=cli ? Environment.CurrentDirectory : app,
+                UseShellExecute=false,CreateNoWindow=true,
                 RedirectStandardOutput=pipe,RedirectStandardError=pipe,RedirectStandardInput=pipe
             };
             if(pipe){p.StandardOutputEncoding=Utf8;p.StandardErrorEncoding=Utf8;}
             return p;
         }
 
-        internal static int Invoke(string app, string[] args, out string output)
+        internal static int Invoke(string app, string[] args, out string output, bool cli=false)
         {
-            using(var process=Process.Start(Start(app,args,true)))
+            using(var process=Process.Start(Start(app,args,true,cli)))
             {
                 process.StandardInput.Close();
                 var stdout=process.StandardOutput.ReadToEndAsync();

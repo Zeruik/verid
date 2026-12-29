@@ -84,7 +84,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--release", default="dist", type=Path)
     p.add_argument("--previous", type=Path)
-    pins = {"0.1.13": "c07bb9e00a0e29930d15fd17fdaaab49460415c75d4ab63ebdf3e7f1a11ece4c",
+    pins = {"0.1.14": "1ed08d6cfe7df83f3288bdabafbf9107562ee661863121d45f722fe40616be4b",
+            "0.1.13": "c07bb9e00a0e29930d15fd17fdaaab49460415c75d4ab63ebdf3e7f1a11ece4c",
             "0.1.12": "9687111358e0073961a282d4f0d3e1545f89f2c5fb0e4dfa69c4b538d0d0cc47",
             "0.1.11": "ed58e6e872beb044110c5c57301e66b5a1a83722840102169884934a004d3431",
             "0.1.10": "569c2b64ef41c943f66967ce2e091d16b6ee310ef8172a9260f0aea9aced7a46",
@@ -168,7 +169,7 @@ def main():
     call(setup, "--install", app, moved)
     assert call(exe, "--version") == "Verid " + VERSION
     # Check the old writer's actual export through the newly installed reader.
-    previous_archive = json.loads(call(exe, "verify", backup, "--replay", "--receipt"))
+    previous_archive = json.loads(call(exe, "verify", backup.relative_to(ROOT), "--replay", "--receipt"))
     assert previous_archive["report_rebuilt"] and previous_archive["replayed"] == 1
     assert previous_archive["archive_sha256"] == digest(backup.read_bytes())
     after = json.loads((app/"verid-install.json").read_bytes())

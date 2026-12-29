@@ -117,7 +117,7 @@ namespace VeridDesktop
                 { argv.Add("--data-dir");argv.Add(data); }
                 if(args[0]=="serve")
                 {
-                    using(var p=new Process {StartInfo=Common.Start(app,argv.ToArray(),true)})
+                    using(var p=new Process {StartInfo=Common.Start(app,argv.ToArray(),true,cli:true)})
                     {
                         p.OutputDataReceived+=(s,e)=>{if(e.Data!=null){Console.WriteLine(e.Data);Console.Out.Flush();}};
                         p.ErrorDataReceived+=(s,e)=>{if(e.Data!=null)Console.Error.WriteLine(e.Data);};
@@ -138,7 +138,7 @@ namespace VeridDesktop
                     }
                 }
                 string output;
-                int exit=Common.Invoke(app,argv.ToArray(),out output);
+                int exit=Common.Invoke(app,argv.ToArray(),out output,cli:true);
                 if(exit==0)Console.Write(output);else Console.Error.Write(output);
                 return exit;
             }

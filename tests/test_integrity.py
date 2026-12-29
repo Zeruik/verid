@@ -289,6 +289,15 @@ class Integrity(unittest.TestCase):
         prior = _payload(state, self.events, objects.__getitem__, producer=previous)
         self.assertTrue(verify_bundle(pack(prior))["report_rebuilt"])
 
+    def test_014_study_survives_reader_upgrade(self):
+        from verid.bundle import _payload
+        objects = {sha(value): value for value in self.parts.values()}
+        state = json.loads(self.parts["evidence.json"])
+        archive = pack(_payload(state, self.events, objects.__getitem__, producer="0.1.14"))
+        # Exercise the explicit compatibility list even before the project version changes.
+        with patch("verid.bundle.__version__", "0.1.15"):
+            self.assertTrue(verify_bundle(archive)["report_rebuilt"])
+
     def test_archived_producer_is_bounded_and_rebuilt(self):
         from verid.bundle import _payload, Receipt
         objects = {sha(value): value for value in self.parts.values()}
