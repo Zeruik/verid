@@ -91,6 +91,42 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('studies');await click('.study-picker [data-id="'+id+'"]');
     await until(()=>expression('!document.querySelector("dialog[open]")'),'study switched');
   };
+  if(process.env.VERID_IMPACT==='1'){
+    await record('8/3');await toggle('withdraw for review');
+    await act('studies');await type('[name=name]','B synthetic');await confirm();
+    await until(async()=>/B synthetic/.test(await text('h1')),'second study ready');
+    await tab('files');await upload(source);await record('8/3');await switchTo(1);
+    const replace=async rawText=>{
+      await tab('files');const p=join(other,'draw.csv');await writeFile(p,rawText);
+      await upload(p);await until(()=>expression('!document.querySelector("dialog[open]")'),'import done');
+      await inspect(3);
+    };
+    const compare=async assume=>{
+      await act('impact');if(assume)await click('[name=assume]');
+      await click('[name=consent]');await confirm();await find('#impact-result');
+      return text('#impact-result');
+    };
+    const args=['impact','--data-dir',data,'--study','1','--stat','3','--current'];
+    await replace('site,length,notes\nC,22,omit-C\nB,20,omit-B\nA,18,omit-A\n');
+    const first=await readFile(db);
+    await act('impact');await click('[name=consent]');await close();
+    assert.match(await compare(false),/未授权假设/);await close();
+    assert.match(await compare(true),/Δ = 0[\s\S]*2, 4/);await close();
+    assert.equal(command(...args,'8','--approve','--assume-unit').delta,'0');
+    assert.deepEqual(await readFile(db),first);
+    await replace(raw.replace('22','24'));
+    const frozen=await readFile(db);
+    await restart(true);await inspect(3);
+    assert.match(await compare(true),/已撤销[\s\S]*56\/9[\s\S]*32\/9[\s\S]*\(1\) · 4/);
+    await screenshot('source-impact');await close();
+    const r=command(...args,'9','--approve','--assume-unit');
+    assert.deepEqual([r.withdrawn,r.original.value,r.trial.value,r.delta,r.changed_rows],[true,'8/3','56/9','32/9',[4]]);
+    assert.throws(()=>command(...args,'6','--approve','--assume-unit'),e=>e.status!==0&&/revision_changed/.test(String(e.stdout)+String(e.stderr)));
+    await switchTo(5);await inspect(7);await find('#recorded-stat .match');
+    assert.equal(await expression('!!document.querySelector("[data-action=impact]")'),false);
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS shared input, withdrawn claim, unchanged variance, changed variance, scoped read-only CLI and UI');return;
+  }
   await act('studies');await type('[name=name]','B synthetic');await confirm();
   await until(async()=>/B synthetic/.test(await text('h1')),'second study ready');
   await switchTo(1);

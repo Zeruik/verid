@@ -37,6 +37,41 @@ class Statistics(unittest.TestCase):
         result = self.act("column", **args)
         return self.act("save-stat", **args, digest=result["digest"])["outcome"]["stat"]
 
+    def test_impact(self):
+        z = self.save(claimed="8/3")
+        self.act("toggle-stat", stat=z, enabled=False, reason="withdraw")
+        f = self.add(b"site,length\nC,22\nB,20\nA,18\n")
+        before = self.path.read_bytes()
+        with self.assertRaises(Problem):
+            self.act("impact", stat=z, current=f)
+        r = self.act("impact", stat=z, current=f, consent=True)
+        self.assertTrue(r["withdrawn"])
+        self.assertEqual((r["delta"], r["changed_rows"]), ("0", [2, 4]))
+        self.assertEqual(before, self.path.read_bytes())
+        g = self.add(self.raw.replace(b"22", b"24"))
+        with self.assertRaises(Problem):
+            self.act("impact", stat=z, current=f, consent=True)
+        r = self.act("impact", stat=z, current=g, consent=True)
+        self.assertEqual((r["trial"]["value"], r["trial"]["verdict"], r["delta"]), ("56/9", "conflict", "32/9"))
+        self.assertEqual(r["changed_rows"], [4])
+        self.assertNotIn("length", json.dumps(r))
+        self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
+
+    def test_impact_boundaries(self):
+        z = self.save(recipe=SAMPLE)
+        for code, unit, raw in [
+            ("unit", "m", self.raw+b"D,20\n"), ("missing", "cm", b"site,length\nA,18\n"),
+            ("header", "cm", self.raw.replace(b"length", b"width")),
+            ("number", "cm", self.raw.replace(b"22", b"NA")),
+            ("unknown", "unknown", self.raw+b"D,24\n"),
+        ]:
+            f = self.act("import", files=[upload("length.csv", raw, unit=unit)])["outcome"]["files"][0]
+            r = self.act("impact", stat=z, current=f, consent=True, assume_unit=code != "unknown")
+            self.assertEqual(r["blocked"], code)
+            self.assertIsNone(r["trial"])
+        r = self.act("impact", stat=z, current=f, consent=True, assume_unit=True)
+        self.assertEqual((r["extra_positions"], r["trial"]["divisor"], r["trial"]["value"]), (1, 3, "20/3"))
+
     def test_history_and_replay(self):
         a = self.save()
         b = self.save(claimed="8/3")
@@ -188,6 +223,13 @@ class Statistics(unittest.TestCase):
         self.assertNotRegex(check["raw"], r"sentinel|memo|length|omitted|xlsx")
         self.assertEqual(json.loads(check["raw"])["claim"]["status"], "match")
         self.assertEqual(self.act("raw", file=fid), raw)
+        with patch.object(fixtures, "_HEADERS", ("id", "memo", "length", "other")), \
+                patch.object(fixtures, "_ROWS", rows+[("12", "sentinel", "9", "omitted")]):
+            revised = fixtures._workbook()
+        new = self.act("import", files=[upload("synthetic.xlsx", revised, unit="cm")])["outcome"]["files"][0]
+        diff = self.act("impact", stat=sid, current=new, consent=True)
+        self.assertEqual((diff["changed_rows"], diff["extra_positions"], diff["delta"]), ([], 1, "25/12"))
+        self.assertNotRegex(json.dumps(diff), r"sentinel|memo|length|omitted|xlsx")
 
     def test_consent_atomicity_and_dependency(self):
         preview = self.act("column", **self.args)

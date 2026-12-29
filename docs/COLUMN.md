@@ -99,3 +99,20 @@ The canonical JSON profile verid-column-mean/1 links the complete ordered projec
 Changing the column, unit or stated value clears consent, including during a pending preview. Review again before saving. Uncheck approval or cancel to leave without a download.
 
 更改列、单位或声明值会撤销预览授权，已发出的预览响应也会失效。请重新核对，取消勾选保存许可或关闭预览即可放弃下载。
+
+## 换版影响试算 / Source change impact (development)
+
+在同一研究里记录合成 CSV 或 XLSX 的统计声明，再导入同名新版本。在证据图选中原 Z 节点，点击「换版影响试算」。核对当前 F 编号，按次授权。即使已撤销，原声明仍可核对。结果不会恢复声明、改绑来源或创建下载。以下编号仅为示例。
+
+Record a synthetic CSV or XLSX statistic, then import a replacement under the same name in that study. Select the original Z node in the graph and choose **Source change impact**. Check the active F number before approving. Withdrawn records stay withdrawn. No rebinding, writes or downloads. Example IDs only:
+
+```
+python -I -B launch.py impact --data-dir DATA --study 1 --stat 3 --current 9 --approve
+```
+
+新文件单位未知时默认阻止试算。仅在有依据时勾选沿用原单位或加 `--assume-unit`。单位冲突、表头改变、缺行列或无效数字不自动修复。全库完整性检查通过后，重读本研究两份原件，要求解析器摘要及表格摘要分别匹配留档。只比较同位置同名唯一列，最多 256 个数据行。新增位置参与试算。变化按行号列出，无法判断样本身份，换序也可能改变行值。例：18、20、22 换序总体方差仍为 8/3；将 22 改为 24 则为 56/9，差 32/9。
+
+Unknown units block calculation unless explicitly assumed with the checkbox or `--assume-unit`. Conflicting units, renamed columns, missing positions and invalid numbers block trials. After a ledger integrity check, both originals must reproduce their recorded parser and table digests. The same unique header at the same index is required. All rows including additions count, up to 256. Changed numeric positions cannot establish sample identity. Reordering 18, 20, 22 preserves population variance 8/3. Replacing 22 with 24 gives 56/9, a difference of 32/9.
+
+`verid-source-impact/1` 输出请先检查 `blocked`，受阻时 `trial` 为空。输出有精确值、编号和位置，可关联，不保证匿名或科学真实性。
+Check `blocked` before using the CLI result. A blocked comparison returns a null trial. Exact values, IDs and positions can be linkable. Keep results private. Arithmetic agreement cannot establish scientific validity.

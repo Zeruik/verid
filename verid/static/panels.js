@@ -111,6 +111,7 @@ function statDetail(stat,nodes,traceButton){
     <details><summary>${t('记录的原始行与列值','Recorded rows and values')}</summary>
       <pre>${h(p.values.map((v,i)=>(i+p.scope.first_row)+' · '+v).join('\n'))}</pre></details>
     <p class="muted">${t('重读锁定版本的本地原件。复算不证明来源、单位或结论真实。','Reread the pinned local original. Recalculation cannot prove provenance, units or conclusions.')}</p>
+    ${current.id!==f.id?btn('impact',t('换版影响试算','Source change impact'),'','outline',idAttr(id)):''}
     ${btn('recheck-stat',t('核对原件并复算','Recompute from original'),'run','outline',idAttr(id))}
     ${btn('toggle-stat',stat.enabled?t('撤销声明','Withdraw'):t('恢复声明','Restore'),'undo','outline',idAttr(id)+noWrite())}
     ${unavailable||!stat.enabled?`<small>${t('仅当前有效声明可单独导出。','Only active, current statements can be downloaded separately.')}</small>`:''}

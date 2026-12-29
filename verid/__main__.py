@@ -30,6 +30,7 @@ def parser():
         ("backup", "Copy the database into a new backup file and verify it."),
         ("restore", "Restore a trusted Verid backup to a new database only."),
         ("export", "Export a study up to a chosen revision, with all its originals and notes."),
+        ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
         ("check-stat", "Recompute a synthetic column mean or variance with a separate digest."),
         ("check-mean", "Check a synthetic column claim offline with a separate digest."),
@@ -63,6 +64,11 @@ def parser():
             sub.add_argument("source", type=Path)
         if name == "restore":
             sub.add_argument("--expect-head", help="Require the independently retained event head before writing")
+        if name == "impact":
+            for key in ("study", "stat", "current"):
+                sub.add_argument("--" + key, required=True, type=int)
+            sub.add_argument("--approve", action="store_true", required=True)
+            sub.add_argument("--assume-unit", action="store_true", help="Apply the recorded unit if the new file has none")
         if name in ("compare", "export"):
             sub.add_argument("--study", type=int, required=True)
             sub.add_argument("--at-revision", type=int, required=name == "compare",
@@ -179,6 +185,10 @@ def execute(args):
             if args.expect_head is not None and args.expect_head != checked["head"]:
                 raise Problem("anchor_mismatch", 409)
             return db.backup(path)
+    if args.command == "impact":
+        from .impact import impact
+        return impact(path, dict(study=args.study, stat=args.stat, current=args.current,
+                                 consent=args.approve, assume_unit=args.assume_unit))
     if args.command == "compare":
         state = perform(path, "state", {"study": args.study}, readonly=True)
         return perform(path, "history", dict(study=args.study, revision=state["revision"],

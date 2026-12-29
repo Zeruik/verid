@@ -112,7 +112,7 @@ namespace VeridDesktop
                     return rc;
                 }
                 var argv=args.ToList();
-                if(new[]{"serve","check","backup","export","compare","restore","sample"}.Contains(args[0])
+                if(new[]{"serve","check","backup","export","compare","impact","restore","sample"}.Contains(args[0])
                     && !argv.Any(a => a=="--data-dir" || a.StartsWith("--data-dir=",StringComparison.Ordinal)))
                 { argv.Add("--data-dir");argv.Add(data); }
                 if(args[0]=="serve")
