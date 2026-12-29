@@ -1,5 +1,15 @@
 # Verid · Changes / 版本记录
 
+## 0.1.14 · Review report branches / 审阅报告分支
+
+During re-review, links are off by default. Choose a minimal link or private event snapshot, save the revised package separately, then approve the link preview. In Audit, select AB and AC for siblings, add CD for the next generation and supply independently retained link hashes. Only authorized packages are replayed. Replacing files clears permission. The viewer refuses cycles, conflicting versions and disconnected histories. Local events cannot prove issuance, completeness or current permission.
+
+重审时关系记录默认关闭。可选最小关系或私有事件快照，另存新包后再核对并批准关系文件。审查页选择 AB 和 AC 查看同父修订，添加 CD 查看下一代，另填独立保管的关系摘要。只有另行授权完整包才复算，更换文件需要重新授权。环路、版本冲突、断链会阻止拼接。本地事件不能证明签发、历史完整或当前授权。
+
+**Before upgrading** back up separately. Rollback switches programs only. Version 0.1.13 replays individual v1 measurement packages but lacks link and tree inspection and rejects new 0.1.14 study archives. Retain the newer reader and originals.
+
+**升级前**请独立备份。回退只切换程序。0.1.13 可逐份复算 v1 测量包，不支持关系和分支审阅，也无法读取 0.1.14 新研究归档。请保留新版读取器和原件。
+
 ## 0.1.13 · Review revised measurements / 测量修订重审
 
 Reconstruct an older package against the selected study history. Inspect withdrawals, source revisions, calibration dates and exact differences even when the mean stays the same. Approve changes and full contents separately, save under a new name and replay both files independently with check-lab. Retain both digests separately. Approval history and parent links are not embedded.

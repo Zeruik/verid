@@ -244,8 +244,8 @@
     "Inspect the evidence bundle"
   ],
   "archive": [
-    "对照旧包复核原件、校准和撤回记录，确认差异后另存。回退程序不会回退数据。0.1.12 可逐份重放测量包，不能读新版研究归档。研究 ZIP 含原件、批注和历史。私有测量 JSON 未加密，含两份完整原件、未选列和元数据。核对范围后再授权下载。摘要可关联，撤销不能召回副本。复算无法证明当前权限或科学真实性。",
-    "Review revisions, checks and withdrawals before saving a separate copy. Rolling back leaves data intact. 0.1.12 replays individual measurement files but rejects new study archives. Study ZIPs include originals, notes and history. Unencrypted measurement JSON embeds both originals, unused columns and metadata. Review scope before approving download. Digests are linkable. Copies cannot be recalled. Replay cannot prove current permission or scientific validity."
+    "关系记录默认关闭。按摘要查看分支，另行授权完整包才复算。索引不能证明签发。回退程序不会回退数据。0.1.13 可逐份重放测量包，不能读新版研究归档。研究 ZIP 含原件、批注和历史。私有测量 JSON 未加密，含两份完整原件、未选列和元数据。核对范围后再授权下载。摘要可关联，撤销不能召回副本。复算无法证明当前权限或科学真实性。",
+    "Links are off by default. Inspect branches by digest. Authorize full packages separately for replay. Links cannot prove issuance. Rolling back leaves data intact. 0.1.13 replays individual measurement files but rejects new study archives. Study ZIPs include originals, notes and history. Unencrypted measurement JSON embeds both originals, unused columns and metadata. Review scope before approving download. Digests are linkable. Copies cannot be recalled. Replay cannot prove current permission or scientific validity."
   ],
   "back": [
     "Verid · 返回页首",

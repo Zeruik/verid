@@ -291,7 +291,7 @@ python launch.py check-lab new.json --expect-sha256 NEW_HASH --approve --previou
 
 ## Report links · 独立关系记录
 
-Draft protocol v1. One directed edge per file. Keep these files apart from the two unmodified v1 packages. To follow multiple edges match the entire child package SHA-256 to the next parent. A fork is possible. No claim of completeness, authorship or time ordering beyond local event numbers.
+Protocol v1. One directed edge per file. Keep these files apart from the two unmodified v1 packages. To follow multiple edges match the entire child package SHA-256 to the next parent. A fork is possible. No claim of completeness, authorship or time ordering beyond local event numbers.
 
 重审另存前自愿选择关系记录，默认关闭。另存新包后单独预览、确认，取消不保存关系文件。每个文件只描述一条有向关系，按完整包摘要串联，允许分叉。不得据此断言历史完整。请另存关系文件的独立 SHA-256。
 

@@ -61,3 +61,11 @@ Keep a separate pre-upgrade backup. Switching programs does not roll back data. 
 升级前单独备份。0.1.12 能逐份复算本次实测的两份 v1 测量包，不支持联合比较，拒绝0.1.13 新研究归档。回退程序未回退数据，保留新版读取器。完整包未加密，含未选列、校准与精确结果。不要公开私有包。未签名，历史偶发原因未知。
 
 Back up before upgrading. In the Ubuntu test 0.1.12 replayed both v1 measurement packages individually but rejected the new study archive. Retain the newer reader for comparisons and new archives. Rollback switches programs only. Full packages expose both originals, including unselected columns. Unsigned. Wayland, ARM desktop and physical power loss remain untested. The earlier intermittent failure remains unexplained.
+
+### V45 · 0.1.14
+
+**Before upgrading** back up separately. Rollback switches programs only. Version 0.1.13 replays individual v1 measurement packages but lacks link and tree inspection and rejects new 0.1.14 study archives. Retain the newer reader and originals.
+
+**升级前**请独立备份。回退只切换程序。0.1.13 可逐份复算 v1 测量包，不支持关系和分支审阅，也无法读取 0.1.14 新研究归档。请保留新版读取器和原件。
+
+Unsigned. Unencrypted packages and hashes are linkable. Historical intermittent failure unexplained. Wayland, ARM desktop and physical power loss untested. 完整包未加密，摘要可关联。不公开私有包。

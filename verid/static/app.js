@@ -942,6 +942,8 @@ document.addEventListener('input',event=>{
   if(event.target.closest('form[data-op="inspect-tree"],form[data-op="inspect-link"],form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
+    const originals=event.target.form.elements.originals;
+    if(originals && !['approve','originals'].includes(event.target.name))originals.checked=false;
     $('#dialog-error').textContent='';
   }
   if(event.target.closest('form[data-op="reconcile"],form[data-op="renew"],form[data-op="scale"]')){

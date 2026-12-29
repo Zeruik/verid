@@ -42,6 +42,9 @@ finally:
       const doc=JSON.parse(await readFile(path(name)));
       await writeFile(path(name+'-min'),JSON.stringify(doc.edge));
     }
+    const back=JSON.parse(original[4]);
+    [back.parent,back.child]=[back.child,back.parent];
+    await writeFile(path('BA'),JSON.stringify(back));
     const wrong=JSON.parse(original[5]);
     wrong.edge.parent.sources[0].version=9;
     await writeFile(path('bad'),JSON.stringify(wrong));
@@ -60,12 +63,19 @@ finally:
     assert.match(await text('#tree-result'),/已复算 0 \/ 4/);await close();
     await act('open-tree');await set(['AB','CD'],[]);await send();
     await until(async()=>/缺少连接/.test(await text('#dialog-error')),'missing edge');
+    await set(['AB','BA'],[]);await send();
+    await until(async()=>/环路/.test(await text('#dialog-error')),'cycle');
     await set(['AB','bad','CD'],[]);await send();
     await until(async()=>/来源版本或摘要冲突/.test(await text('#dialog-error')),'bad version');
     await set(all,['D','C','B']);await click('[name=originals]');await send();await find('#tree-result');
     assert.match(await text('#tree-result'),/已复算 3 \/ 4/);
     assert.match(await text('#tree-result'),/父子包未齐/);await close();
-    await act('open-tree');await set(all,['C','A','D','B']);
+    await act('open-tree');await set(all,['C']);
+    await click('[name=originals]');
+    await attach(['C','A','D','B'].map(path),'[name=packages]');
+    const calls=apiCount();await send();
+    await until(async()=>/明确授权/.test(await text('#dialog-error')),'renew package consent');
+    assert.equal(apiCount(),calls);
     assert.equal(await expression('document.querySelector("[name=originals]").checked'),false);
     await click('[name=originals]');await send();await find('#tree-result');
     const body=await text('#tree-result');
