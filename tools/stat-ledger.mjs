@@ -761,23 +761,53 @@ finally:
     console.log('PASS cross-source CSV/XLSX equal variance, swapped measurements, historical reopen, no downloads');return;
   }
   if(process.env.VERID_IMPACT==='dual'){
-    const second=join(other,'repeat.csv'),body='station,span,memo\nR,9,omit-one\nS,15,omit-two\nT,12,omit-three\n';
-    await writeFile(second,body);
+    const first=join(folder,'repeat.xlsx'),second=join(other,'repeat.xlsx');
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'from pathlib import Path','import sys','from verid import fixtures',
+      'fixtures._HEADERS=("memo","site","span","other")',
+      'for i,target in enumerate(sys.argv[1:]):',
+      '    fixtures._ROWS=[("omit-"+str(i),key,str(v),"note") for key,v in [("C",18),("A",22),("B",20)]]',
+      '    Path(target).write_bytes(fixtures._workbook())'
+    ].join('\n'),first,second],{windowsHide:true});
+    const before=await readFile(first),body=await readFile(second);
     await upload(source);await record('20',false,2,0);await tab('files');await record('3',false,2,2);
-    await tab('files');await upload(second);await record('8',false,2,1);
+    await tab('files');await upload(first);await record('8',false,3,1);
     await restart(true);await inspect(3);
-    const frozen=await readFile(db);
+    let frozen=await readFile(db);
     const preview=async full=>{
       await act('lineage');await select('peer',1);await select('extra',1);
       await click('[name=source]');await click('[name=numbers]');
-      if(full){await click('[name=sourceB]');await click('[name=numbersB]');}
+      if(full){
+        await click('[name=sourceB]');await click('[name=numbersB]');
+        await click('[name=approveB]');await click('[name=consent]');
+        await type('[name=keyA]','1');await type('[name=keyB]','2');
+        assert.equal(await expression('document.querySelector("[name=approveB]").checked||document.querySelector("[name=consent]").checked'),false);
+      }
       await click('[name=approveB]');await click('[name=consent]');await confirm();await find('#lineage-json');
       const doc=JSON.parse(await text('#lineage-json'));
+      assert.match(await text('#dual-keys'),full?/唯一键集合相同/:/关系未知/);
       assert.equal(doc.A.length,8);assert.equal(doc.B.length,5);
       assert.doesNotMatch(JSON.stringify(doc),/draw\.csv|repeat\.csv|omit-|site|station|memo/);
       if(!full)assert.doesNotMatch(JSON.stringify(doc.B),/sha256|verdict|divisor|#exact/);
     };
     await preview(false);await close();assert.deepEqual(await readdir(downloads),[]);
+    assert.deepEqual(await readFile(db),frozen);
+    await preview(true);await click('[name=consent]');
+    // Change only a note through the ordinary import service on this disposable study.
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'import sys','from pathlib import Path','from tests.test_service import upload','from verid.service import perform',
+      'db,src=map(Path,sys.argv[1:])',
+      'rev=perform(db,"state",dict(study=1),readonly=True)["revision"]',
+      'perform(db,"import",dict(study=1,revision=rev,files=[upload(src.name,src.read_bytes(),unit="cm")]))'
+    ].join('\n'),db,second],{windowsHide:true,timeout:30000});
+    frozen=await readFile(db);await confirm();await until(async()=>Boolean(await text('#dialog-error')),'XLSX revision blocked');
+    assert.match(await text('#dialog-error'),/已取消本次授权/);
+    assert.equal(await text('#lineage-json'),'');assert.deepEqual(await readdir(downloads),[]);
+    assert.deepEqual(await readFile(db),frozen);await close();
+    await restart();await tab('files');await click('.pick-file[data-id="7"]');await find('#preview table');
+    assert.match(await text('.detail .eyebrow'),/^F7 · XLSX · V2$/i);
+    await record('8',false,3,1,0);
+    await restart(true);await inspect(3);frozen=await readFile(db);
     await preview(true);const hash=await text('#lineage-digest');
     await click('[name=consent]');await confirm();await completedDownload('verid-two-tables.json');
     const path=join(downloads,'verid-two-tables.json');
@@ -786,10 +816,10 @@ finally:
     for(const [i,file] of [[1,source],[2,second]]){
       await act('open-lineage');await attach([path],'[name=manifest]');await type('[name=digest]',hash);
       await click('[name=approve]');await confirm();await find('#dual-review');
-      assert.match(await text('#dual-review'),/20 → 20[\s\S]*3 → 8\/3[\s\S]*8 → 9/);
+      assert.match(await text('#dual-review'),/20 → 20[\s\S]*3 → 8\/3[\s\S]*8 → 4/);
       await select('slot',i);
       if(i===2){
-        await attach([source],'[name=original]');await click('[name=approve]');await confirm();
+        await attach([first],'[name=original]');await click('[name=approve]');await confirm();
         await until(async()=>Boolean(await text('#dialog-error')),'reject swapped originals');
         assert.match(await text('#dialog-error'),/不匹配/);
       }
@@ -797,8 +827,8 @@ finally:
       assert.match(await text('#lineage-state'),i===1?/A · 两项/:/B · 一项/);await close();
     }
     assert.deepEqual(await readFile(db),frozen);assert.equal(await readFile(source,'utf8'),raw);
-    assert.equal(await readFile(second,'utf8'),body);
-    console.log('PASS A mean 20, population 8/3, B sample 9, separate approval, swapped original refused',hash);return;
+    assert.deepEqual(await readFile(first),before);assert.deepEqual(await readFile(second),body);
+    console.log('PASS CSV mean 20, population 8/3, XLSX sample 4, keys, renewed approval, stale original refused',hash);return;
   }
   if(process.env.VERID_IMPACT==='lineage-switch'){
     await upload(source);await record('20',false,2,0);

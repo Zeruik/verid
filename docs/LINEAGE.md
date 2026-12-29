@@ -115,3 +115,13 @@ R,9,omit-one
 S,15,omit-two
 T,12,omit-three
 ```
+
+### CSV + XLSX · Local key check / 本机键集合检查
+
+Keep the CSV above. For B, make an ordinary synthetic XLSX with one sheet, columns memo, site, span, other. Put (C,18), (A,22), (B,20) in columns 2–3. Use cm. Record sample variance 8. In the A graph select the two original claims and B. Enter key columns 1 and 2. Review source and numeric disclosures separately for each group. Changing keys clears both approvals. After a workbook revision reselect its current version and record the new claim.
+
+A 仍使用上面的 CSV。B 为单工作表 XLSX，列依次为 memo、site、span、other。第 2、3 列填 (C,18)、(A,22)、(B,20)，单位 cm，声明样本方差 8。在 A 证据图选同列两项及 B，键列分别填 1、2。逐组选择摘要和数值披露，改键后重新批准。若 B 换版，重选当前版本并记录新声明。
+
+The optional check requires matching unique headers, nonempty unambiguous unique keys, identical sets and non-measurement columns. Both blank leaves the relationship unknown. The key columns, key values and check result stay out of the download. Matching sets say nothing about identity or even value agreement by key. A has mean 20 and population variance 8/3. B has sample variance 4. All three sites have different readings across these two tables. Use the separate row comparison for a paired review.
+
+两列键须同名且表头唯一，不得选测量列。空键、重键、易混拼写或集合不一致会阻止本次检查。两列均不填时关系未知。下载不含键列号、键值或检查结果。A 均值 20、总体方差 8/3，B 样本方差 4。两表读数集合相同，但按键逐项对照三处都不同。需核对逐行差异时另用跨来源核对。该自有封装不适用于 0.1.17，未验证通用 RDF 互操作。

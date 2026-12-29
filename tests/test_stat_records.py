@@ -128,6 +128,43 @@ class Statistics(unittest.TestCase):
             inspect(**args, inputs=original(self.raw), approve_original=True)
         self.assertFalse(blank.exists())
 
+    def test_dual_lineage_mixed_keys(self):
+        from verid import fixtures
+        from verid.column import MEAN
+        pair = [self.save(recipe=MEAN, claimed="20"), self.save()]
+        def book(keys, *, unit="cm", values=("18","22","20"), header="site"):
+            rows = [("omit", k, v, "note") for k,v in zip(keys, values)]
+            with patch.object(fixtures, "_HEADERS", ("memo", header, "span", "other")), patch.object(fixtures, "_ROWS", rows):
+                raw = fixtures._workbook()
+            fid = self.act("import", files=[upload("repeat.xlsx", raw, unit=unit)])["outcome"]["files"][0]
+            return self.save(file=fid, column=3, recipe=SAMPLE, unit=unit, claimed="8")
+
+        def preview(stat, keys):
+            return self.act("lineage", stats=pair+[stat], fields=[], fields_b=[],
+                            key_columns=keys, consent=True, approve_b=True)
+
+        stat = book(["C","A","B"])
+        doc = preview(stat, [1,2])
+        self.assertEqual(doc["key_check"], "equal_set")
+        self.assertNotRegex(doc["raw"], "key_check|equal_set|site|omit|memo|sha256|verdict")
+        self.assertEqual(preview(stat, None)["key_check"], "unknown")
+        for invalid in ([2,2], [1,3], [1,9], [True,2], [1]):
+            with self.assertRaisesRegex(Problem, "lineage_key"):
+                preview(stat, invalid)
+        for keys, reason in [(["C","C","B"], "duplicate"), (["C","","B"], "empty"),
+                             (["C","a","B"], "ambiguous"), (["C","D","B"], "set")]:
+            bad = book(keys)
+            with self.assertRaisesRegex(Problem, "lineage_key_"+reason):
+                preview(bad, [1,2])
+        bad = book(["C","A","B"], header="other_site")
+        with self.assertRaisesRegex(Problem, "lineage_key"):
+            preview(bad, [1,2])
+        bad = book(["C","A","B"], unit="mm", header="site")
+        with self.assertRaisesRegex(Problem, "lineage_unit"):
+            preview(bad, [1,2])
+        with self.assertRaisesRegex(Problem, "column_number"):
+            book(["C","A","B"], values=("18","","20"))
+
     def test_dual_lineage_scope_and_replay(self):
         import base64
         from verid.column import MEAN

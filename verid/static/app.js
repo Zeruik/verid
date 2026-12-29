@@ -321,6 +321,9 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
       ${others.length?`<label>${t('可选 B · 同单位另一原件的一项声明，不配对样本','Optional B · one claim on another original with the same unit. No sample pairing.')}
       <select name="extra"><option value="">—</option>${others.map(x=>`<option value="${x.id}">Z${x.id} · F${x.file} · ${h(x.packet.result.recipe)} · C${x.packet.projection.scope.column} · ${h(x.packet.projection.scope.unit)} · ${h(x.packet.claim.stated)}</option>`).join('')}</select></label>
       <fieldset hidden id="extra-scope"><legend>B</legend>
+      <p>${t('可选 · 填两表样本键列号，仅本机核对同名列的唯一键集合。不填则关系未知。不会按行号或数值推断身份。','Optional local check of unique key sets with matching headers. Leave both blank for unknown. Rows and values never establish identity.')}</p>
+      <label>A · ${t('键列号','Key column')}<input name="keyA" type="number" min="1" max="1024"></label>
+      <label>B · ${t('键列号','Key column')}<input name="keyB" type="number" min="1" max="1024"></label>
       <label class="agree"><input type="checkbox" name="sourceB">${t('附 B 原件摘要、版本和列号','Include B digest, version and column')}</label>
       <label class="agree"><input type="checkbox" name="numbersB">${t('附 B 精确值、行数、单位、分母、声明及判定','Include B values, count, unit, divisor, claim and verdict')}</label>
       <label class="agree"><input type="checkbox" name="approveB">${t('另行批准读取并复算 B','Separately approve reading and replaying B')}</label></fieldset>`:''}
@@ -333,6 +336,7 @@ ${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit
       if(e.target.name==='extra'){
         $('#extra-scope').hidden=!e.target.value;
         form.elements.approveB.required=!!e.target.value;
+        form.elements.keyA.value=form.elements.keyB.value='';
         form.elements.sourceB.checked=form.elements.numbersB.checked=false;
       }
       if(!['consent','approveB'].includes(e.target.name)&&form.elements.approveB)form.elements.approveB.checked=false;
@@ -1667,6 +1671,7 @@ async function submit(form){
       if(!saving&&data.extra){
         request.stats.push(Number(data.extra));
         request.approve_b=data.approveB==='on';
+        if(data.keyA||data.keyB)request.key_columns=[Number(data.keyA),Number(data.keyB)];
         request.fields_b=['source','numbers'].filter(k=>data[k+'B']==='on');
       }
       const dual=request.stats.length===3;
@@ -1678,6 +1683,7 @@ async function submit(form){
         approvedPreviews.delete(form);close();return;
       }
       show(t('本地另存前核对','Review before saving locally'),`
+        ${dual?`<p id="dual-keys">${r.key_check==='equal_set'?t('本机核对通过，唯一键集合相同。不能证明样本身份。','Unique key sets match locally. Sample identity remains unproven.'):t('未核对样本键，关系未知。','Sample keys not checked. Relationship unknown.')} ${t('清单不含键或核对结果。0.1.17 无法打开此自有格式。','Keys and key checks are excluded. Verid 0.1.17 cannot read this custom format.')}</p>`:''}
         <p>Z${request.stats.join(' + Z')} · ${dual?'Verid JSON · A (2) + B (1)':'JSON-LD / PROV-O'} · ${t('Verid 受限映射，未认证','restricted Verid profile, uncertified')}</p>
         <p>${t('不含原件、行值、路径或审批历史。明文可关联，无法召回。不能独立复算或证明身份、真实性及当前授权。','No originals, row values, paths or approval history. Plaintext, linkable and not recallable. No independent replay, identity, truth or current permission proof.')}</p>
         <p>${t('另行可信传递清单 SHA-256','Keep manifest SHA-256 on a separate trusted channel')}</p>

@@ -152,7 +152,11 @@ def lineage(db, state, data):
         if left["unit"] != right["unit"] or left["unit"] == "unknown":
             raise Problem("lineage_unit", 409)
         groups.append(records[2:])
-    graphs, tokens = [], []
+    keys = data.get("key_columns")
+    if keys is not None and (not dual or type(keys) is not list or len(keys) != 2
+                             or any(type(k) is not int or k < 1 for k in keys)):
+        raise Problem("lineage_key")
+    graphs, tokens, key_tables = [], [], []
     for slot, group in enumerate(groups):
         fields = data.get("fields_b" if slot else "fields")
         if (type(fields) is not list or any(f not in ("source", "numbers") for f in fields)
@@ -170,7 +174,23 @@ def lineage(db, state, data):
         for r in group:
             validate_packet(file, r)
             check_table(r, table)
+        if keys is not None:
+            k = keys[slot] - 1
+            if (keys[slot] == group[0]["packet"]["projection"]["scope"]["column"]
+                    or any(k >= len(row) for row in table) or not table[0][k].strip()
+                    or table[0].count(table[0][k]) != 1):
+                raise Problem("lineage_key")
+            key_tables.append([[row[k]] for row in table])
         graphs.append(_lineage_graph(group, fields, token))
+    if key_tables:
+        from .impact import _pair
+        pairing = _pair(*key_tables, key=1, index=-1)
+        if pairing["reason"] == "key_header":
+            raise Problem("lineage_key")
+        if pairing["reason"]:
+            raise Problem("lineage_key_" + pairing["reason"])
+        if pairing["added"] or pairing["removed"] or not pairing["pairs"]:
+            raise Problem("lineage_key_set")
     doc = dict(format="verid-two-tables/1", A=graphs[0], B=graphs[1]) if dual else graphs[0]
     raw = canonical(doc)
     digest = sha(raw)
@@ -179,6 +199,7 @@ def lineage(db, state, data):
     response = dict(token=tokens[0], raw=raw.decode("ascii"), digest=digest)
     if dual:
         response["token_b"] = tokens[1]
+        response["key_check"] = "equal_set" if key_tables else "unknown"
     return response
 
 
