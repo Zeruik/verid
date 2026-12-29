@@ -153,7 +153,8 @@ def main():
     print(call(old_setup, "--install", app, data), flush=True)
     assert call(exe, "--version") == "Verid " + previous
     assert json.loads(call(exe, "sample", backup, "--approve"))["conflicts"] == 3
-    assert json.loads(call(exe, "verify", backup, "--replay"))["replayed"] == 1
+    replay_options = ("--receipt",) if tuple(map(int, previous.split("."))) >= (0, 1, 2) else ()
+    assert json.loads(call(exe, "verify", backup, "--replay", *replay_options))["replayed"] == 1
     first = serve(exe, data)
     head = json.loads(call(exe, "check"))["head"]
     assert first["audit"][-1]["digest"] == head
@@ -164,7 +165,7 @@ def main():
     call(setup, "--install", app, moved)
     assert call(exe, "--version") == "Verid " + VERSION
     # Check the old writer's actual export through the newly installed reader.
-    previous_archive = json.loads(call(exe, "verify", backup, "--replay"))
+    previous_archive = json.loads(call(exe, "verify", backup, "--replay", "--receipt"))
     assert previous_archive["report_rebuilt"] and previous_archive["replayed"] == 1
     assert previous_archive["archive_sha256"] == digest(backup.read_bytes())
     after = json.loads((app/"verid-install.json").read_bytes())
@@ -182,8 +183,10 @@ def main():
     assert checked["receipt"]["status"] == "ok" and checked["replayed"] == 1
     print("PASS installed receipt, rejected identity on stderr, strict replay after migration", flush=True)
     print(f"PASS {previous} to {VERSION}, copy migration, saved audit digest and read-only restart", flush=True)
-    for expected in (previous, VERSION):
+    for expected, manifest in ((previous, before), (VERSION, after)):
         call(setup, "--rollback", app)
+        live = json.loads((app/"verid-install.json").read_bytes())
+        assert live["Current"]["Folder"] == manifest["Current"]["Folder"]
         assert call(exe, "--version") == "Verid " + expected
         assert json.loads(call(exe, "check"))["head"] == head
     print("PASS rollback and forward activation", flush=True)

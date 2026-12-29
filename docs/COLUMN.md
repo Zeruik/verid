@@ -216,3 +216,27 @@ python -I -B launch.py check-impact verid-cross.json clock.csv logger.xlsx --exp
 示例左表用秒记录 1.1、1.2、1.3。右表按第三、第一、第二次顺序记录 1300、1130、1200 毫秒。均值相差 1/100 秒，第一条配对行相差 3/100 秒。离线复算不能核验来源库、撤销状态或原始单位的真实性。
 
 For example, compare 1.1, 1.2 and 1.3 seconds against 1300, 1130 and 1200 milliseconds in third, first, second order. The means differ by 1/100 second. The first matched observation differs by 3/100 second. Offline replay does not check the source ledger, withdrawal or actual measurement units.
+
+## 私有测量包 / Private measurement package (development)
+
+仅限获准披露的合成材料。选同一研究内两份当前原件的同类统计，选择唯一键，核对单位并明确批准换算。在双来源报告预览中选“另建私有测量包”。复制界面给出的表头与左右绑定前缀，为每行补上测量日期、有效期首尾、标准值、读数、非负容差。日期用 YYYY-MM-DD，首尾含当日，后三项用该侧原始单位的十进制数。CSV 限 ASCII 4096 字节，无引号。缺行或绑定错时请找回对应版本的依据。过期和超差保留为警告，不自动校正。核对预览再批准下载。
+
+Use cleared synthetic inputs only. Compare two current same-study statistics with the same recipe. Select the unique key and review any conversion. In the comparison preview choose **Build private measurement package**. Copy the header and both binding prefixes. Append measurement date, inclusive start and end dates (YYYY-MM-DD), standard, reading and nonnegative tolerance in each side’s original unit. Use decimal numbers and unquoted ASCII CSV up to 4096 bytes. Recover missing or mismatched records from the corresponding source version. Expired or out-of-tolerance records remain visible without corrections. Review before approving download.
+
+```text
+side,source_sha256,version,unit,measured,valid_from,valid_through,standard,reading,tolerance
+left,<SHA256>,1,cm,2026-01-02,2026-01-01,2026-01-03,1,1,0
+right,<SHA256>,1,mm,2026-02-01,2026-01-01,2026-01-03,10,12,1
+```
+
+**未加密**。与小报告不同，verid-measurement/1 含两个完整原件（每份最多 1 MiB，含未选列、工作簿元数据）、校准 CSV、精确计算、键映射和依赖图。整包限 3 MiB，内容可关联，不能召回。接收方在审计页选“复验私有测量包”，核对另行取得的可信摘要并批准本地读取。离线不能证明当前授权、来源版本、校准真伪、样本身份或科学结论。缺少原库历史，不能用于恢复全库。
+
+**Unencrypted**. Unlike a compact review, verid-measurement/1 embeds both complete files (up to 1 MiB each including unused columns and workbook metadata), calibration CSV, exact calculations, key mapping and dependency graph. The 3 MiB maximum package is linkable and cannot be recalled. In Audit choose **Verify private measurement package**, supply an independently trusted digest and approve local reading. Offline checks cannot establish current authorization, source version history, calibration authenticity, sample identity or scientific validity. This snapshot cannot restore the ledger.
+
+```sh
+python -I -B launch.py check-lab verid-measurement.json --expect-sha256 DIGEST --approve
+```
+
+Windows 安装版与便携版 Verid.exe 的工作目录为应用目录。调用 check-lab 请使用测量包绝对路径和**完整测量包**摘要。内嵌差异报告与校准 CSV 各自的摘要不能代替它。
+
+With installed or portable Verid.exe use the absolute path to the JSON file. The launcher runs in the application directory. Supply the **full measurement package** digest for check-lab. The embedded comparison and calibration CSV have separate digests.

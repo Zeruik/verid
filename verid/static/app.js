@@ -107,6 +107,28 @@ async function operate(action,el){
   if(ui.busy)return;
   const ds=el.dataset,id=ds.id?Number(ds.id):null;
   if(action==='close'){close();return;}
+  if(action==='open-lab'){
+    show(t('复验私有测量包','Verify private measurement package'),`
+      <p class="warning">${t('包含两份完整合成原件和校准记录。核对独立摘要并确认两份原件的使用权。只读复算，无法查询当前撤销状态。','Includes two full synthetic originals and calibration records. Confirm permission and a separate digest. Read-only replay cannot establish current withdrawal.')}</p>
+      <label>JSON · ≤ 3 MiB<input required type="file" name="package" accept=".json"></label>
+      <label>SHA-256<input name="digest" required maxlength="64" pattern="[a-fA-F0-9]{64}"></label>
+      <label class="agree"><input type="checkbox" required name="approve">${t('批准本地读取两份合成原件、校准和单位换算','Approve both synthetic originals, calibration and conversion locally')}</label>`,
+      'inspect-lab',t('独立复验','Recompute'));return;
+  }
+  if(action==='prepare-lab'){
+    const saved=approvedPreviews.get(el.form);
+    if(!saved?.raw)fail('consent_required');
+    const doc=JSON.parse(saved.raw);
+    show(t('加入校准依据','Add calibration evidence'),`
+      <p class="warning">${t('私有包会包含两份完整原件，包括未选列和元数据，未加密。只使用可披露的合成材料。','This unencrypted package includes both full originals, unselected columns and metadata. Use only synthetic materials cleared for disclosure.')}</p>
+      <p>${t('按左、右顺序各填一行。测量日和有效期用 YYYY-MM-DD，容差与读数同单位。以下仅为列名和绑定前缀，请从校准记录补齐。','One row per side, left first. Use YYYY-MM-DD and the reading unit for tolerance. Complete these prefixes from calibration evidence.')}</p>
+      <pre id="calibration-schema">side,source_sha256,version,unit,measured,valid_from,valid_through,standard,reading,tolerance
+${doc.sources.map((s,i)=>[i?'right':'left',s.sha256,s.version,doc.claims[i].unit,''].join(',')).join('\n')}</pre>
+      <label>${t('校准记录','Calibration')} · CSV<input type="file" required name="calibration" accept=".csv"></label>
+      <label class="agree"><input required type="checkbox" name="approve">${t('有权在本地打包这两份完整合成原件和校准记录','I can package both full synthetic originals and calibration locally')}</label>`,
+      'prepare-lab',t('核对并预览','Check and preview'),true);
+    approvedPreviews.set($('#dialog-form'),saved);return;
+  }
   if(action==='recovery'){
     ui.busy=true;
     try{
@@ -439,7 +461,28 @@ function statTrace(r,unit){
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
 }
 
-function reconciliation(r,request){
+function calibrationView(summary){
+  const names={left:t('左原件','Left source'),right:t('右原件','Right source'),
+    left_claim:t('左统计','Left statistic'),right_claim:t('右统计','Right statistic'),
+    calibration:t('校准记录','Calibration'),left_check:t('左校准检查','Left check'),right_check:t('右校准检查','Right check'),
+    scale:t('单位规则','Scale'),difference:t('统计差','Statistic delta'),pairs:t('键配对','Key pairs'),row_differences:t('行差','Row deltas')};
+  return `<section id="calibration-result">
+    <h3>${t('校准依据','Calibration evidence')}</h3>
+    ${summary.checks.map(x=>`<article>
+      <strong>${names[x.side]} · CSV #${x.line} · ${x.measured} · ${x.start} — ${x.end}</strong>
+      <p>${t('读数 − 标准值','Reading − standard')} · ${x.reading} − ${x.reference} = ${x.residual} ${h(x.unit)} · ±${x.tolerance}</p>
+      ${x.issues.includes('outside_window')?`<p class="warning">${t('测量日超出校准有效期。查找覆盖当日的记录后重新打包。','Date outside calibration window. Rebuild with a record covering that day.')}</p>`:''}
+      ${x.issues.includes('outside_tolerance')?`<p class="warning">${t('超出容差。复查标准值与读数，不要直接修正原始数据。','Outside tolerance. Review the reference and reading. Do not overwrite observations.')}</p>`:''}
+      ${!x.issues.length?t('日期与容差相符','Date and tolerance match'):''}</article>`).join('')}
+    <p>${t('校准未认证，不自动校正数据。','Calibration is unauthenticated. No corrections applied.')}</p>
+    <details><summary>${t('证据图与公式','Evidence graph and formula')}</summary>
+      <p>${h(summary.protocol.formula)} · ${h(summary.protocol.difference)}</p>
+      ${summary.protocol.edges.map(([a,b])=>`<div>${names[a]} → ${names[b]}</div>`).join('')}
+      <div class="hash">CSV SHA-256<code>${h(summary.calibration_sha256)}</code></div></details>
+    <div class="hash">${t('完整测量包','Full measurement package')} SHA-256<code id="lab-digest">${h(summary.digest)}</code></div></section>`;
+}
+
+function reconciliation(r,request,lab=null){
   const [a,b]=r.sides,m=r.mapping;
   const issue={
     unit:t('单位不同，未换算','Units differ. No conversion'),
@@ -488,9 +531,10 @@ function reconciliation(r,request){
     <details><summary>${t('全部配对行号','All paired rows')}</summary>${rows(m.pairs.map(([i,j])=>i+'→'+j))}</details>`;
   show(t('跨来源核对结果','Cross-source results'),`<section id="${remote?'verified-impact':'reconciled'}">
     ${remote?`<p id="offline-status" class="warning">${t('已按原件重算。当前状态未知，未核对来源库、版本标签或撤销状态。撤销无法召回旧下载。','Rebuilt from originals. Current status unknown. Ledger, version labels and withdrawal unverified. Copies cannot be recalled.')}</p>
-      <div class="hash">SHA-256<code>${h(r.digest)}</code></div>`:''}
+      <div class="hash">${lab?t('内嵌差异报告','Embedded comparison'):''} SHA-256<code>${h(r.digest)}</code></div>`:''}
     ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
     ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
+    ${lab?calibrationView(lab):''}
     ${details}${scale}
     ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
     ${preview?'':outcome}
@@ -663,6 +707,11 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
+  if(event.target.closest('form[data-op="prepare-lab"],form[data-op="inspect-lab"],form[data-op="download-lab"]')){
+    impactChecks.delete(event.target.form);
+    if(event.target.name!=='approve')event.target.form.elements.approve.checked=false;
+    $('#dialog-error').textContent='';
+  }
   if(event.target.closest('form[data-op="reconcile"],form[data-op="scale"]')){
     impactChecks.delete(event.target.form);
     if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
@@ -709,6 +758,41 @@ async function submit(form){
   button.disabled=true;button.textContent=t('正在处理…','Working…');
   form.setAttribute('aria-busy','true');
   try{
+    if(['inspect-lab','prepare-lab','download-lab'].includes(op)){
+      if(data.approve!=='on')fail('consent_required');
+      const ticket={},saved=approvedPreviews.get(form);
+      impactChecks.set(form,ticket);
+      const valid=()=>form.isConnected&&$('#modal').open&&form.elements.approve.checked&&impactChecks.get(form)===ticket;
+      if(op==='inspect-lab'){
+        if(data.package.size>3*1024*1024)fail('lab_limit');
+        const bytes=await data.package.arrayBuffer(),digest=data.digest.toLowerCase();
+        if(await digestHex(bytes)!==digest)fail('lab_digest');
+        if(!valid())return;
+        const raw=new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes);
+        const verified=await api(op,{raw,digest,approve_lab:true});
+        if(valid())reconciliation(verified.review,null,verified);
+        return;
+      }
+      if(!saved)fail('consent_required');
+      if(op==='prepare-lab'){
+        if(data.calibration.size>4096)fail('calibration_invalid');
+        const calibration=new TextDecoder('utf-8',{ignoreBOM:true}).decode(await data.calibration.arrayBuffer());
+        if(!valid())return;
+        const request={...saved.request,expect:saved.expect,include_originals:true,calibration};
+        const summary=await api('reconcile',{...request,lab:'preview'});
+        if(!valid())return;
+        show(t('私有测量包预览','Private measurement preview'),`
+          <p class="warning">${summary.size} B · ${t('未加密，包含两份完整原件。请单独保存摘要，撤销不能召回下载。','Unencrypted. Includes two complete originals. Keep the digest separately. Withdrawal cannot recall downloads.')}</p>
+          ${calibrationView(summary)}
+          <label class="agree"><input required type="checkbox" name="approve">${t('已审阅校准结果，批准将完整私有包保存到本机','I reviewed the checks and approve this full local download')}</label>`,
+          'download-lab',t('下载私有包','Save private package'),true);
+        approvedPreviews.set($('#dialog-form'),{request,digest:summary.digest});return;
+      }
+      const result=await api('reconcile',{...saved.request,lab:'download',approve_lab:true,lab_digest:saved.digest});
+      if(await digestHex(new TextEncoder().encode(result.raw))!==saved.digest)fail('lab_digest');
+      if(!valid())return;
+      download(new Blob([result.raw],{type:'application/json'}),'verid-measurement.json');close();return;
+    }
     if(op==='preview-cross'||op==='download-cross'){
       const saved=approvedPreviews.get(form),save=op==='download-cross';
       if(!saved||save&&data.approve!=='on')fail('consent_required');
@@ -727,6 +811,7 @@ async function submit(form){
         <p>${t('单独传递摘要。接收方需另获两份原件的使用权。','Keep the digest separate. The recipient needs separate permission for both originals.')}</p>
         <div class="hash">SHA-256<code id="impact-hash">${expect}</code></div>
         <pre id="impact-json">${h(result.review)}</pre>
+        <p>${btn('prepare-lab',t('另建私有测量包','Build private measurement package'),'','outline')}</p>
         <label class="agree"><input type="checkbox" name="approve" required>${t('已核对两条声明，批准本次本地下载','I reviewed both claims and approve this local download')}</label>`,
         'download-cross',t('下载 JSON','Download JSON'),true);
       approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;

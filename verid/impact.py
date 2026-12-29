@@ -98,13 +98,25 @@ def reconcile(path, data):
                           x["withdrawn"] or x["active"] != x["file"] for x in sides),
                       same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
         result = _align(result, tables, data.get("confirm_conversion"))
-        wants_report = data.get("preview_review") is True or data.get("download_review") is True
+        mode = data.get("lab")
+        if mode is not None and (mode not in ("preview", "download") or data.get("include_originals") is not True):
+            raise Problem("consent_required", 403)
+        wants_report = mode is not None or data.get("preview_review") is True or data.get("download_review") is True
         if not result["blocked"] and not result["historical"] and result["mapping"]["pairs"]:
             raw = _cross_receipt(result)
             result["review_sha256"] = sha(raw)
             if wants_report:
                 if data.get("expect") != sha(raw):
                     raise Problem("revision_changed", 409)
+                if mode:
+                    from .measurement import assemble
+                    originals = [db.get(f["objects"]["original"]) for f in files]
+                    package, summary = assemble(raw, originals, data.get("calibration"))
+                    if mode == "download":
+                        if data.get("approve_lab") is not True or data.get("lab_digest") != summary["digest"]:
+                            raise Problem("consent_required", 403)
+                        summary["raw"] = package.decode("ascii")
+                    return summary
                 result["review"] = raw.decode("ascii")
         elif wants_report:
             raise Problem("consent_required", 403)

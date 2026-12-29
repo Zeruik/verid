@@ -19,6 +19,18 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await until(()=>expression('!document.querySelector("dialog[open]")'),'closed');
   };
   await find('[data-action=demo]');
+  if(incoming.length===3&&incoming[2]==='lab'){
+    await restart(true);
+    const before=await readFile(db);
+    await tab('audit');await act('open-lab');
+    await attach([incoming[0]],'[name=package]');await type('[name=digest]',incoming[1]);
+    await click('[name=approve]');await confirm();await find('#verified-impact');
+    assert.match(await text('#verified-impact'),/Δ = 1\/10/);
+    assert.match(await text('#calibration-result'),/超出容差/);
+    assert.equal(await text('#lab-digest'),incoming[1]);
+    assert.deepEqual(await readFile(db),before);
+    console.log('PASS new read-only recipient replay and calibration warnings');return;
+  }
   if(incoming.length===4){
     await restart(true);
     const before=await readFile(db),[report,digest,original,comparison]=incoming;
@@ -134,6 +146,51 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='lab'){
+    const left=join(folder,'scale.csv'),right=join(folder,'gauge.csv'),cal=join(folder,'checks.csv');
+    await writeFile(left,'order,gap\nA,1\nB,2\nC,3\n');
+    await writeFile(right,'order,gap\nC,30\nA,13\nB,20\n');
+    await upload(left);await record('2',false,2,0,6);
+    await tab('files');await upload(right);await record('21',false,2,0,5);
+    const frozen=await readFile(db);
+    await inspect(3);
+    const prepare=async()=>{
+      await act('reconcile');await select('right',1);await select('matchKey',1);
+      await click('[name=consent]');await confirm();await find('#scale');
+      await click('[name=consent]');await confirm();
+      await until(async()=>/Δ = 1\/10/.test(await text('#reconciled')),'comparison');
+      await confirm();await find('#impact-json');await act('prepare-lab');await find('#calibration-schema');
+    };
+    await prepare();
+    const [header,a,b]=(await text('#calibration-schema')).split('\n');
+    const csv=[header,a+'2026-01-02,2026-01-01,2026-01-03,1,1,0',
+      b+'2026-02-01,2026-01-01,2026-01-03,10,12,1'].join('\n');
+    const wrong=join(folder,'wrong.csv');
+    await writeFile(wrong,csv.replace('right,','left,'));
+    await writeFile(cal,csv);
+    await attach([wrong],'[name=calibration]');await click('[name=approve]');await confirm();
+    await until(async()=>/绑定不匹配/.test(await text('#dialog-error')),'binding');
+    const preview=async()=>{
+      await attach([cal],'[name=calibration]');
+      assert.equal(await expression('document.querySelector("[name=approve]").checked'),false);
+      await click('[name=approve]');await confirm();await find('#lab-digest');
+      assert.match(await text('#calibration-result'),/超出校准有效期/);
+    };
+    await preview();await close();assert.deepEqual(await readdir(downloads),[]);
+    await prepare();await preview();
+    const digest=await text('#lab-digest');
+    await click('[name=approve]');await confirm();await completedDownload('verid-measurement.json');
+    assert.deepEqual(await readFile(db),frozen);
+    const file=join(downloads,'verid-measurement.json');
+    await inspect(5);await toggle('withdrawn after download');
+    const before=await readFile(db),args=['check-lab',file,'--expect-sha256',digest];
+    assert.throws(()=>command(...args),e=>e.status===2);
+    const result=command(...args,'--approve');
+    assert.deepEqual([result.review.delta,result.current_status,result.checks[1].issues],
+      ['1/10','unknown',['outside_window','outside_tolerance']]);
+    assert.deepEqual(await readFile(db),before);
+    out.push(file,digest,'lab');console.log('PASS calibration mismatch, cancel, save, withdraw, CLI',digest);return;
+  }
   if(process.env.VERID_IMPACT==='exchange'){
     const left=join(folder,'clock.csv'),right=join(folder,'logger.xlsx');
     await writeFile(left,'trial,duration\nT1,1.1\nT2,1.2\nT3,1.3\n');

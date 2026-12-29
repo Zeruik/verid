@@ -33,6 +33,7 @@ def parser():
         ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("check-lab", "Replay a private measurement snapshot with both embedded synthetic originals."),
         ("check-impact", "Verify a review against two separately authorized synthetic originals."),
         ("check-stat", "Recompute a synthetic column mean or variance with a separate digest."),
         ("check-mean", "Check a synthetic column claim offline with a separate digest."),
@@ -43,6 +44,12 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "check-lab":
+            sub.add_argument("package", type=Path)
+            sub.add_argument("--expect-sha256", required=True)
+            sub.add_argument("--approve", action="store_true", required=True,
+                             help="Approve both embedded originals, calibration and physical conversion")
+            continue
         if name == "check-impact":
             sub.add_argument("--approve-cross", action="store_true",
                              help="Approve replay of the two claims and any reviewed physical conversion")
@@ -143,6 +150,9 @@ def read_regular(source, limit):
 
 
 def execute(args):
+    if args.command == "check-lab":
+        from .measurement import LIMIT, verify_lab
+        return verify_lab(read_regular(args.package, LIMIT), args.expect_sha256.lower(), approved=args.approve)
     if args.command == "check-impact":
         from .impact import verify_review
         from .formats import MAX_BYTES

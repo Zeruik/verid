@@ -211,6 +211,62 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_measurement(self):
+        from verid.measurement import HEADER, verify_lab
+        raw = b"site,length\nC,220\nB,210\nA,180\n"
+        g = self.act("import", files=[upload("device.csv", raw, unit="mm")])["outcome"]["files"][0]
+        left, right = self.save(claimed="8/3"), self.save(file=g, unit="mm", claimed="200")
+        before = self.path.read_bytes()
+        args = dict(left=left, right=right, key_column=1, consent=True)
+        args["confirm_conversion"] = self.act("reconcile", **args)["conversion"]["digest"]
+        args["expect"] = self.act("reconcile", **args)["review_sha256"]
+        calibration = (HEADER + "\nleft," + sha(self.raw) + ",1,cm,2026-01-02,2026-01-01,2026-01-02,1,1.2,0.2\n"
+                       + "right," + sha(raw) + ",1,mm,2026-01-03,2026-01-01,2026-01-02,10,9.7,0.1\n")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args, lab="preview", calibration=calibration)
+        args.update(include_originals=True)
+        for value, error in [(HEADER, "missing"), (calibration.replace(",1,mm", ",2,mm"), "binding"),
+                             (calibration.replace(",1,mm", ",1,cm"), "binding"),
+                             (calibration.replace(",0.1", ",-1"), "invalid")]:
+            with self.assertRaisesRegex(Problem, "calibration_" + error):
+                self.act("reconcile", **args, lab="preview", calibration=value)
+        args.update(calibration=calibration)
+        preview = self.act("reconcile", **args, lab="preview")
+        self.assertNotIn("raw", preview)
+        self.assertEqual(preview["checks"][0]["issues"], [])
+        self.assertEqual(preview["checks"][1]["residual"], "-3/10")
+        self.assertEqual(preview["checks"][1]["issues"], ["outside_window", "outside_tolerance"])
+        args.update(lab="download", lab_digest=preview["digest"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args)
+        args.update(approve_lab=True)
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **dict(args, calibration=calibration.replace("9.7", "10")))
+        packet = self.act("reconcile", **args)["raw"].encode()
+        self.assertEqual(sha(packet), preview["digest"])
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            verify_lab(packet, sha(packet))
+        with self.assertRaisesRegex(Problem, "anchor_mismatch"):
+            verify_lab(packet, "0"*64, approved=True)
+        for key in ("formula", "edges"):
+            bad = json.loads(packet)
+            bad["protocol"][key] = ""
+            altered = canonical(bad)
+            with self.assertRaisesRegex(Problem, "lab_invalid"):
+                verify_lab(altered, sha(altered), approved=True)
+        bad = json.loads(packet)
+        bad["originals"].reverse()
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            verify_lab(canonical(bad), sha(canonical(bad)), approved=True)
+        self.assertEqual(before, self.path.read_bytes())
+        self.act("toggle-stat", stat=right, enabled=False, reason="retire")
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("reconcile", **args)
+        result = verify_lab(packet, sha(packet), approved=True)
+        self.assertEqual(result["current_status"], "unknown")
+        self.assertEqual(result["review"]["delta"], "2/9")
+        self.assertFalse(result["calibration_authenticated"])
+
     def test_cross_replay(self):
         from verid.impact import verify_review
         raw = b"site,length\nC,220\nB,210\nA,180\n"

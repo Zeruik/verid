@@ -406,6 +406,12 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     if op == "recovery":
         from .recovery import recovery
         return recovery(path, data, readonly=readonly)
+    if op == "inspect-lab":
+        from .measurement import verify_lab
+        raw = data.get("raw")
+        if type(raw) is not str or not raw.isascii():
+            raise Problem("lab_invalid")
+        return verify_lab(raw.encode("ascii"), data.get("digest"), approved=data.get("approve_lab"))
     if op == "inspect-impact":
         from .formats import MAX_BYTES
         from .impact import verify_review
