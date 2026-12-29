@@ -170,3 +170,17 @@ python -I -B launch.py impact --data-dir ./demo --study 1 --stat 3 --current 8 -
 单位未知时，只有确认能沿用主声明单位才加 `--assume-unit`。配对键不能同时充当该声明的测量列。未配对时不能推断观察身份。共享原件不提供多份独立证据。已撤销项只展示历史试算。多选结果仅供本地查看。可另选一条有效、试算成功且无配对错误的声明，预览并批准下载 verid-impact-review/1。其他声明的冲突与缺失不会随附。终端输出含可关联的精确值和行号。旧下载不能召回。复算不证明授权、身份或研究真实性。
 
 Only add `--assume-unit` if justified for the primary unit. A measured column cannot pair its own observations. Unpaired rows have unknown correspondence. These claims share evidence. Withdrawn claims remain historical. Multi-selection is local only. Select one active claim with a successful calculation and no pairing error for separate preview and approved download in verid-impact-review/1. Conflicts or gaps in other claims are omitted. Terminal output contains linkable values and row positions. Previous downloads cannot be recalled. Recalculation cannot establish permission, identity or scientific validity.
+
+## 两张表的统计量相同，数据也相同吗？ / Equal statistics, different observations
+
+开发分支中，在同一研究分别记录两份不同名称的合成 CSV 或 XLSX 声明。在证据图打开第一条声明，选「跨来源逐行核对」，指定另一条声明和左表的稳定键，核实两份原件的权限后批准。本例中的编号应换成工作区内的实际编号。
+
+In the development branch, record a statistic on each of two differently named synthetic CSV or XLSX sources in one study. Open the first claim in the graph, choose **Check rows across sources**, then select the second claim and a stable key from the first table. Confirm permission for both originals. Replace the example IDs below.
+
+```sh
+python -I -B launch.py reconcile --data-dir ./demo --study 1 --left 3 --right 5 --key-column 1 --approve
+```
+
+结果 verid-cross-source/1 只在本地显示。测量列、键列按唯一同名表头识别，允许列序不同。声明单位或方法不同时只显示各自复算，不换算。空键、重复或近似拼写歧义阻止配对。全列统计差按右减左计算，含未配对记录。逐行差只列数值不同的配对，单边行号另列。旧版或已撤销声明仅供历史核对。精确差值和行号仍可关联，不证明身份、独立性、科学真实性或当前授权。旧下载无法召回。
+
+The local verid-cross-source/1 view requires unique matching measurement and key headers but permits reordered columns. Different declared units or methods prevent subtraction. Empty, duplicate or ambiguous keys block pairing. The all-row difference uses right minus left, including unmatched rows. Paired differences list unequal values only. Unmatched positions appear separately. Superseded or withdrawn inputs are historical. Exact deltas and positions are linkable. They establish neither identity, independence, scientific validity nor current permission. Previous downloads cannot be recalled.

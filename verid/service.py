@@ -393,6 +393,11 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
     """UI and CLI share the same permissions, optimistic revision checks and writes."""
     if not isinstance(data, dict):
         raise Problem("bad_request")
+    if op == "reconcile":
+        if type(data.get("revision")) is not int:
+            raise Problem("revision_changed", 409)
+        from .impact import reconcile
+        return reconcile(path, data)
     if op == "impact":
         if type(data.get("revision")) is not int:
             raise Problem("revision_changed", 409)

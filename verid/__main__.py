@@ -30,6 +30,7 @@ def parser():
         ("backup", "Copy the database into a new backup file and verify it."),
         ("restore", "Restore a trusted Verid backup to a new database only."),
         ("export", "Export a study up to a chosen revision, with all its originals and notes."),
+        ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
         ("check-impact", "Verify a review against two separately authorized synthetic originals."),
@@ -71,6 +72,10 @@ def parser():
             sub.add_argument("source", type=Path)
         if name == "restore":
             sub.add_argument("--expect-head", help="Require the independently retained event head before writing")
+        if name == "reconcile":
+            for option in ("study", "left", "right", "key-column"):
+                sub.add_argument("--"+option, type=int, required=True)
+            sub.add_argument("--approve", action="store_true", required=True)
         if name == "impact":
             for key in ("study", "stat", "current"):
                 sub.add_argument("--" + key, required=True, type=int)
@@ -202,6 +207,10 @@ def execute(args):
             if args.expect_head is not None and args.expect_head != checked["head"]:
                 raise Problem("anchor_mismatch", 409)
             return db.backup(path)
+    if args.command == "reconcile":
+        from .impact import reconcile
+        return reconcile(path, dict(study=args.study, left=args.left, right=args.right,
+                                    key_column=args.key_column, consent=args.approve))
     if args.command == "impact":
         from .impact import impact
         return impact(path, dict(study=args.study, stat=args.stat, current=args.current, also=args.also,

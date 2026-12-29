@@ -211,6 +211,54 @@ class Statistics(unittest.TestCase):
         self.assertEqual(self.state()["statistics"][0]["status"], "withdrawn")
         self.assertFalse(missing.exists())
 
+    def test_reconcile_pinned_sources(self):
+        raw = b"gauge,height\nA,12\nB,15\nC,18\nD,21\n"
+        def save(name, body, **kw):
+            file = self.act("import", files=[upload(name, body, unit="unknown")])["outcome"]["files"][0]
+            return self.save(file=file, claimed="45/4", **kw)
+        left = save("field.csv", raw)
+        right = save("copy.csv", b"height,gauge\n18,C\n15,A\n21,D\n12,B\n", column=1)
+        args = dict(left=left, right=right, key_column=1, consent=True)
+        def compare(**changes):
+            return self.act("reconcile", **{**args, **changes})
+        report = compare()
+        self.assertEqual(report["differences"], [[2, 3, "3"], [3, 5, "-3"]])
+        self.assertEqual((report["historical"], report["delta"], report["right_key"]), (False, "0", 2))
+        self.assertNotRegex(json.dumps(report), "gauge|height|field.csv|copy.csv")
+        twin = save("duplicate.csv", raw)
+        self.assertTrue(compare(right=twin)["same_bytes"])
+        other = save("later.csv", b"gauge,height\nD,21\nA,12\nB,15\nE,18\n")
+        m = compare(right=other)["mapping"]
+        self.assertEqual((m["added"], m["removed"]), ([5], [4]))
+        duplicate = save("bad.csv", raw.replace(b"D,", b"A,"))
+        self.assertEqual(compare(right=duplicate)["mapping"]["reason"], "duplicate")
+        self.assertEqual(compare(key_column=2)["blocked"], "key_header")
+        for name, body, options, issue in [
+            ("unit.csv", raw, dict(unit="mm"), "unit"),
+            ("method.csv", raw, dict(recipe=SAMPLE), "recipe"),
+            ("heading.csv", raw.replace(b"height", b"depth"), {}, "header"),
+        ]:
+            result = compare(right=save(name, body, **options))
+            self.assertEqual((result["blocked"], result["delta"], result["mapping"]), (issue, None, None))
+        self.act("toggle-stat", stat=right, enabled=False, reason="history")
+        newer = save("field.csv", raw.replace(b"21", b"24"))
+        prior = self.sid
+        self.sid = self.act("create", name="B")["outcome"]["created"]
+        foreign = save("sibling.csv", raw)
+        self.sid = prior
+        frozen = self.path.read_bytes()
+        with patch("verid.impact._table", side_effect=AssertionError):
+            for changes in (dict(consent=False), dict(right=foreign), dict(right=newer), dict(right=left),
+                            dict(key_column=True), dict(revision=1)):
+                with self.assertRaises(Problem):
+                    perform(self.path, "reconcile", {**args, "study": prior,
+                            "revision": self.state()["revision"], **changes}, readonly=True)
+        after = compare()
+        self.assertTrue(after["historical"] and after["sides"][1]["withdrawn"])
+        self.assertNotEqual(after["sides"][0]["active"], after["sides"][0]["file"])
+        self.assertEqual(after["differences"], report["differences"])
+        self.assertEqual(self.path.read_bytes(), frozen)
+
     def test_shared_source_impact(self):
         from verid.column import MEAN
         from verid.impact import _table

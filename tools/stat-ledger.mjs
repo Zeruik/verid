@@ -129,6 +129,45 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
   };
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='cross'){
+    const csv=join(folder,'field.csv'),xlsx=join(folder,'office.xlsx'),later=join(other,'field.csv');
+    await writeFile(csv,'gauge,height\nA,12\nB,15\nC,18\nD,21\n');
+    await writeFile(later,'gauge,height\nA,12\nB,15\nC,18\nD,24\n');
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'from pathlib import Path','import sys','from verid import fixtures',
+      'fixtures._HEADERS=("memo","gauge","height","other")',
+      'fixtures._ROWS=[("private-marker",k,str(v),"omit") for k,v in [("C",18),("A",15),("D",21),("B",12)]]',
+      'Path(sys.argv[1]).write_bytes(fixtures._workbook())'
+    ].join('\n'),xlsx],{windowsHide:true});
+    await upload(csv);await record('45/4');
+    await tab('files');await upload(xlsx);await record('45/4',false,3);
+    const compare=async cancel=>{
+      await act('reconcile');await select('right',1);await click('[name=consent]');await select('matchKey',1);
+      assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+      if(cancel){const n=apiCount();await close();assert.equal(apiCount(),n);return;}
+      await click('[name=consent]');await confirm();await find('#reconciled');
+      const view=await text('#reconciled');
+      assert.match(view,/Δ = 0[\s\S]*C1 → C2[\s\S]*统计值相同，但逐行不一致[\s\S]*2→3 \(3\), 3→5 \(-3\)/);
+      assert.doesNotMatch(view,/private-marker|omit/);
+      return view;
+    };
+    const args=['reconcile','--data-dir',data,'--study','1','--left','3','--right','5','--key-column','1','--approve'];
+    await inspect(3);await compare(true);
+    assert.doesNotMatch(await compare(false),/仅历史核对/);await close();
+    const first=command(...args);
+    assert.deepEqual(first.differences,[[2,3,'3'],[3,5,'-3']]);
+    await inspect(5);await toggle('superseded copy');
+    await tab('files');await upload(later);
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'later source');
+    const frozen=await readFile(db);
+    await restart(true);await inspect(3);
+    assert.match(await compare(false),/仅历史核对[\s\S]*当前为 F7[\s\S]*已撤销/);
+    await screenshot('cross-source');await close();
+    const last=command(...args);
+    assert.equal(last.historical,true);assert.deepEqual(last.differences,first.differences);
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS cross-source CSV/XLSX equal variance, swapped measurements, historical reopen, no downloads');return;
+  }
   if(process.env.VERID_IMPACT==='shared'){
     const original=join(folder,'survey.csv'),comparison=join(other,'survey.csv');
     await writeFile(original,'station,span,depth\nP,2,7\nQ,4,8\nR,6,9\nS,8,10\n');

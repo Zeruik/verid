@@ -56,6 +56,69 @@ def _pair(prior, table, key, index):
                 removed=[i for v, i in left.items() if v not in right])
 
 
+def reconcile(path, data):
+    """Compare two pinned columns, never substituting a newer source or guessing keys."""
+    from .service import projection
+    if data.get("consent") is not True:
+        raise Problem("consent_required", 403)
+    sid, left, right, key = (data.get(k) for k in ("study", "left", "right", "key_column"))
+    if (any(type(i) is not int or not 0 < i < 2**63 for i in (sid, left, right, key))
+            or left == right or key > 1024):
+        raise Problem("bad_request")
+    with Ledger(path, readonly=True) as db, db.transaction():
+        if "revision" in data:
+            db.check_revision(sid, data["revision"])
+        db.verify()
+        state = projection(db, sid)
+        records = [find(state.get("statistics", []), i, "no_claim") for i in (left, right)]
+        files = [find(state["files"], r["file"]) for r in records]
+        if files[0]["name"].casefold() == files[1]["name"].casefold():
+            raise Problem("source_mismatch", 409)
+        sides, tables = [], []
+        for f, record in zip(files, records):
+            scope = validate_packet(f, record)["scope"]
+            table = _table(db, f)
+            check_table(record, table)
+            tables.append(table)
+            doc = record["packet"]
+            sides.append(dict(stat=record["id"], file=f["id"], version=f["version"], kind=f["kind"],
+                              active=record["current_file"], withdrawn=not record["enabled"],
+                              column=scope["column"], unit=scope["unit"], file_unit=f["unit"],
+                              recipe=doc["result"]["recipe"], power=doc["result"].get("unit_power", 1),
+                              stated=doc["claim"]["stated"], **_measure(doc)))
+        a, b = sides
+        result = dict(format="verid-cross-source/1", study=sid, revision=state["revision"],
+                      sides=sides, key_column=key, right_key=None, mapping=None, delta=None,
+                      differences=[], blocked=None, historical=any(
+                          x["withdrawn"] or x["active"] != x["file"] for x in sides),
+                      same_bytes=files[0]["objects"]["original"] == files[1]["objects"]["original"])
+        for field in ("unit", "recipe"):
+            if a[field] != b[field]:
+                return dict(result, blocked=field)
+        i, j = a["column"]-1, b["column"]-1
+        x, y = tables
+        title = x[0][i]
+        if (not title.strip() or title != y[0][j] or x[0].count(title) != 1 or y[0].count(title) != 1):
+            return dict(result, blocked="header")
+        result["delta"] = str(Fraction(b["value"]) - Fraction(a["value"]))
+        k = key-1
+        if (k >= len(x[0]) or k == i or not x[0][k].strip()
+                or x[0].count(x[0][k]) != 1 or y[0].count(x[0][k]) != 1):
+            return dict(result, blocked="key_header")
+        m = y[0].index(x[0][k])
+        result["right_key"] = m+1
+        # Project only the two chosen fields, preserving the original row positions.
+        pair = _pair([[row[k], row[i]] for row in x], [[row[m], row[j]] for row in y], 1, 1)
+        result["mapping"] = pair
+        if pair["reason"]:
+            return dict(result, blocked="key")
+        for u, v in pair["pairs"]:
+            change = decimal(y[v-1][j]) - decimal(x[u-1][i])
+            if change:
+                result["differences"].append([u, v, str(change)])
+        return result
+
+
 def impact(path, data):
     from .service import projection
     if data.get("consent") is not True:

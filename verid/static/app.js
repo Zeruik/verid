@@ -154,6 +154,30 @@ async function operate(action,el){
       <label>${t('理由','Reason')}<input name="reason" required maxlength="300"></label>`,
       'toggle-stat',t('确认','Confirm'));return;
   }
+  if(action==='reconcile'){
+    const {statistics:records,files,study,revision}=ui.state;
+    const s=item(records,id),f=item(files,s.file);
+    const candidates=records.filter(x=>x.current_file!==s.current_file);
+    const {header}=await read(s.file);
+    if(!el.isConnected||ui.state.revision!==revision||$('#modal').open)return;
+    const label=x=>{
+      const src=item(files,x.file),p=x.packet.projection.scope;
+      return `Z${x.id} · F${src.id} v${src.version} · ${h(src.name)} · C${p.column} · ${h(statistics()[x.packet.result.recipe])} · ${h(p.unit)}
+        ${x.enabled?'':t('已撤销','Withdrawn')} ${src.active?'':t('旧版','Earlier version')}`;
+    };
+    show(t('跨来源逐行核对','Check rows across sources'),`
+      <p>${label(s)}</p>
+      <label>${t('另一个来源的声明','Claim on a different source')}
+        <select required name="right"><option value="">${t('请选择','Choose')}</option>
+        ${candidates.map(x=>`<option value="${x.id}">${label(x)}</option>`).join('')}</select></label>
+      <label>${t('左表稳定键','Stable key in the left table')}
+        <select required name="matchKey"><option value="">${t('请选择','Choose')}</option>
+        ${header.map((v,i)=>i+1===s.packet.projection.scope.column?'':`<option value="${i+1}">C${i+1} · ${h(v)}</option>`).join('')}</select></label>
+      <p>${t('按唯一同名表头找右表键列，精确匹配非空键。复算两份锁定原件的全部行。只比较同名测量列、同单位和同方法。','The right key must have the same unique header. Match exact nonempty keys. Recompute all rows of both pinned originals. Measurement headers, units and methods must agree.')}</p>
+      <label class="agree"><input required name="consent" type="checkbox">${t('我有权核对这两份合成原件，批准仅在本地读取','I may check both synthetic originals and approve this local read')}</label>`,
+      'reconcile',t('核对两份原件','Check both originals'),true);
+    approvedPreviews.set($('#dialog-form'),{left:id,revision,study:study.id});return;
+  }
   if(action==='impact'){
     const s=item(ui.state.statistics,id),f=item(ui.state.files,s.current_file);
     const unit=s.packet.projection.scope.unit,revision=ui.state.revision;
@@ -415,6 +439,39 @@ function statTrace(r,unit){
       (${h(r.sum_squares)}) ÷ ${r.divisor} = ${h(r.variance)} ${h(statUnit(unit))}</p>`);
 }
 
+function reconciliation(r){
+  const [a,b]=r.sides,m=r.mapping;
+  const issue={
+    unit:t('单位不同，未换算','Units differ. No conversion'),
+    recipe:t('统计方法或版本不同','Different methods or versions'),
+    header:t('测量列表头不同、为空或不唯一','Measurement headers differ, are empty or ambiguous'),
+    key_header:t('键表头缺失、重复或与测量列重合','Missing, duplicate or overlapping key header'),
+    duplicate:t('重复键','Duplicate key'),empty:t('空键','Empty key'),ambiguous:t('键拼写有歧义','Ambiguous spelling')
+  };
+  const details=r.sides.map(x=>`<article>
+    <h3>Z${x.stat} · F${x.file} v${x.version} · ${h(x.kind.toUpperCase())} · C${x.column}
+      ${x.withdrawn?t('已撤销','Withdrawn'):''} ${x.active!==x.file?t('当前为','Current')+' F'+x.active:''}</h3>
+    <p>${h(x.recipe)} · ${h(x.stated)} → ${h(x.value)} ${h(x.power===2?statUnit(x.unit):x.unit)} · ${statusLabel(x.verdict)}
+      · n=${x.n} · ${t('分母','Divisor')} ${x.divisor}</p></article>`).join('');
+  const rows=xs=>xs.join(', ')||'—';
+  const outcome=r.blocked?`<p class="warning">${issue[m?.reason||r.blocked]} ${m?.row?'F'+(m.source==='pinned'?a:b).file+' · '+rows([m.first,m.row].filter(Boolean)):''}
+    · ${t('未确认行对应关系','Row correspondence unknown')}</p>`:`
+    <h3>${t('键列','Key')} C${r.key_column} → C${r.right_key} · ${t('已配对','Paired')} ${m.pairs.length}</h3>
+    <p>${t('仅左表行','Left only')} ${rows(m.removed)} · ${t('仅右表行','Right only')} ${rows(m.added)}</p>
+    <h3>${t('配对数值不同','Unequal paired values')} · ${r.differences.length}</h3>
+    ${r.delta==='0'&&(r.differences.length||m.added.length||m.removed.length)?`<p class="warning">${t('统计值相同，但逐行不一致。','Equal statistics hide row differences.')}</p>`:''}
+    <p>${t('左行 → 右行（右减左）','Left → right rows (right minus left)')} · ${h(a.unit)} · ${rows(r.differences.map(([i,j,d])=>i+'→'+j+' ('+h(d)+')'))}</p>
+    <details><summary>${t('全部配对行号','All paired rows')}</summary>${rows(m.pairs.map(([i,j])=>i+'→'+j))}</details>`;
+  show(t('跨来源核对结果','Cross-source results'),`<section id="reconciled">
+    ${r.historical?`<p class="warning">${t('仅历史核对，含已撤销或非当前版本。','Historical only. Withdrawn or superseded input.')}</p>`:''}
+    ${r.same_bytes?`<p class="warning">${t('原件字节相同，不能当作独立证据。','Identical bytes cannot count as independent evidence.')}</p>`:''}
+    ${details}
+    ${r.delta===null?'':`<h3>${t('全列统计差','All-row difference')} Δ = ${h(r.delta)} ${h(a.power===2?statUnit(a.unit):a.unit)}</h3>`}
+    ${outcome}
+    <p>${t('仅核对所选列。单位来自声明，未验证。配对不能证明身份、独立性或科学真实性。行号和差值可关联，未保存或分享。','Selected columns only. Units are declared, unverified. Matching cannot prove identity, independence or scientific validity. Positions and differences are linkable. Nothing saved or shared.')}</p>
+  </section>`,'','',true);
+}
+
 function sharedSelection(s){
   const others=ui.state.statistics.filter(x=>x.id!==s.id&&x.file===s.file);
   if(!others.length)return '';
@@ -569,6 +626,10 @@ async function inspectImpact(form,data){
 const approvedPreviews=new WeakMap();
 // A change also invalidates any preview still in flight, even if consent is renewed.
 document.addEventListener('input',event=>{
+  if(event.target.closest('form[data-op="reconcile"]')){
+    impactChecks.delete(event.target.form);
+    if(event.target.name!=='consent')event.target.form.elements.consent.checked=false;
+  }
   if(event.target.closest('form[data-op="preview-received"]')){
     approvedPreviews.delete(event.target.form);
     $('#dialog-error').textContent='';
@@ -640,6 +701,14 @@ async function submit(form){
         <label class="agree"><input type="checkbox" name="approve" required>${t('已审阅，授权下载这份报告','I reviewed and approve this download')}</label>`,
         'download-impact',t('下载 JSON','Download JSON'),true);
       approvedPreviews.set($('#dialog-form'),{request,expect,raw:result.review});return;
+    }
+    if(op==='reconcile'){
+      const scope=approvedPreviews.get(form),ticket={};
+      if(!scope||data.consent!=='on')fail('consent_required');
+      impactChecks.set(form,ticket);
+      const r=await api(op,{...scope,right:Number(data.right),key_column:Number(data.matchKey),consent:true});
+      if(form.isConnected&&$('#modal').open&&impactChecks.get(form)===ticket&&form.elements.consent.checked)reconciliation(r);
+      return;
     }
     if(op==='impact'){
       const req=approvedPreviews.get(form);
