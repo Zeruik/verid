@@ -51,8 +51,8 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     for(let k=0;k<i;k++)await press('ArrowDown',40);
     assert.equal(await expression('document.activeElement.selectedIndex'),i);
   };
-  const record=async(claim,cancel=false)=>{
-    await act('column');await select('column',2);await select('unit',6);await select('recipe',2);
+  const record=async(claim,cancel=false,column=2,recipe=2)=>{
+    await act('column');await select('column',column);await select('unit',6);await select('recipe',recipe);
     await type('[name=claimed]',claim);await click('[name=consent]');await confirm();
     await find('#column-json');
     const hash=await text('#slice-hash');
@@ -71,9 +71,32 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('toggle-stat');await type('[name=reason]',reason);await confirm();
     await until(()=>expression('!document.querySelector("dialog[open]")'),'transition');
   };
-  await upload(source);
   const cli=process.env.VERID_EXE?[process.env.VERID_EXE]:[python,...flags,'-B','-I','-X','utf8',process.env.VERID_LAUNCHER||'launch.py'];
   const command=(...args)=>JSON.parse(execFileSync(cli[0],[...cli.slice(1),...args],{windowsHide:true,timeout:90000,stdio:'pipe'}));
+  if(process.env.VERID_IMPACT==='workbook'){
+    const a=join(folder,'review.xlsx'),b=join(other,'review.xlsx');
+    execFileSync(python,[...flags,'-B','-X','utf8','-c',[
+      'from pathlib import Path','import sys','from verid import fixtures',
+      'fixtures._HEADERS=("id","memo","length","other")',
+      'for target, rows in zip(sys.argv[1:], [[("001",10),("1",14),("K",18)],[("K",18),("001",10),("1",14),("N",22)]]):',
+      '    fixtures._ROWS=[(k,"omit",str(v),"note") for k,v in rows]',
+      '    Path(target).write_bytes(fixtures._workbook())'
+    ].join('\n'),a,b],{windowsHide:true});
+    await upload(a);await record('16',false,3,1);await tab('files');await upload(b);
+    await until(()=>expression('!document.querySelector("dialog[open]")'),'workbook imported');
+    await inspect(3);
+    const frozen=await readFile(db);
+    await act('impact');await select('pairKey',1);await click('[name=assume]');
+    await click('[name=consent]');await confirm();await find('#pair-result summary');
+    await click('#pair-result summary');
+    assert.match(await text('#impact-result'),/配对数值变化 \(0\)[\s\S]*2→3, 3→4, 4→2[\s\S]*80\/3 · n=4 · 分母 3[\s\S]*Δ = 32\/3/);
+    await screenshot('key-workbook');await close();
+    const r=command('impact','--data-dir',data,'--study','1','--stat','3','--current','4','--approve','--assume-unit','--key-column','1');
+    assert.deepEqual([r.trial.value,r.mapping.added,r.mapping.removed,r.mapping.changed],['80/3',[5],[],[]]);
+    assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
+    console.log('PASS XLSX exact text keys, reorder plus addition, sample denominator and CLI');return;
+  }
+  await upload(source);
   const recovery=async()=>{
     await tab('audit');await act('recovery');await find('#recovery-plan');
   };
@@ -91,7 +114,7 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
     await act('studies');await click('.study-picker [data-id="'+id+'"]');
     await until(()=>expression('!document.querySelector("dialog[open]")'),'study switched');
   };
-  if(process.env.VERID_IMPACT==='1'){
+  if(['1','keys'].includes(process.env.VERID_IMPACT)){
     await record('8/3');await toggle('withdraw for review');
     await act('studies');await type('[name=name]','B synthetic');await confirm();
     await until(async()=>/B synthetic/.test(await text('h1')),'second study ready');
@@ -107,6 +130,42 @@ await run(async({completedDownload,folder,find,until,click,press,type,attach,tex
       return text('#impact-result');
     };
     const args=['impact','--data-dir',data,'--study','1','--stat','3','--current'];
+    if(process.env.VERID_IMPACT==='keys'){
+      const pair=async(assume=true)=>{
+        await act('impact');await select('pairKey',1);
+        if(assume)await click('[name=assume]');
+        await click('[name=consent]');await confirm();await find('#impact-result');
+        return text('#impact-result');
+      };
+      const keyed=(fid)=>command(...args,String(fid),'--approve','--key-column','1','--assume-unit');
+      await replace('site,length,notes\nC,18,x\nB,20,y\nA,22,z\n');
+      const first=await readFile(db);
+      await act('impact');await click('[name=consent]');await select('pairKey',1);
+      assert.equal(await expression('document.querySelector("[name=consent]").checked'),false);
+      await close();
+      assert.match(await pair(false),/未授权假设/);await close();
+      assert.match(await compare(true),/未配对[\s\S]*按位置比较的数值变化行 \(0\)/);await close();
+      assert.match(await pair(),/配对数值变化 \(2\) · 2→4, 4→2[\s\S]*Δ = 0/);await close();
+      assert.deepEqual(keyed(8).mapping.changed,[[2,4],[4,2]]);
+      assert.deepEqual(await readFile(db),first);
+      await replace('site,length,notes\nA,18,x\nA,20,y\nC,22,z\n');
+      assert.match(await pair(),/重复键 · F9 · 2, 3[\s\S]*无法确认配对/);await close();
+      await replace('site,length,notes\nA,18,x\n,20,y\nC,21,z\n');
+      assert.match(await pair(),/空键 · F10 · 3[\s\S]*无法确认配对/);await close();
+      await replace('site,length,notes\nC,22,x\nD,26,y\n');
+      const frozen=await readFile(db);
+      await restart(true);await inspect(3);
+      assert.match(await compare(true),/行数减少且没有有效键/);await close();
+      assert.match(await pair(),/已撤销[\s\S]*新增行（当前） 3 · 移除行（原件） 2, 3[\s\S]*Δ = 4\/3/);
+      await click('#pair-result summary');assert.match(await text('#pair-result'),/4→2/);
+      await screenshot('key-mapping');await close();
+      const r=keyed(11);
+      assert.deepEqual([r.withdrawn,r.trial.value,r.trial.n,r.mapping.pairs],[true,'4',2,[[4,2]]]);
+      assert.throws(()=>keyed(6),e=>e.status!==0&&/revision_changed/.test(String(e.stdout)+String(e.stderr)));
+      await switchTo(5);await inspect(7);await find('#recorded-stat .match');
+      assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
+      console.log('PASS optional key, consent reset, same variance changed pairs, duplicate, empty, add/remove, read-only and study isolation');return;
+    }
     await replace('site,length,notes\nC,22,omit-C\nB,20,omit-B\nA,18,omit-A\n');
     const first=await readFile(db);
     await act('impact');await click('[name=consent]');await close();

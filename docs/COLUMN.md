@@ -116,3 +116,17 @@ Unknown units block calculation unless explicitly assumed with the checkbox or `
 
 `verid-source-impact/1` 输出请先检查 `blocked`，受阻时 `trial` 为空。输出有精确值、编号和位置，可关联，不保证匿名或科学真实性。
 Check `blocked` before using the CLI result. A blocked comparison returns a null trial. Exact values, IDs and positions can be linkable. Keep results private. Arithmetic agreement cannot establish scientific validity.
+
+### 可选稳定键 / Optional stable key (development)
+
+默认只比较位置。若两份原件有可靠的观察编号，可在「换版影响试算」中选择该列，再确认授权。CLI 可在上例追加 `--key-column 1` 指定第 1 列。未知单位仍须独立确认。选择只用于本次，不修改图、不下载、不公开键值。
+
+The default compares positions only. If both originals have a stable observation ID, select that column in **Source change impact** before approval, or append `--key-column 1` to the CLI example for column 1. Unknown units require separate confirmation. The choice applies once. The graph stays intact and the comparison returns no key values.
+
+- 只按相同列号、相同表头的解析文本精确配对。不可使用测量列。两版分别要求非空、唯一。首尾空白、制表换行、大小写或 NFKC 近似冲突导致整组无法配对。不会自动把文本 001 当作 1。XLSX 显示格式不能替代实际存储的键。
+- Match exact parsed text at the same column and header, excluding the measurement. Empty or duplicate keys in either version, surrounding whitespace, tabs, line breaks or conflicting case/NFKC variants invalidate the entire mapping. Text 001 differs from 1. Spreadsheet display formats cannot recover a lost identifier.
+- 先看 `blocked`。未尝试配对时 `mapping` 为空。若 `mapping.reason` 非空，仅允许原有位置比较。有效时 `pairs` 和 `changed` 是原行号到现行号的配对与数值变化，`removed` 用原行号，`added` 用现行号。表头计第 1 行。行数减少时仅有效键允许整列试算，样本方差至少两行。统计包含未配对行。
+- Check `blocked` first. A null `mapping` means no attempt. A non-null `mapping.reason` prevents pairing. Otherwise `pairs` and `changed` list original/current row numbers for all matches and numeric changes respectively. `removed` uses original positions and `added` current positions. The header is row 1. Fewer rows require a valid key. Sample variance needs at least two observations. Both statistics cover their own full columns, including unmatched rows.
+
+相同键可能被复用，键变化也可能造成表面增删。配对无法证明真实身份或因果。行号、分数和编号仍可关联。
+Keys may be reused or renamed. Apparent additions and removals depend on that assumption. Pairing cannot establish identity or causality. Row numbers, fractions and IDs can still be linkable.

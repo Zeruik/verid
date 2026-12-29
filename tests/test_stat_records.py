@@ -72,6 +72,66 @@ class Statistics(unittest.TestCase):
         r = self.act("impact", stat=z, current=f, consent=True, assume_unit=True)
         self.assertEqual((r["extra_positions"], r["trial"]["divisor"], r["trial"]["value"]), (1, 3, "20/3"))
 
+    def test_pair_scope(self):
+        z = self.save(claimed="8/3")
+        b = self.act("create", name="B")["outcome"]["created"]
+        g = perform(self.path, "import", dict(study=b, revision=b,
+                    files=[upload("length.csv", self.raw, unit="cm")]))["outcome"]["files"][0]
+        self.act("toggle-stat", stat=z, enabled=False, reason="retired")
+        f = self.add(b"site,length\nC,18\nB,20\nA,22\n")
+        frozen = self.path.read_bytes()
+        args = dict(stat=z, current=f, consent=True, key_column=1)
+        for fields in (dict(current=g), dict(consent=False), dict(key_column=True), dict(key_column=0)):
+            with self.assertRaises(Problem):
+                self.act("impact", **{**args, **fields})
+        r = self.act("impact", **args)
+        self.assertTrue(r["withdrawn"])
+        self.assertEqual((r["delta"], r["changed_rows"]), ("0", []))
+        self.assertEqual(r["mapping"]["changed"], [[2, 4], [4, 2]])
+        self.assertEqual(self.path.read_bytes(), frozen)
+        f = self.add(b"site,length\nC,22\nD,26\n")
+        self.assertEqual(self.act("impact", stat=z, current=f, consent=True)["blocked"], "missing")
+        r = self.act("impact", **{**args, "current": f})
+        self.assertEqual(r["mapping"], dict(pairs=[[4, 2]], added=[3], removed=[2, 3], changed=[], reason=None))
+        self.assertEqual((r["delta"], r["trial"]["n"]), ("4/3", 2))
+
+    def test_pair_uncertain(self):
+        z = self.save()
+        for key, reason in [(b"A", "duplicate"), (b"", "empty"), (b"b", "ambiguous"), (b" A", "ambiguous")]:
+            fid = self.add(self.raw.replace(b"C,22", key+b",22"))
+            r = self.act("impact", stat=z, current=fid, consent=True, key_column=1)
+            self.assertEqual(r["mapping"]["reason"], reason)
+            self.assertNotIn("pairs", r["mapping"])
+            self.assertEqual(r["delta"], "0")
+        for k in (2, 3):
+            r = self.act("impact", stat=z, current=fid, consent=True, key_column=k)
+            self.assertEqual(r["mapping"]["reason"], "key_header")
+
+    def test_pair_workbook(self):
+        from verid import fixtures
+
+        def workbook(keys, numbers):
+            rows = [(k, "private-note", str(v), "omit") for k, v in zip(keys, numbers)]
+            with patch.object(fixtures, "_HEADERS", ("id", "memo", "length", "other")), \
+                    patch.object(fixtures, "_ROWS", rows):
+                raw = fixtures._workbook()
+            return self.act("import", files=[upload("observations.xlsx", raw, unit="cm")])["outcome"]["files"][0]
+
+        old = workbook(["001", "1", "sample-C"], [10, 14, 18])
+        z = self.save(file=old, column=3, recipe=SAMPLE, claimed="16")
+        duplicate = workbook(["001", "001", "sample-C"], [10, 16, 18])
+        other = self.save(file=duplicate, column=3, recipe=SAMPLE)
+        current = workbook(["sample-C", "001", "1", "new"], [18, 10, 14, 22])
+        r = self.act("impact", stat=z, current=current, consent=True, key_column=1)
+        self.assertEqual(r["mapping"]["pairs"], [[2, 3], [3, 4], [4, 2]])
+        self.assertEqual((r["mapping"]["added"], r["mapping"]["changed"]), ([5], []))
+        self.assertEqual((r["trial"]["value"], r["trial"]["divisor"]), ("80/3", 3))
+        self.assertNotRegex(json.dumps(r), "sample-C|private-note|001")
+        m = self.act("impact", stat=other, current=current, consent=True, key_column=1)["mapping"]
+        self.assertEqual(m, dict(reason="duplicate", first=2, row=3, source="pinned"))
+        one = workbook(["001"], [10])
+        self.assertEqual(self.act("impact", stat=z, current=one, consent=True, key_column=1)["blocked"], "sample")
+
     def test_history_and_replay(self):
         a = self.save()
         b = self.save(claimed="8/3")

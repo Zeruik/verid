@@ -68,6 +68,7 @@ def parser():
             for key in ("study", "stat", "current"):
                 sub.add_argument("--" + key, required=True, type=int)
             sub.add_argument("--approve", action="store_true", required=True)
+            sub.add_argument("--key-column", type=int, help="Explicit stable key column (1-based, exact text)")
             sub.add_argument("--assume-unit", action="store_true", help="Apply the recorded unit if the new file has none")
         if name in ("compare", "export"):
             sub.add_argument("--study", type=int, required=True)
@@ -188,7 +189,7 @@ def execute(args):
     if args.command == "impact":
         from .impact import impact
         return impact(path, dict(study=args.study, stat=args.stat, current=args.current,
-                                 consent=args.approve, assume_unit=args.assume_unit))
+                                 consent=args.approve, key_column=args.key_column, assume_unit=args.assume_unit))
     if args.command == "compare":
         state = perform(path, "state", {"study": args.study}, readonly=True)
         return perform(path, "history", dict(study=args.study, revision=state["revision"],
