@@ -106,6 +106,8 @@ export function errorMessage(code){
     stat_duplicate:t('已保存此声明，请在证据图查看或恢复。','Already recorded. Inspect or restore it in the graph.'),
     stat_limit:t('每个研究最多保存 64 条列统计声明。','A study can hold 64 column assertions.'),
     lineage_timeout:t('等待超过 15 秒，结果未知。未自动重试。请检查本地服务，确认后重新授权核对。','Wait exceeded 15 seconds. Outcome unknown. No automatic retry. Check the local service before approving a new check.'),
+    same_original:t('原件字节相同，不能作为两份不同输入。','Identical original bytes cannot stand for two different inputs.'),
+    lineage_unit:t('两表须声明相同单位，未进行自动换算。','Declare the same unit for both tables. No automatic conversion.'),
     lineage_invalid:t('无法读取该版本的两项依赖清单。请检查格式与关系。','Unsupported or inconsistent two-statistic manifest.'),
     lineage_incomplete:t('复算需另获同时披露来源和数值的清单及对应原件。','Replay requires a manifest disclosing both groups and a separately authorized original.'),
     projection_mismatch:t('列数值或行序与记录原件不符。','Values or row order differ from the recorded original.'),

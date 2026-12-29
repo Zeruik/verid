@@ -483,6 +483,13 @@ def perform(path: Path, op: str, data: dict, *, readonly=False, preview_cache=No
                 return report
             if data.get("approve_original") is not True:
                 raise Problem("consent_required", 403)
+            if "groups" in report:
+                slot = data.get("slot")
+                if slot not in ("A", "B"):
+                    raise Problem("consent_required", 403)
+                report = dict(report["groups"][slot], slot=slot)
+            elif "slot" in data:
+                raise Problem("lineage_invalid")
             if "withheld" in report["disclosure"].values():
                 raise Problem("lineage_incomplete")
         if not isinstance(inputs, list) or len(inputs) != (1 if op == "inspect-lineage" else 2):

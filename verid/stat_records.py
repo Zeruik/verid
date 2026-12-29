@@ -131,28 +131,59 @@ def lineage(db, state, data):
     """Expanded JSON-LD. Stable roles within one explicitly scoped local export."""
     from uuid import UUID, uuid4
     from .ledger import sha
-    ids, fields = data.get("stats"), data.get("fields")
-    if (type(ids) is not list or len(ids) != 2 or any(type(x) is not int for x in ids)
-            or type(fields) is not list or any(f not in ("source", "numbers") for f in fields)
-            or len(set(fields)) != len(fields)):
+    from .impact import _table
+    ids = data.get("stats")
+    if type(ids) is not list or len(ids) not in (2, 3) or any(type(x) is not int for x in ids):
         raise Problem("source_mismatch", 409)
+    dual = len(ids) == 3
+    if dual and data.get("approve_b") is not True:
+        raise Problem("consent_required", 403)
     records = [find(state.get("statistics", []), i, "no_claim") for i in ids]
-    a, b = records
-    if (any(not r["enabled"] or r["current_file"] != a["file"] or r["file"] != a["file"]
-            for r in records) or a["packet"]["projection"] != b["packet"]["projection"]
+    a, b = records[:2]
+    if (any(not r["enabled"] or r["current_file"] != r["file"] for r in records)
+            or a["file"] != b["file"] or a["packet"]["projection"] != b["packet"]["projection"]
             or a["packet"]["result"]["recipe"] == b["packet"]["result"]["recipe"]):
         raise Problem("source_mismatch", 409)
-    file = find(state["files"], a["file"])
-    for r in records:
-        checked = validate_packet(file, r)
-        check_original(checked, "." + file["kind"], db.get(file["objects"]["original"]))
+    groups = [records[:2]]
+    if dual:
+        left, right = (r["packet"]["projection"]["scope"] for r in (a, records[2]))
+        if left["source_sha256"] == right["source_sha256"]:
+            raise Problem("same_original", 409)
+        if left["unit"] != right["unit"] or left["unit"] == "unknown":
+            raise Problem("lineage_unit", 409)
+        groups.append(records[2:])
+    graphs, tokens = [], []
+    for slot, group in enumerate(groups):
+        fields = data.get("fields_b" if slot else "fields")
+        if (type(fields) is not list or any(f not in ("source", "numbers") for f in fields)
+                or len(set(fields)) != len(fields)):
+            raise Problem("source_mismatch", 409)
+        token = data.get("token_b" if slot else "token", str(uuid4()))
+        try:
+            if type(token) is not str or str(UUID(token, version=4)) != token or token in tokens:
+                raise ValueError
+        except ValueError:
+            raise Problem("column_digest", 409) from None
+        tokens.append(token)
+        file = find(state["files"], group[0]["file"])
+        table = _table(db, file)
+        for r in group:
+            validate_packet(file, r)
+            check_table(r, table)
+        graphs.append(_lineage_graph(group, fields, token))
+    doc = dict(format="verid-two-tables/1", A=graphs[0], B=graphs[1]) if dual else graphs[0]
+    raw = canonical(doc)
+    digest = sha(raw)
+    if any(k in data for k in ("token", "token_b", "expect")) and data.get("expect") != digest:
+        raise Problem("column_digest", 409)
+    response = dict(token=tokens[0], raw=raw.decode("ascii"), digest=digest)
+    if dual:
+        response["token_b"] = tokens[1]
+    return response
 
-    token = data.get("token", str(uuid4()))
-    try:
-        if type(token) is not str or str(UUID(token, version=4)) != token:
-            raise ValueError
-    except ValueError:
-        raise Problem("column_digest", 409) from None
+
+def _lineage_graph(records, fields, token):
+    a = records[0]
     prefix = "urn:uuid:" + token + "#"
     prov = "http://www.w3.org/ns/prov#"
     ns = "https://zeruik.github.io/verid/ns/lineage/1#"
@@ -184,11 +215,7 @@ def lineage(db, state, data):
                      divisor=result.get("divisor", len(p["values"]))) if exact else {}))
         node(name + "Assessment", "Entity", dict(wasDerivedFrom=name + "Result"),
              **(dict(stated=Fraction(claim["stated"]), verdict=claim["status"]) if exact else {}))
-    raw = canonical(graph)
-    digest = sha(raw)
-    if ("token" in data or "expect" in data) and data.get("expect") != digest:
-        raise Problem("column_digest", 409)
-    return dict(token=token, raw=raw.decode("ascii"), digest=digest)
+    return graph
 
 
 def replay_lineage(report, suffix, content):
@@ -213,4 +240,4 @@ def replay_lineage(report, suffix, content):
         observed = total/n if item["recipe"] == MEAN else squares/int(item["divisor"])
         if observed != Fraction(item["exact"]):
             raise Problem("projection_mismatch", 409)
-    return dict(report, original_replay="both_reproduced")
+    return dict(report, original_replay="one_reproduced" if len(report["statistics"]) == 1 else "both_reproduced")

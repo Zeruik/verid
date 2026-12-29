@@ -97,3 +97,21 @@ Cancel or Escape stops waiting for a manifest inspection or original replay. Aft
 The last five attempts in this page keep only stage labels and elapsed milliseconds in memory. Reopen the dialog in the same page to review them. Reloading clears them. Read completion refers to browser file bytes. Response headers do not establish that the application consumed the reply. Browser automation timeouts are separate. No receipt or ZIP attempt log is created.
 
 同一页面重开对话框可查看最近五次等待，刷新即清空。仅在内存保留阶段名称和本次耗时，不记录文件名、路径、摘要或内容。读取完成指浏览器已读入文件字节。收到响应头仍不能说明页面取得完整结果。自动化命令超时另算。此记录不写 ZIP 尝试日志，不是成功回执。
+## Development only · Two inputs and three claims / 开发分支限定的两表三项
+
+After 0.1.17, the graph picker may add one active claim B from another current synthetic table in the same study. A still consists of two distinct methods on one pinned column. Both tables must declare the same input unit and have different byte digests. Each original is parsed once per check. No cross-study joins, conversions, row pairing or pooling. Different bytes do not establish independent samples.
+
+在同一研究的 A 表选一项声明，再选相同列的另一种算法，可加选 B 表的一项有效声明。A 共享一次原件解析，B 单独解析。仅接受两份不同字节的当前合成表，输入单位须一致。不跨研究、不配对样本、不合并总体、不自动换算。字节不同也可能只是备注不同。
+
+Select the two disclosure groups independently for A and B. Approve B and then the complete preview. Review exact plaintext before local save. With no B selected the original single-table format remains available. A dual download is a Verid JSON object with exactly format = verid-two-tables/1, A and B. Each array uses a separate document UUID and the restricted vocabulary above. A has eight nodes and nine edges. B has five nodes and five edges. The wrapper is not a standard JSON-LD document. The 0.1.17 reader cannot inspect this wrapper.
+
+A、B 的摘要和精确值各自默认关闭。批准 B 后再确认预览，核对明文后本地另存。不选 B 仍输出原两项格式。新文件 verid-two-tables.json 为自有封装，A、B 使用互不相同的文档标识。0.1.17 读取器不能打开此封装。审计历史中选择清单，填入独立可信摘要。只对同时披露来源和数值的组开放原件复算。选择一组及其原件并批准，复算另一组需重开清单重新批准。不披露时无法由接收者确认两表单位或身份。当前授权、抽样关系与真实性未知。
+
+Synthetic check / 合成例：A uses the CSV above with mean 20 and population variance 8/3 against 3. For B use the second column below, cm, sample variance stated as 8. The squared deviations sum to 18 so the result is 9 with divisor 2. B 的声明与结果冲突。未选备注不写入清单，但会影响整份文件摘要。清单可关联且下载后不可召回。
+
+```csv
+station,span,memo
+R,9,omit-one
+S,15,omit-two
+T,12,omit-three
+```

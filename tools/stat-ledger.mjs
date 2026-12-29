@@ -760,6 +760,46 @@ finally:
     assert.deepEqual(await readFile(db),frozen);assert.deepEqual(await readdir(downloads),[]);
     console.log('PASS cross-source CSV/XLSX equal variance, swapped measurements, historical reopen, no downloads');return;
   }
+  if(process.env.VERID_IMPACT==='dual'){
+    const second=join(other,'repeat.csv'),body='station,span,memo\nR,9,omit-one\nS,15,omit-two\nT,12,omit-three\n';
+    await writeFile(second,body);
+    await upload(source);await record('20',false,2,0);await tab('files');await record('3',false,2,2);
+    await tab('files');await upload(second);await record('8',false,2,1);
+    await restart(true);await inspect(3);
+    const frozen=await readFile(db);
+    const preview=async full=>{
+      await act('lineage');await select('peer',1);await select('extra',1);
+      await click('[name=source]');await click('[name=numbers]');
+      if(full){await click('[name=sourceB]');await click('[name=numbersB]');}
+      await click('[name=approveB]');await click('[name=consent]');await confirm();await find('#lineage-json');
+      const doc=JSON.parse(await text('#lineage-json'));
+      assert.equal(doc.A.length,8);assert.equal(doc.B.length,5);
+      assert.doesNotMatch(JSON.stringify(doc),/draw\.csv|repeat\.csv|omit-|site|station|memo/);
+      if(!full)assert.doesNotMatch(JSON.stringify(doc.B),/sha256|verdict|divisor|#exact/);
+    };
+    await preview(false);await close();assert.deepEqual(await readdir(downloads),[]);
+    await preview(true);const hash=await text('#lineage-digest');
+    await click('[name=consent]');await confirm();await completedDownload('verid-two-tables.json');
+    const path=join(downloads,'verid-two-tables.json');
+    assert.equal(createHash('sha256').update(await readFile(path)).digest('hex'),hash);
+    await restart(true);await tab('audit');
+    for(const [i,file] of [[1,source],[2,second]]){
+      await act('open-lineage');await attach([path],'[name=manifest]');await type('[name=digest]',hash);
+      await click('[name=approve]');await confirm();await find('#dual-review');
+      assert.match(await text('#dual-review'),/20 → 20[\s\S]*3 → 8\/3[\s\S]*8 → 9/);
+      await select('slot',i);
+      if(i===2){
+        await attach([source],'[name=original]');await click('[name=approve]');await confirm();
+        await until(async()=>Boolean(await text('#dialog-error')),'reject swapped originals');
+        assert.match(await text('#dialog-error'),/不匹配/);
+      }
+      await attach([file],'[name=original]');await click('[name=approve]');await confirm();await find('#lineage-state');
+      assert.match(await text('#lineage-state'),i===1?/A · 两项/:/B · 一项/);await close();
+    }
+    assert.deepEqual(await readFile(db),frozen);assert.equal(await readFile(source,'utf8'),raw);
+    assert.equal(await readFile(second,'utf8'),body);
+    console.log('PASS A mean 20, population 8/3, B sample 9, separate approval, swapped original refused',hash);return;
+  }
   if(process.env.VERID_IMPACT==='lineage-switch'){
     await upload(source);await record('20',false,2,0);
     await tab('files');await record('3',false,2,2);

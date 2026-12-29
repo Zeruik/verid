@@ -128,6 +128,61 @@ class Statistics(unittest.TestCase):
             inspect(**args, inputs=original(self.raw), approve_original=True)
         self.assertFalse(blank.exists())
 
+    def test_dual_lineage_scope_and_replay(self):
+        import base64
+        from verid.column import MEAN
+        from verid.impact import _table
+        second = b"station,span,memo\nR,9,omit-one\nS,15,omit-two\nT,12,omit-three\n"
+        def extra(name, raw, unit):
+            f = self.act("import", files=[upload(name, raw, unit=unit)])["outcome"]["files"][0]
+            return self.save(file=f, recipe=SAMPLE, unit=unit, claimed="8")
+
+        a, b = self.save(recipe=MEAN, claimed="20"), self.save()
+        c = extra("repeat.csv", second, "cm")
+        fields = ["source", "numbers"]
+        args = dict(stats=[a,b,c], consent=True, approve_b=True, fields=fields, fields_b=[])
+        with patch("verid.impact._table", wraps=_table) as parser:
+            preview = self.act("lineage", **args)
+            self.assertEqual(parser.call_count, 2)
+        blank = self.path.parent / "unused.db"
+        def inspect(doc, slot=None, source=None):
+            req = dict(raw=doc["raw"], digest=doc["digest"], consent=True, inputs=[])
+            if source:
+                req.update(approve_original=True, slot=slot,
+                           inputs=[dict(suffix=".csv", data=base64.b64encode(source).decode())])
+            return perform(blank, "inspect-lineage", req, readonly=True)
+
+        groups = inspect(preview)["groups"]
+        self.assertEqual([len(g["edges"]) for g in groups.values()], [9,5])
+        self.assertNotIn(sha(second), preview["raw"])
+        self.assertEqual(groups["B"]["disclosure"], dict(source="withheld", numbers="withheld"))
+        self.assertEqual(inspect(preview, "A", self.raw)["original_replay"], "both_reproduced")
+        with self.assertRaisesRegex(Problem, "lineage_incomplete"):
+            inspect(preview, "B", second)
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            self.act("lineage", **dict(args, approve_b=False))
+        with self.assertRaisesRegex(Problem, "column_digest"):
+            self.act("lineage", **dict(args, fields_b=fields, token=preview["token"],
+                                       token_b=preview["token_b"], expect=preview["digest"]))
+        doc = self.act("lineage", **dict(args, fields_b=fields))
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            inspect(doc, "B", self.raw)
+        with self.assertRaisesRegex(Problem, "consent_required"):
+            inspect(doc, None, second)
+        report = inspect(doc, "B", second)
+        self.assertEqual(report["original_replay"], "one_reproduced")
+        self.assertEqual(report["statistics"]["sample"]["exact"], "9")
+        self.assertEqual(report["statistics"]["sample"]["verdict"], "conflict")
+        self.assertFalse(blank.exists())
+        other = extra("different.csv", second.replace(b"span", b"time"), "s")
+        with self.assertRaisesRegex(Problem, "lineage_unit"):
+            self.act("lineage", **dict(args, stats=[a,b,other]))
+        with self.assertRaisesRegex(Problem, "same_original"):
+            self.act("lineage", **dict(args, stats=[a,b,b]))
+        self.act("toggle-stat", stat=c, enabled=False, reason="end B")
+        with self.assertRaisesRegex(Problem, "source_mismatch"):
+            self.act("lineage", **args)
+
     def test_lineage_stale_or_unapproved(self):
         ids = [self.save(), self.save(recipe=SAMPLE)]
         args = dict(stats=ids, consent=True, fields=[])

@@ -36,13 +36,30 @@ def verify(raw, expected=None):
     require(expected is None or digest == expected)
     graph = json.loads(raw.decode("ascii"))
     # Round trip also rejects repeated JSON properties, whitespace and escape variants.
-    require(isinstance(graph, list) and len(graph) == 8)
+    dual = isinstance(graph, dict)
     require(json.dumps(graph, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode() == raw)
+    if dual:
+        require(set(graph) == {"format", "A", "B"} and graph["format"] == "verid-two-tables/1")
+        groups = {"A": _group(graph["A"], 2), "B": _group(graph["B"], 1)}
+        a, b = groups.values()
+        require(graph["A"][0]["@id"] != graph["B"][0]["@id"])
+        if a["source"] and b["source"]:
+            require(a["source"]["sha256"] != b["source"]["sha256"])
+        if all("unit" in x["column"] for x in groups.values()):
+            require(a["column"]["unit"] == b["column"]["unit"])
+        result = dict(groups=groups, format=graph["format"], identity="unknown")
+    else:
+        result = _group(graph, 2)
+    return dict(result, sha256=digest, external_digest="matched" if expected else "not supplied")
+
+
+def _group(graph, count):
+    require(isinstance(graph, list) and len(graph) == 2 + count*3)
     prefix, sep, role = graph[0]["@id"].partition("#")
     require(sep and role == "synthetic" and re.fullmatch(
         r"urn:uuid:[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", prefix))
     nodes = {entry["@id"]: entry for entry in graph}
-    require(len(nodes) == 8)
+    require(len(nodes) == len(graph))
     edges = []
 
     def node(name, kind, links, fields):
@@ -91,11 +108,10 @@ def verify(raw, expected=None):
             require(name == "mean" or (value >= 0 and (n > 1 or value == 0)))
             require(check["verdict"] == ("match" if value == stated else "conflict"))
         results[name] = dict(**method, **out, **check)
-    require(len(results) == 2)
+    require(len(results) == count)
     if exact and "sample" in results and "population" in results:
         require(number(results["sample"]["exact"])*(n-1) == number(results["population"]["exact"])*n)
-    return dict(sha256=digest, external_digest="matched" if expected else "not supplied",
-                edges=edges, source=origin, column=column, statistics=results,
+    return dict(edges=edges, source=origin, column=column, statistics=results,
                 disclosure=dict(source="disclosed" if source else "withheld",
                                 numbers="disclosed" if exact else "withheld"),
                 original_replay="unavailable", current_permission="unknown", authenticity="unknown")
