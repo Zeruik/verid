@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "bytes": 98505,
+      "file": "C/calls.jsonl",
+      "sha256": "b3fc89aaa221c8dd88968489d6ef8dbf124fcffa8e55cb65b377d6b11350e1f1"
+    },
+    {
+      "bytes": 98505,
+      "file": "G/calls.jsonl",
+      "sha256": "b3fc89aaa221c8dd88968489d6ef8dbf124fcffa8e55cb65b377d6b11350e1f1"
+    },
+    {
+      "bytes": 521,
+      "file": "LICENSE-data.txt",
+      "sha256": "20a1121bc494803dda1d8fe1888f0cbf9b8192d992b4532f6b4da36a56d4afd0"
+    },
+    {
+      "bytes": 1130,
+      "file": "README.md",
+      "sha256": "7fc2f8ad797e2eabbda23b041efd12c8e83df8104512d665de8306c5c89c4472"
+    }
+  ],
+  "schema": "VERID-E5.2-observed-partial/1"
+}
