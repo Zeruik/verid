@@ -1,0 +1,6 @@
+Copyright 2026 Xin Hu (TechABJ / Zeruik).
+
+Original synthetic Study VII alternate-runtime reproduction records and metadata in this directory are licensed under Creative Commons Attribution 4.0 International:
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribute Xin Hu (TechABJ / Zeruik), Verid Study VII finite graph cross-runtime archive, the published version and repository link; identify modifications. Original research software is licensed separately under MIT in the original Study VII archive. No third-party runtime or data are distributed.

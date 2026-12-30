@@ -1,0 +1,65 @@
+{
+  "entries": [
+    {
+      "bytes": 1082,
+      "file": "LICENSE-code",
+      "sha256": "69a1bed2aab355797572df76b1f0beda559a6ea3dab8b4ff07520a7e45254105"
+    },
+    {
+      "bytes": 563,
+      "file": "LICENSE-data.txt",
+      "sha256": "6adb07c539fc2189ba647852ffcf5d77a79d04f7b05f274f6f70af3444998526"
+    },
+    {
+      "bytes": 738,
+      "file": "PROSPECTIVE-SCOPE.txt",
+      "sha256": "6467e20ae3b4a03fc84e891605b7c83ef2f3a9e978f7cb7b041de5d5b300cc3e"
+    },
+    {
+      "bytes": 1747,
+      "file": "README.md",
+      "sha256": "40c4b9f871bec11e0fafe663f11483542c305dbabe7a0cd045dcda814a2512fc"
+    },
+    {
+      "bytes": 748,
+      "file": "alternate-lock.json",
+      "sha256": "ec77ed5e64f2ba8bd2b54fbc0c41e189a34391d3d943c4682621a24c5ebade66"
+    },
+    {
+      "bytes": 1217,
+      "file": "completion.json",
+      "sha256": "56d65ba47b848344dcfd962e78bdef3052a5b079080e4694604cb23e363e28c7"
+    },
+    {
+      "bytes": 2,
+      "file": "exit.txt",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "bytes": 0,
+      "file": "mismatches.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 457,
+      "file": "result-identity.json",
+      "sha256": "7948f196df2b6732ecd82c03b35c090c3938799f9abaa3eef99590b71b19840a"
+    },
+    {
+      "bytes": 222,
+      "file": "start.json",
+      "sha256": "2eb831ad490b3a89420250fe583f1f3b46ceb764681c9270f8b782c6ed14aff4"
+    },
+    {
+      "bytes": 0,
+      "file": "stderr.bin",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 1217,
+      "file": "stdout.bin",
+      "sha256": "56d65ba47b848344dcfd962e78bdef3052a5b079080e4694604cb23e363e28c7"
+    }
+  ],
+  "schema": "VERID-E7-cross-runtime-publication/1"
+}
