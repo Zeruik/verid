@@ -1,0 +1,215 @@
+{
+  "files": [
+    {
+      "bytes": 1082,
+      "path": "LICENSE-code",
+      "sha256": "69a1bed2aab355797572df76b1f0beda559a6ea3dab8b4ff07520a7e45254105"
+    },
+    {
+      "bytes": 521,
+      "path": "LICENSE-data.txt",
+      "sha256": "20a1121bc494803dda1d8fe1888f0cbf9b8192d992b4532f6b4da36a56d4afd0"
+    },
+    {
+      "bytes": 1619,
+      "path": "README.md",
+      "sha256": "d6bb113fbab01ecfd015e665a9407b879a64a16d94b871a62e78c10fb44d3705"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-X-v1.csv",
+      "sha256": "99a838b7349ab3be3bcdb235ea3d0267f8f6d477fad6f75e9a5b8a1797804975"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-X-v2.csv",
+      "sha256": "99a838b7349ab3be3bcdb235ea3d0267f8f6d477fad6f75e9a5b8a1797804975"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-X-v3.csv",
+      "sha256": "01da24f41691d543ef1d1159c1cada14a21d98fb3e61baa22b75c2e85e221671"
+    },
+    {
+      "bytes": 48,
+      "path": "data/A-X-v4.csv",
+      "sha256": "2bb89ae502e785d3695825f237773a518dde540a87a3ee0140b4e18a97c4f119"
+    },
+    {
+      "bytes": 48,
+      "path": "data/A-X-v5.csv",
+      "sha256": "e26035e8df6252d0b6cdd7edd614bbdb1bf1d5b4eacf6183f84f7b371dba663f"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-Y-v1.csv",
+      "sha256": "a00f1aef8f2edb5c22deda1e1a4679f200d396bacedb5b54e10fcab2f5446fcd"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-Y-v2.csv",
+      "sha256": "a00f1aef8f2edb5c22deda1e1a4679f200d396bacedb5b54e10fcab2f5446fcd"
+    },
+    {
+      "bytes": 46,
+      "path": "data/A-Y-v3.csv",
+      "sha256": "820334c04bc4aa1dcbb1189e5c3a8b7c3ed898e976f9e2a39ff62d4eb7efcf2f"
+    },
+    {
+      "bytes": 66,
+      "path": "data/B-X-v1.csv",
+      "sha256": "1d2e37114b67ef1ba4d38dbc0d6eba62d8dd241a40f0e6466a2d0e1c985a31d5"
+    },
+    {
+      "bytes": 66,
+      "path": "data/B-X-v2.csv",
+      "sha256": "1d2e37114b67ef1ba4d38dbc0d6eba62d8dd241a40f0e6466a2d0e1c985a31d5"
+    },
+    {
+      "bytes": 66,
+      "path": "data/B-X-v3.csv",
+      "sha256": "f18a25f2d714a71d7cdfa23b325f87aa7a2034b472d72b39dfddfab68640e0c8"
+    },
+    {
+      "bytes": 64,
+      "path": "data/B-X-v4.csv",
+      "sha256": "3195158784126d1fb4ee3093ed063780338cea392558440e5c6050aaef83ffce"
+    },
+    {
+      "bytes": 64,
+      "path": "data/B-X-v5.csv",
+      "sha256": "df97ecc190dd0d259a01e15f158809b5384f02733cb3e77869b09fbb90a54c9e"
+    },
+    {
+      "bytes": 64,
+      "path": "data/B-Y-v1.csv",
+      "sha256": "67caf2216aecf6112c5b9f635ec3f02cd5741b7f2c1a81e3e0aa364823972929"
+    },
+    {
+      "bytes": 64,
+      "path": "data/B-Y-v2.csv",
+      "sha256": "67caf2216aecf6112c5b9f635ec3f02cd5741b7f2c1a81e3e0aa364823972929"
+    },
+    {
+      "bytes": 64,
+      "path": "data/B-Y-v3.csv",
+      "sha256": "8de5f865cc36d813a50856def5fe99122c61d4f43d6c055cf1d0a9ef4652ee0a"
+    },
+    {
+      "bytes": 66,
+      "path": "data/C-X-v1.csv",
+      "sha256": "3dfe11e051bde6fc951219441b8c0f416e844db9cfd1a90e42ca208176d7242c"
+    },
+    {
+      "bytes": 66,
+      "path": "data/C-X-v2.csv",
+      "sha256": "3dfe11e051bde6fc951219441b8c0f416e844db9cfd1a90e42ca208176d7242c"
+    },
+    {
+      "bytes": 66,
+      "path": "data/C-X-v3.csv",
+      "sha256": "0ab8ed4da5ac90ea1bce9df1a496827e43ec1f2a3dbfabad709b5bd13d1333eb"
+    },
+    {
+      "bytes": 68,
+      "path": "data/C-X-v4.csv",
+      "sha256": "6adcdc37fdb84a360c01c4f02b84d9c872282a70b3d044888f27f05333d8866b"
+    },
+    {
+      "bytes": 71,
+      "path": "data/C-X-v5.csv",
+      "sha256": "18bd5cb440f0d14d116def6e4de59937bd6b9409235381c5ca471ed035856b3a"
+    },
+    {
+      "bytes": 65,
+      "path": "data/C-Y-v1.csv",
+      "sha256": "98cec3a0d975e962ccd38cd974ceb40ea0da4d67de04c8df43a9634e8c3d1214"
+    },
+    {
+      "bytes": 65,
+      "path": "data/C-Y-v2.csv",
+      "sha256": "98cec3a0d975e962ccd38cd974ceb40ea0da4d67de04c8df43a9634e8c3d1214"
+    },
+    {
+      "bytes": 65,
+      "path": "data/C-Y-v3.csv",
+      "sha256": "a49a02bdef5b990f0bdb3f5cef490de968d993b674035a75ffcce80919d8e8cd"
+    },
+    {
+      "bytes": 76,
+      "path": "data/D-X-v1.csv",
+      "sha256": "18a25243fd7797ce1a7a587b12e9cc85b836e6df12062223f21c4b43633328c6"
+    },
+    {
+      "bytes": 76,
+      "path": "data/D-X-v2.csv",
+      "sha256": "18a25243fd7797ce1a7a587b12e9cc85b836e6df12062223f21c4b43633328c6"
+    },
+    {
+      "bytes": 76,
+      "path": "data/D-X-v3.csv",
+      "sha256": "4b2e8a796423aca2afdd40c5b1e0084164550273f5c03def57ea515701705861"
+    },
+    {
+      "bytes": 65,
+      "path": "data/D-Y-v1.csv",
+      "sha256": "93e8fcbbf4c7835dc690bd3037faacbbb8b816868493f77edff2f28a27beddda"
+    },
+    {
+      "bytes": 65,
+      "path": "data/D-Y-v2.csv",
+      "sha256": "93e8fcbbf4c7835dc690bd3037faacbbb8b816868493f77edff2f28a27beddda"
+    },
+    {
+      "bytes": 65,
+      "path": "data/D-Y-v3.csv",
+      "sha256": "09e1ded155cc17fe10a4eb288236313972a9e23421abfcc3ca7f153d173f96ec"
+    },
+    {
+      "bytes": 67,
+      "path": "data/D-Y-v4.csv",
+      "sha256": "d8d0faad2185eaa209621942a00facb432bcd045c88944bd351f4e077044cce4"
+    },
+    {
+      "bytes": 67,
+      "path": "data/D-Y-v5.csv",
+      "sha256": "00c67739858d357fb011c66ccc896545c3509e2c32c7891f23b98b9623aee831"
+    },
+    {
+      "bytes": 18100,
+      "path": "data/public-manifest.json",
+      "sha256": "52be71ab4be10dcb32006b7da9eb082cb3c119ff1f1fde3fa64178b923559287"
+    },
+    {
+      "bytes": 45724,
+      "path": "data/public.json",
+      "sha256": "498bf837d040b34121cd981dfeb29d2c6f508e665aec3521858578171464c788"
+    },
+    {
+      "bytes": 17800,
+      "path": "driver/driver.py",
+      "sha256": "0c503f0a98e23e182299ca08c331e8538e730339c7a0547adde70c758d944963"
+    },
+    {
+      "bytes": 14772,
+      "path": "source/candidate.py",
+      "sha256": "55867a9d714f3e2f8176e2832c783fb6645a02faaed45f724da8409424e8e50e"
+    },
+    {
+      "bytes": 22683,
+      "path": "source/generic.py",
+      "sha256": "c8fe362eb28b63a42711af906baee7ff5b6e11b4618cc01fb984fab32ef4042c"
+    },
+    {
+      "bytes": 8074,
+      "path": "source/public_generator.py",
+      "sha256": "d1e5c36058046ff9a38b81abffebc1a67df425a7257cbb5a2c9c2b11e3f882e1"
+    }
+  ],
+  "licenses": {
+    "research_code": "MIT",
+    "synthetic_data": "CC-BY-4.0"
+  },
+  "schema": "VERID-E5.2-partial-artifact/1",
+  "scope": "original synthetic public fixtures and original research source only"
+}
