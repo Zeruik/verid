@@ -1,0 +1,11 @@
+Copyright 2026 Xin Hu (TechABJ / Zeruik).
+
+The original synthetic Verid Study VII protocol (source/protocol.json)
+and original observed synthetic data and metadata in observed/ are
+licensed under the Creative Commons Attribution 4.0 International License:
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+Attribute Xin Hu (TechABJ / Zeruik), Verid Study VII finite admissible-
+correspondence graph corpus, the published version and repository link;
+identify modifications. Original software code is licensed separately
+under MIT (LICENSE-code).

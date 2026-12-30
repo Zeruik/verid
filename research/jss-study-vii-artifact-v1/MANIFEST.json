@@ -1,0 +1,85 @@
+{
+  "entries": [
+    {
+      "bytes": 1082,
+      "file": "LICENSE-code",
+      "sha256": "69a1bed2aab355797572df76b1f0beda559a6ea3dab8b4ff07520a7e45254105"
+    },
+    {
+      "bytes": 551,
+      "file": "LICENSE-data.txt",
+      "sha256": "86befcc8496e61655912775e6a23e08f90f6649ef0cae3275bd2af9995f21976"
+    },
+    {
+      "bytes": 1787,
+      "file": "README.md",
+      "sha256": "995ad9559c1a90325963cf3134c7ea94f3659423f82b48391d0a29617a343a2b"
+    },
+    {
+      "bytes": 1217,
+      "file": "observed/completion.json",
+      "sha256": "d1382fb3a2f7e3d139fa1e57c8056ea280cacadc9b1e4954b116df0c684f9ce7"
+    },
+    {
+      "bytes": 247515,
+      "file": "observed/constant.jsonl.gz",
+      "sha256": "0e3bebeb1fd90571a90464538e0397beccba426f3d81673af8203f5716247976"
+    },
+    {
+      "bytes": 322792,
+      "file": "observed/distinct.jsonl.gz",
+      "sha256": "db7e80faf81255ffbb84a2194b8defa69b78ced2c95e1d6e89b596d682ea84be"
+    },
+    {
+      "bytes": 0,
+      "file": "observed/mismatches.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "bytes": 226,
+      "file": "observed/start.json",
+      "sha256": "d79a639e4763ee495dd35173a1bd297ad219accd336530ff5a24aa6332da9a4a"
+    },
+    {
+      "bytes": 1008,
+      "file": "observed/stream-identity.json",
+      "sha256": "461da44fcec84f7e915494a5c3d7e2fce222576163c76d6daf0f7e819833ba1f"
+    },
+    {
+      "bytes": 297985,
+      "file": "observed/ties.jsonl.gz",
+      "sha256": "5d7f65e8a913a8aa31e6aed7936f31dcb0e95e26f1142562cc155b8104c9991c"
+    },
+    {
+      "bytes": 4709,
+      "file": "source/candidate.py",
+      "sha256": "0af1198a72e34b23e2d8eb7fbb56d867f088e135ee98ee9d34efdf9f676147ca"
+    },
+    {
+      "bytes": 753,
+      "file": "source/lock.json",
+      "sha256": "2cf07f2a6de55659b59f938922e368038b44368e6b87c2bd3f92e259628e8976"
+    },
+    {
+      "bytes": 2469,
+      "file": "source/oracle.py",
+      "sha256": "30da9466072e4bacbb1e25da53a1b98d2f6d348d7d5a46014cc1ea2f10212773"
+    },
+    {
+      "bytes": 2293,
+      "file": "source/protocol.json",
+      "sha256": "1f53698c53d2a6cde34e6cf7eadf25e9355e3067fe1670a304988ce5abc7259c"
+    },
+    {
+      "bytes": 1210,
+      "file": "source/reference.py",
+      "sha256": "af3367e9f2b34f275482cca4204867921ce0226c063fb4eb561aa07a853bd427"
+    },
+    {
+      "bytes": 7072,
+      "file": "source/runner.py",
+      "sha256": "067ba771ccb0a88aa7701477559ab2aeba0bfdddcf57c8603863bd2fce60f8b3"
+    }
+  ],
+  "schema": "VERID-E7-publication-v1"
+}

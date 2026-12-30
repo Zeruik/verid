@@ -1,0 +1,35 @@
+{
+  "original_bytes": 31218269,
+  "original_order": [
+    "distinct",
+    "ties",
+    "constant"
+  ],
+  "original_sha256": "c402134deff1c43e88671687c29365eebe38e3e314bda010e9100e706489540e",
+  "parts": [
+    {
+      "compressed_bytes": 322792,
+      "decompressed_bytes": 10704537,
+      "decompressed_sha256": "deb101ebc8453e5526277196bf47046bb439bc772f73af1ffba067832c1cbf4d",
+      "name": "distinct.jsonl.gz",
+      "pattern": "distinct",
+      "records": 65536
+    },
+    {
+      "compressed_bytes": 297985,
+      "decompressed_bytes": 10343209,
+      "decompressed_sha256": "c41568352fe1d1a1a62d96366f31e2b812722d93599693c322fa91c2458624cb",
+      "name": "ties.jsonl.gz",
+      "pattern": "ties",
+      "records": 65536
+    },
+    {
+      "compressed_bytes": 247515,
+      "decompressed_bytes": 10170523,
+      "decompressed_sha256": "c98f54b51cb75de484a607a2c79b7fadde438c1f95f7a6856ebaf9a1f568c738",
+      "name": "constant.jsonl.gz",
+      "pattern": "constant",
+      "records": 65536
+    }
+  ]
+}
