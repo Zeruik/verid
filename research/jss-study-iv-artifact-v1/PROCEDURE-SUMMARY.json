@@ -1,0 +1,27 @@
+{
+  "C": {
+    "launched": true,
+    "procedure_complete": true,
+    "raw_lines": 779,
+    "returncode": 0,
+    "source_unchanged": true,
+    "stderr_bytes": 0,
+    "stdout_bytes": 3892038,
+    "stdout_sha256": "3981cf4abc35cdaa5ac33c4139326efb33fe66a56e6ebc93e80b93e4a4c8334b",
+    "terminated": true,
+    "timeout": false
+  },
+  "G3": {
+    "launched": true,
+    "procedure_complete": true,
+    "raw_lines": 779,
+    "returncode": 0,
+    "source_unchanged": true,
+    "stderr_bytes": 0,
+    "stdout_bytes": 7247909,
+    "stdout_sha256": "b44eba116bde5831e710476088c854e3ff2ea7dd826330abfbfc857842091399",
+    "terminated": true,
+    "timeout": false
+  },
+  "scope": "sanitized historical procedural metadata only, not observed raw data or independent verdict"
+}

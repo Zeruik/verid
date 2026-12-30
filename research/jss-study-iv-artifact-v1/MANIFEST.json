@@ -1,0 +1,80 @@
+{
+  "files": [
+    {
+      "bytes": 1082,
+      "path": "LICENSE-code",
+      "sha256": "69a1bed2aab355797572df76b1f0beda559a6ea3dab8b4ff07520a7e45254105"
+    },
+    {
+      "bytes": 408,
+      "path": "LICENSE-data.txt",
+      "sha256": "9b01397ac20c52d56720df6a79c8b74dc14495467a3b749a7ba5c1b39aab474c"
+    },
+    {
+      "bytes": 764,
+      "path": "PROCEDURE-SUMMARY.json",
+      "sha256": "a061bb935f2727fab8a9cf0c34379144639119391bdb3460b86e4ba6ce8052fc"
+    },
+    {
+      "bytes": 1271,
+      "path": "README.md",
+      "sha256": "1d6ef6f755d36cc123fd0441f3a4b68c8ae0f5848f798dabca847d838eae7eef"
+    },
+    {
+      "bytes": 1186,
+      "path": "arms/C/adapter.py",
+      "sha256": "397b88fb4a75e5e2b997a97c81fda81739cc762e85552d169d7c62f9b4ed403f"
+    },
+    {
+      "bytes": 12682,
+      "path": "arms/C/driver.py",
+      "sha256": "4a6f4fd48af19f92be2bc42f6ced5e9f105075dc6ace14bd039ba66a405fcf98"
+    },
+    {
+      "bytes": 5311,
+      "path": "arms/C/public.json",
+      "sha256": "e1f0cbec1c1217885334b774e4cff2b60864bc13dad14e70074e11cadfdb66a2"
+    },
+    {
+      "bytes": 30459,
+      "path": "arms/C/subject.py",
+      "sha256": "0e2aa2e3c05be1412f56f6e925513c38e9daa8e01d67c134f330ecc9769d2349"
+    },
+    {
+      "bytes": 472,
+      "path": "arms/C/subject_lock.json",
+      "sha256": "938dc1005f6237d11c9103ec393c1889e40a8de9bbdc1c1ccac65b9b56cca885"
+    },
+    {
+      "bytes": 1502,
+      "path": "arms/G3/adapter.py",
+      "sha256": "e6b694d090e91f8a030bee119a3796c0c590ce1a3071fa3640e656a7d6727025"
+    },
+    {
+      "bytes": 12682,
+      "path": "arms/G3/driver.py",
+      "sha256": "4a6f4fd48af19f92be2bc42f6ced5e9f105075dc6ace14bd039ba66a405fcf98"
+    },
+    {
+      "bytes": 5311,
+      "path": "arms/G3/public.json",
+      "sha256": "e1f0cbec1c1217885334b774e4cff2b60864bc13dad14e70074e11cadfdb66a2"
+    },
+    {
+      "bytes": 31765,
+      "path": "arms/G3/subject.py",
+      "sha256": "861af86c203ee31893305db483d970e702eb4739392831474313a87baa429213"
+    },
+    {
+      "bytes": 473,
+      "path": "arms/G3/subject_lock.json",
+      "sha256": "332da2314382d4ad3f822cf0147808dcf9407567a0404273c1727639647046e4"
+    }
+  ],
+  "licenses": {
+    "original_research_code": "MIT",
+    "original_synthetic_data": "CC-BY-4.0"
+  },
+  "schema": "Verid-E5.1-publication-v1-ready-01/1",
+  "scope": "partial research artifact; exact original allowlist and new documentation"
+}
