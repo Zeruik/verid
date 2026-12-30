@@ -1,0 +1,37 @@
+{
+  "schema": "VERID-E6-investigator-acquisition/1",
+  "files": [
+    {
+      "path": "inputs/v51-north.csv",
+      "bytes": 7045,
+      "sha256": "e0858baebbb98bbb853adbedb7c15b51174f542cc305f2e482f366f64ae0f91a",
+      "official_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+      "final_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+      "acquired_utc": "REPLACE_WITH_ACTUAL_UTC_TIMESTAMP"
+    },
+    {
+      "path": "inputs/v51-south.csv",
+      "bytes": 7056,
+      "sha256": "0dbae8c861b5c1bde5ce3d140c65ea35e31077f721ab7ab7926e9a6e04561661",
+      "official_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+      "final_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+      "acquired_utc": "REPLACE_WITH_ACTUAL_UTC_TIMESTAMP"
+    },
+    {
+      "path": "inputs/v52-north.csv",
+      "bytes": 7026,
+      "sha256": "c935450f9e4b060d3faefe75a39216f0e93d0a28042ba689ac970f8fe1413acc",
+      "official_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+      "final_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+      "acquired_utc": "REPLACE_WITH_ACTUAL_UTC_TIMESTAMP"
+    },
+    {
+      "path": "inputs/v52-south.csv",
+      "bytes": 7050,
+      "sha256": "4b1e684fda50c3a366e82c31f0a531eae86839b2ec2227ea1ed6580600287c6d",
+      "official_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+      "final_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+      "acquired_utc": "REPLACE_WITH_ACTUAL_UTC_TIMESTAMP"
+    }
+  ]
+}

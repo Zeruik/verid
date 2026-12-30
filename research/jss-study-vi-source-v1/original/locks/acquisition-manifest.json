@@ -1,0 +1,82 @@
+[
+  {
+    "file": "v51-north.csv",
+    "url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+    "expected_bytes": 7045,
+    "expected_sha256": "e0858baebbb98bbb853adbedb7c15b51174f542cc305f2e482f366f64ae0f91a",
+    "utc": "2026-12-30T09:23:13.196909+00:00",
+    "status": 200,
+    "final_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+    "headers": {
+      "Content-Type": "text/csv",
+      "Last-Modified": "Thu, 17 Dec 2026 19:00:49 GMT",
+      "ETag": "\"1b85-662d90283d5bd\""
+    },
+    "actual_bytes": 7045,
+    "sha256": "e0858baebbb98bbb853adbedb7c15b51174f542cc305f2e482f366f64ae0f91a",
+    "rows": 177,
+    "unique_years": 177,
+    "closed_years": 176,
+    "match": true
+  },
+  {
+    "file": "v51-south.csv",
+    "url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+    "expected_bytes": 7056,
+    "expected_sha256": "0dbae8c861b5c1bde5ce3d140c65ea35e31077f721ab7ab7926e9a6e04561661",
+    "utc": "2026-12-30T09:23:17.128405+00:00",
+    "status": 200,
+    "final_url": "https://www.metoffice.gov.uk/hadobs/hadcrut5/data/HadCRUT.5.1.0.0/analysis/diagnostics/HadCRUT.5.1.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+    "headers": {
+      "Content-Type": "text/csv",
+      "Last-Modified": "Thu, 17 Dec 2026 19:00:49 GMT",
+      "ETag": "\"1b90-662d90283d5bd\""
+    },
+    "actual_bytes": 7056,
+    "sha256": "0dbae8c861b5c1bde5ce3d140c65ea35e31077f721ab7ab7926e9a6e04561661",
+    "rows": 177,
+    "unique_years": 177,
+    "closed_years": 176,
+    "match": true
+  },
+  {
+    "file": "v52-north.csv",
+    "url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+    "expected_bytes": 7026,
+    "expected_sha256": "c935450f9e4b060d3faefe75a39216f0e93d0a28042ba689ac970f8fe1413acc",
+    "utc": "2026-12-30T09:23:23.577601+00:00",
+    "status": 200,
+    "final_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.northern_hemisphere.annual.csv",
+    "headers": {
+      "Content-Type": "text/csv",
+      "Last-Modified": "Thu, 17 Dec 2026 19:02:36 GMT",
+      "ETag": "\"1b72-662d908e45f4f\""
+    },
+    "actual_bytes": 7026,
+    "sha256": "c935450f9e4b060d3faefe75a39216f0e93d0a28042ba689ac970f8fe1413acc",
+    "rows": 177,
+    "unique_years": 177,
+    "closed_years": 176,
+    "match": true
+  },
+  {
+    "file": "v52-south.csv",
+    "url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+    "expected_bytes": 7050,
+    "expected_sha256": "4b1e684fda50c3a366e82c31f0a531eae86839b2ec2227ea1ed6580600287c6d",
+    "utc": "2026-12-30T09:23:27.645525+00:00",
+    "status": 200,
+    "final_url": "https://hadleyserver.metoffice.gov.uk/hadcrut5/data/HadCRUT.5.2.0.0/analysis/diagnostics/HadCRUT.5.2.0.0.analysis.summary_series.southern_hemisphere.annual.csv",
+    "headers": {
+      "Content-Type": "text/csv",
+      "Last-Modified": "Thu, 17 Dec 2026 19:02:36 GMT",
+      "ETag": "\"1b8a-662d908e5229f\""
+    },
+    "actual_bytes": 7050,
+    "sha256": "4b1e684fda50c3a366e82c31f0a531eae86839b2ec2227ea1ed6580600287c6d",
+    "rows": 177,
+    "unique_years": 177,
+    "closed_years": 176,
+    "match": true
+  }
+]

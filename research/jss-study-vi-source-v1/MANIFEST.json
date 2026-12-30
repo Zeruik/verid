@@ -1,0 +1,80 @@
+{
+  "files": [
+    {
+      "bytes": 741,
+      "path": "DATA-RIGHTS.txt",
+      "sha256": "b17c598b0cf42b6a423733ccbc553b43d29590565ce7d3b3cd6b9af65858b6f4"
+    },
+    {
+      "bytes": 1082,
+      "path": "LICENSE-code",
+      "sha256": "69a1bed2aab355797572df76b1f0beda559a6ea3dab8b4ff07520a7e45254105"
+    },
+    {
+      "bytes": 1932,
+      "path": "README.md",
+      "sha256": "07845c7fa642ae73d6647c2b1a8cc78783e50684ab27b0bc72569a01166928cf"
+    },
+    {
+      "bytes": 3686,
+      "path": "original/locks/acquisition-manifest.json",
+      "sha256": "96fd0bb4e5da6c1c4131000acee507530d9aee977969844530d794873fcb4845"
+    },
+    {
+      "bytes": 5842,
+      "path": "original/sources/request-builder.py",
+      "sha256": "bfa01a695e8a0fa9a57124237f7a833b69cd5a6c6ef38dd5677fa9b8d63f9179"
+    },
+    {
+      "bytes": 26452,
+      "path": "original/sources/subject-C.py",
+      "sha256": "dfef11e5cf1935710bc14f1509ac2e22d926f6e36f9785fbe6b545ad7b7e22c5"
+    },
+    {
+      "bytes": 27043,
+      "path": "original/sources/subject-G.py",
+      "sha256": "a4254304ab3016fde27a89635040a04a7945cdd1d23d49a113c5f3b091f91d7e"
+    },
+    {
+      "bytes": 39732,
+      "path": "portable/driver.py",
+      "sha256": "6f93c0489f261442499aee351de5c5053509a437164931e13defdd6cc161b02b"
+    },
+    {
+      "bytes": 2387,
+      "path": "portable/investigator-acquisition.template.json",
+      "sha256": "727c156e8ff3099db3520637d60a55ff4125d8f3f2ca8d300877fbff48c5696b"
+    },
+    {
+      "bytes": 23936,
+      "path": "portable/preparation.py",
+      "sha256": "21c86693503e9350c60c8dbc21008a22e37751a3b16bdb55880634f6b158563a"
+    },
+    {
+      "bytes": 1880,
+      "path": "portable/preparation.template.json",
+      "sha256": "187ce46acdbd3e5cf88cdb3a51a1efe1161302770d94248b062662c2ec5b17a6"
+    },
+    {
+      "bytes": 2905,
+      "path": "portable/provenance.json",
+      "sha256": "7ddc3e0ffa473d03a33493564a8fb30ddda9d1e26ce8c7fa0abf0241b1a9d9e4"
+    },
+    {
+      "bytes": 2724,
+      "path": "portable/subject-C.template.json",
+      "sha256": "38ea7d397f11a1bf65bbcbe3ea1eedf97f655218a60488e47d38d9911f6bdcd7"
+    },
+    {
+      "bytes": 2724,
+      "path": "portable/subject-G.template.json",
+      "sha256": "b19d129c011fcd151ea70fc659086cbbd8c25d27b00d8bd7a966481ba3f65b2e"
+    }
+  ],
+  "license": {
+    "external_data": "not redistributed; provider terms apply",
+    "original_research_code": "MIT"
+  },
+  "schema": "VERID-E6-source-metadata-partial-artifact/1",
+  "scope": "original research source, prospective portable code and factual acquisition metadata only; no third-party data"
+}

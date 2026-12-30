@@ -1,0 +1,78 @@
+{
+  "schema": "VERID-E6-portable-source-provenance/1",
+  "status": "PRIVATE_SOURCE_PROPOSAL_NOT_EXECUTED",
+  "unchanged": [
+    {
+      "path": "original/sources/request-builder.py",
+      "bytes": 5842,
+      "sha256": "bfa01a695e8a0fa9a57124237f7a833b69cd5a6c6ef38dd5677fa9b8d63f9179"
+    },
+    {
+      "path": "original/sources/subject-C.py",
+      "bytes": 26452,
+      "sha256": "dfef11e5cf1935710bc14f1509ac2e22d926f6e36f9785fbe6b545ad7b7e22c5"
+    },
+    {
+      "path": "original/sources/subject-G.py",
+      "bytes": 27043,
+      "sha256": "a4254304ab3016fde27a89635040a04a7945cdd1d23d49a113c5f3b091f91d7e"
+    },
+    {
+      "path": "original/locks/acquisition-manifest.json",
+      "bytes": 3686,
+      "sha256": "96fd0bb4e5da6c1c4131000acee507530d9aee977969844530d794873fcb4845"
+    }
+  ],
+  "derived_sources": [
+    {
+      "from": {
+        "path": "original/sources/preparation-controller.py",
+        "bytes": 15806,
+        "sha256": "ba1407db0e0bfbb4966ecfa57f802fa2a4dde1dc48665bfa0a18159dae8b6746"
+      },
+      "to": {
+        "path": "portable/preparation.py",
+        "bytes": 23936,
+        "sha256": "21c86693503e9350c60c8dbc21008a22e37751a3b16bdb55880634f6b158563a"
+      },
+      "changed": "fixed relative input/source/output paths, external runtime selection, separate investigator receipt, fresh path-dependent lock/start/manifest identity, historical canonical content checks"
+    },
+    {
+      "from": {
+        "path": "original/sources/driver.py",
+        "bytes": 28961,
+        "sha256": "34608584ddc1d5693d09585f4beb31c5647a95f4d9a704a5facfdf3793e3adf5"
+      },
+      "to": {
+        "path": "portable/driver.py",
+        "bytes": 39732,
+        "sha256": "6f93c0489f261442499aee351de5c5053509a437164931e13defdd6cc161b02b"
+      },
+      "changed": "fixed relative paths, separate investigator receipt, fresh preparation metadata and external runtime pin, immutable historical public payload/group checks; subject service/schedule unchanged"
+    }
+  ],
+  "historical_derived": [
+    {
+      "path": "derived/derived-anchors.json",
+      "bytes": 20555,
+      "sha256": "c786dc4b39f5db8cde7a1e53ad64ad3b55f327ed340bf9f3eb9db725c6e57d3f"
+    },
+    {
+      "path": "derived/public-dto.json",
+      "bytes": 1193004,
+      "sha256": "5602a5c67cc56cc242b55576ac4f1eb0d93e539020683501a131ee84225f7682"
+    }
+  ],
+  "fresh_metadata": [
+    "locks/preparation.json",
+    "runs/preparation/start.json",
+    "runs/preparation/public-manifest.json",
+    "locks/subject-C.json",
+    "locks/subject-G.json",
+    "runs/subject-C/start.json",
+    "runs/subject-G/start.json",
+    "runs/subject-C/complete.json",
+    "runs/subject-G/complete.json"
+  ],
+  "original_semantics": "all 14 canonical request digests, source binding, four exact derived anchor/binding records, payload byte/SHA fixed; do not compare relocated metadata bytes to original historical metadata identity"
+}
