@@ -124,3 +124,36 @@ jobs:
       - run: python3 -I -B -X utf8 tools/interop_check.py .work/sample.zip
       - run: python3 -I -B -X utf8 tools/test_linux_install.py
       - run: python3 -I -B -X utf8 tools/test_linux_install.py --archive
+
+  windows-toolchain:
+    name: Windows x64 toolchain inventory only (not installer acceptance)
+    if: github.repository == 'Zeruik/verid' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/review/v97-windows-gate'
+    runs-on: windows-2025
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Record build inputs for separate review before any installer run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $IsWindows -or -not [Environment]::Is64BitProcess -or
+              $PSVersionTable.PSVersion.Major -ne 7 -or !$env:ImageVersion) {
+            throw 'Windows x64 hosted image with PowerShell 7 required'
+          }
+          Write-Output "Image $env:ImageOS $env:ImageVersion"
+          Write-Output "PowerShell $($PSVersionTable.PSVersion)"
+          function Show-Component([string] $Path) {
+            $item = Get-Item -LiteralPath $Path
+            $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+            Write-Output "$($item.Name) $($item.VersionInfo.FileVersion) $hash"
+          }
+          Show-Component (Join-Path $PSHOME 'pwsh.exe')
+          Show-Component ([Microsoft.CodeAnalysis.MetadataReference].Assembly.Location)
+          Show-Component ([Microsoft.CodeAnalysis.CSharp.CSharpCompilation].Assembly.Location)
+          $base = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
+          foreach ($name in 'mscorlib','System','System.Core','System.Windows.Forms','System.Drawing',
+                   'System.Web.Extensions','System.IO.Compression','System.IO.Compression.FileSystem','Microsoft.CSharp') {
+            Show-Component (Join-Path $base "$name.dll")
+          }
+          Write-Output 'Inventory only. Review hashes independently. Native installation still pending.'
