@@ -125,15 +125,15 @@ jobs:
       - run: python3 -I -B -X utf8 tools/test_linux_install.py
       - run: python3 -I -B -X utf8 tools/test_linux_install.py --archive
 
-  windows-toolchain:
-    name: Windows x64 toolchain inventory only (not installer acceptance)
+  windows-install:
+    name: Windows x64 pinned 0.1.17 to 0.1.18 installation
     if: github.repository == 'Zeruik/verid' && github.event.repository.private == false && github.event_name == 'push' && github.ref == 'refs/heads/review/v97-windows-gate'
     runs-on: windows-2025
-    timeout-minutes: 5
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
-      - name: Record build inputs for separate review before any installer run
+      - name: Verify hosted tools against reviewed inventory from job 164639407749
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -143,9 +143,27 @@ jobs:
           }
           Write-Output "Image $env:ImageOS $env:ImageVersion"
           Write-Output "PowerShell $($PSVersionTable.PSVersion)"
+          if ($env:ImageOS -ne 'win25-vs2026' -or $env:ImageVersion -ne '20261213.340.1' -or
+              $PSVersionTable.PSVersion.ToString() -ne '7.6.11') { throw 'Review changed runner image' }
+          $pins = @{
+            'pwsh.exe' = '7.6.11.500 D654A4B483453F5DDE56C8529100387E3996023DCE1C4B414156FDC0CC44B734'
+            'Microsoft.CodeAnalysis.dll' = '5.0.25.56712 9C293E6ACDF8D116428E8438684B9DD2AF3CD8C593A7FCC0BBE8F2F310F29EAA'
+            'Microsoft.CodeAnalysis.CSharp.dll' = '5.0.25.56712 0E983DFB42546A31FA3DC1F15C0D728E088780CAEED298CE1EF81E92B54F9D30'
+            'mscorlib.dll' = '4.8.9366.0 CBADCB3586CFFD3073B0A26E1930219121EB5FB93F48D03B16859996280A2DDE'
+            'System.dll' = '4.8.9366.0 66B2A9F3A3F6B03925D2B0A5BD94CCCC9672BB1B464BDC9B91D601A5C97A341D'
+            'System.Core.dll' = '4.8.9363.0 8B898BED54AE8CC61F9C58CC3EB062724F8357D2BDDA338B5D363654ECFF333D'
+            'System.Windows.Forms.dll' = '4.8.9325.0 8C0F533E089647AEFFB3CE0868F01D696A3FD2893CED5C3570E8438C96613A98'
+            'System.Drawing.dll' = '4.8.9221.0 E16F7ABEAD4AFDE7F03B82E5869C5544043BE2EAE29647A9DE5F565D61A3BD29'
+            'System.Web.Extensions.dll' = '4.8.9366.0 1ACF67466DDE0DD7A5E6EB17E85B197D45F82C72D89504A0F67756F8F8FA2855'
+            'System.IO.Compression.dll' = '4.8.9221.0 C68D37A11A072AFFBB50BBFA7299E6410811A24C946B11F9F430D0A5F66BD2B1'
+            'System.IO.Compression.FileSystem.dll' = '4.8.9221.0 D64D677300FF3AA35229CB1B2418307C593C1417B3F49DF9315B14A935424950'
+            'Microsoft.CSharp.dll' = '4.8.9221.0 32AA1DF7E38ADEE2251F1D022352C21942BDDB420FE9D45BD970948A071FACF1'
+          }
           function Show-Component([string] $Path) {
             $item = Get-Item -LiteralPath $Path
             $hash = (Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash
+            $v = $item.VersionInfo.FileVersion.Split(' ')[0]
+            if ($pins[$item.Name] -ne "$v $hash") { throw "Changed component $($item.Name)" }
             Write-Output "$($item.Name) $($item.VersionInfo.FileVersion) $hash"
           }
           Show-Component (Join-Path $PSHOME 'pwsh.exe')
@@ -156,4 +174,96 @@ jobs:
                    'System.Web.Extensions','System.IO.Compression','System.IO.Compression.FileSystem','Microsoft.CSharp') {
             Show-Component (Join-Path $base "$name.dll")
           }
-          Write-Output 'Inventory only. Review hashes independently. Native installation still pending.'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify release manifest, setup, embedded Python and upstream SPDX
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $release = 'https://github.com/Zeruik/verid/releases/download/v0.1.17'
+          $python = 'https://www.python.org/ftp/python/3.14.11'
+          $old = '.work/previous-017'
+          $vendor = '.work/vendor'
+          $setup = 'Verid-Setup-0.1.17-x64.exe'
+          $runtime = 'python-3.14.11-embed-amd64.zip'
+          $pin = '1d85fc825b74518be8357e195694da68e63d1b03b9bbf8c655bd09726994a226'
+          foreach ($folder in $old,$vendor,'.work/new-018') {
+            if (Test-Path -LiteralPath $folder) { throw 'Expected a fresh directory' }
+            New-Item -ItemType Directory -Path $folder | Out-Null
+          }
+          function Get-PinnedFile($url, $dest, $size, $digest) {
+            Invoke-WebRequest -Uri $url -OutFile $dest -TimeoutSec 90
+            if ((Get-Item -LiteralPath $dest).Length -ne $size -or
+                (Get-FileHash -Algorithm SHA256 -LiteralPath $dest).Hash -ne $digest) {
+              throw "Unverified $dest"
+            }
+            Write-Output "Verified $dest $size $digest"
+          }
+          Get-PinnedFile "$release/SHA256SUMS" "$old/SHA256SUMS" 647 '689792fd899d3c095168fb850e2a85387d6151b34dbe56aea4c8901ce86712ec'
+          $lines = @(Get-Content "$old/SHA256SUMS" | Where-Object { $_.EndsWith("  $setup") })
+          if ($lines.Count -ne 1 -or $lines[0] -cne "$pin  $setup") { throw 'Previous setup manifest mismatch' }
+          Get-PinnedFile "$release/$setup" "$old/$setup" 13071872 $pin
+          Get-PinnedFile "$python/$runtime" "$vendor/$runtime" 12663205 '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964'
+          Get-PinnedFile "$python/$runtime.spdx.json" "$vendor/$runtime.spdx.json" 15263 '7183fc1df472e219e802993ea8d0bd71349e9abda58e4af4cee200f8d4c5b40a'
+      - run: python -B -X utf8 -W error -m unittest tests.test_sample_cli
+      - run: python -I -B -X utf8 tools/build.py --windows --output .work/new-018
+      - name: Check upgrade, interrupted installation, rollback and retained workspaces
+        run: python -I -B -X utf8 tools/test_windows_install.py --release .work/new-018 --previous .work/previous-017 --upgrade-from 0.1.17
+      - name: Reopen a synthetic chart through the installed executable
+        shell: pwsh
+        run: |
+          @'
+          import json, subprocess
+          from pathlib import Path
+          from tests.test_sample_cli import fixture
+          root = Path('.work/chart-check').resolve()
+          root.mkdir()
+          app, data, demo = (root / n for n in ('app','workspace','demo'))
+          demo.mkdir()
+          a = fixture(demo)
+          setup = Path('.work/new-018/Verid-Setup-0.1.18-x64.exe').resolve()
+          def invoke(*args, status=0):
+              r = subprocess.run(args, cwd=demo, capture_output=True, timeout=120)
+              print(args[1], 'exit', r.returncode, flush=True)
+              if r.returncode != status:
+                  raise RuntimeError('Unexpected process exit')
+              return r.stdout
+          invoke(setup, '--install', app, data)
+          try:
+              exe = app / 'Verid.exe'
+              assert invoke(exe, '--version').strip() == b'Verid 0.1.18'
+              def check(*args, status=0):
+                  return json.loads(invoke(exe, 'sample-review', '--archive', demo/'archive',
+                      '--first', demo/'a', '--revised', demo/'b', '--mapping', demo/'map',
+                      '--link', demo/'link', '--link-pin', a.link_pin, '--record', demo/'index',
+                      '--folder', demo/'notes', '--pin', a.pin, '--raw-csv', demo/'raw.csv',
+                      '--included-csv', demo/'kept.csv', '--rule', demo/'rule', '--claim-at', '1', '4',
+                      '--approve', '--approve-tables', *args, status=status))
+              def save(name, content):
+                  p = demo / name
+                  with p.open('xb') as f:
+                      f.write(content.encode('utf-8'))
+                  return p
+              initial = check('--preview')
+              sample = check('--expect-preview', initial['preview_sha256'])
+              first = ['--against', save('sample.json', json.dumps(sample)), '--expect-receipt', sample['receipt'],
+                       '--approve-plot', '--plot-group', 'rack', '--plot-level', 'Left', '--plot-level', 'Right']
+              both = first + ['--plot-by', 'finish', '--by-level', 'Gloss', '--by-level', 'Matt']
+              view = check(*both, '--plot-preview')
+              assert [x['count'] for x in view['report']['groups']] == [1, 2, 2, 1]
+              pair = ['--plot-table', save('counts.csv',view['table_csv']), '--plot-svg', save('plot.svg',view['chart_svg'])]
+              proof = check(*both, *pair)
+              assert proof['technical'] == 'aligned' and proof['receipt']
+              prior = ['--plot-proof', save('proof.json',json.dumps(proof)), '--expect-plot', proof['receipt']]
+              assert check(*both, *pair, *prior)['receipt'] == proof['receipt']
+              bad = check(*first, *pair, *prior, status=2)
+              assert bad['blockers'] == ['plot_granularity_mismatch'] and bad['receipt'] is None
+              print('PASS installed chart, exact reopen and single-axis refusal')
+          finally:
+              invoke(setup, '--uninstall', app)
+          '@ | python -B -X utf8 -
