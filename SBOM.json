@@ -7,7 +7,7 @@
       "type": "application",
       "bom-ref": "verid",
       "name": "Verid",
-      "version": "0.1.17",
+      "version": "0.1.18",
       "author": "TechABJ",
       "licenses": [{"license": {"id": "MIT"}}],
       "description": "Offline evidence workbench with a standard-library Python core"

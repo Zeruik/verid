@@ -34,6 +34,7 @@ def parser():
         ("reconcile", "Check two pinned statistics against their original tables by an explicit key."),
         ("impact", "Recompute a recorded statistic against a new active source in the same study."),
         ("compare", "Compare a past revision with the current head of the same study."),
+        ("sample-review", "Recheck synthetic CSV selection and chart evidence / 核验合成表筛选与图表。"),
         ("check-brief", "Inspect selected flags or compare with a separately authorized measurement package."),
         ("check-tree", "Inspect a branching report history and optionally replay authorized packages."),
         ("check-chain", "Check ordered report links without originals or replay."),
@@ -49,6 +50,10 @@ def parser():
         if name == "updates":
             sub.add_argument("--allow-network", action="store_true",
                              help="Allow one HTTPS request to the project's public GitHub release API")
+        if name == "sample-review":
+            from . import sample_review
+            sample_review.options(sub)
+            continue
         if name == "check-brief":
             sub.add_argument("brief", type=Path)
             sub.add_argument("--compare-brief", nargs=2, metavar=("FILE", "SHA256"))
@@ -290,6 +295,9 @@ def verify_source(args, trace):
 
 
 def execute(args):
+    if args.command == "sample-review":
+        from . import sample_review
+        return sample_review.run(args, read_regular)
     if args.command == "check-brief":
         from .measurement import BRIEF_LIMIT, LIMIT, check_brief
         raw = read_regular(args.brief, BRIEF_LIMIT)
@@ -463,6 +471,9 @@ def main(argv=None):
     args = parser().parse_args(argv or ["serve"])
     try:
         result = execute(args)
+        if args.command == "sample-review":
+            print(json.dumps(result, ensure_ascii=True, sort_keys=True, indent=2))
+            return 2 if result["hold"] else 0
         if result is not None:
             print(json.dumps(result, ensure_ascii=True, sort_keys=True, indent=2))
         return 0

@@ -1,5 +1,10 @@
 # Verid · Changes / 版本记录
 
+## 0.1.18 · 未发布 / Unreleased
+
+离线合成表图回执核对。保留旧版读档。Windows 跨版安装待验。
+Offline synthetic chart review. Preserve prior archive reads. Windows upgrade unverified.
+
 ## 0.1.17 · 两项声明的本地核对 / Local review of two claims
 
 TechABJ · zeruik@qq.com

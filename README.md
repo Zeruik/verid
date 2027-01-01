@@ -2,7 +2,11 @@
 
 ![Verid by TechABJ](docs/images/brand.svg)
 
-# Verid 0.1.17
+# Verid 0.1.18
+
+Public source candidate for review. Version 0.1.18 is unreleased. The only official downloads linked below are for stable 0.1.17. Windows installation and upgrade checks are pending.
+
+Development CLI · [Recheck synthetic sample counts and charts](docs/SAMPLE-REVIEW.md).
 
 **0.1.17** · [Local two-claim review](docs/LINEAGE.md). Choose source and numbers separately. Reapprove originals in Audit. Plaintext is linkable. Restricted profile only, third-party RDF interoperability unverified.
 
