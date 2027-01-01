@@ -111,3 +111,25 @@ New logs use `verid-attempt/2`. The last field of a complete terminal line is `c
 Use `python -I -B -X utf8 tools/attempt_probe.py --approve` with synthetic fixtures only. It first injects a failed terminal sync after real computation and checks exit 2. It preserves the incomplete file, exercises a stopped parent and timeout, reopens the ledger, checks without replay and explicitly starts a separate replay. On Windows pass the printed directory name alone to `node tools/attempt-review.mjs attempt-…` for a local browser comparison. The probe issues its test approvals under the initial flag. In normal use, confirm that the earlier process has exited and manually decide whether to approve another replay. Never edit a torn log or infer the earlier result from a later success.
 
 此脚本的一次显式许可包含多次受控合成操作，日常使用不会自动续跑。先保留故障记录和退出码，确认旧进程停止，重开只读核验，再决定是否另行授权复算。原故障退出 2 仍未归因。
+
+## Output interrupted / 输出中断
+
+Save a fresh local attempt before replay. Keep both process exit codes if piping.
+保存新尝试记录。使用管道时分别保留 Verid 和接收端的退出码。
+
+    python -IB -X utf8 launch.py verify study.zip --expect-sha256 DIGEST --attempt first.jsonl --receipt --replay
+
+Use your trusted ZIP digest and explicitly approve the built-in recipe first.
+After the process exits, open first.jsonl in Event history → Open receipt and compare the ZIP.
+Check v2 commitment, mode, replayed and skipped IDs. A complete matching local result
+does not acknowledge receipt downstream. Even exit 0 can accompany a partial consumer read.
+If delivery failed, keep the log and check the consumer before considering another run.
+Missing or torn evidence leaves the outcome unknown. A failed attempt is not success.
+For read-only checks omit --replay and use a fresh log. Never append to a previous log.
+The same occupied filename refuses execution. Different filenames do not deduplicate requests.
+
+将 DIGEST 替换为另行核实的原包摘要，先明确同意内置复算。
+进程退出后在审计历史中打开 first.jsonl，比对原包，核查 v2 提交、模式、复算和跳过的编号。
+退出 0 也可能只被下游读取一部分。交付异常先查接收端，勿自动重算。
+缺失或截断时结果未知，失败不能标为完成。只读检查去掉 --replay 并另选记录名。
+同名记录阻止再次启动，换名不会自动去重。明文记录可关联，请私下保管。

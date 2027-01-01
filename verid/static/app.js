@@ -631,9 +631,12 @@ async function inspectReceipt(form){
   const title=incomplete?t('缺少结束记录，结果未知','Missing final record · outcome unknown'):
     r.status==='ok'?t('记录的步骤已完成','Recorded steps completed'):
     r.status==='cancelled'?t('已取消','Cancelled'):t('核验失败','Verification failed');
-  const commitment=x=>!x.end?t('缺少完整提交。可能仍在运行、写入失败或文件截断。请核对退出码，保留原记录。','No complete commit. Check for a live process, write failure or truncation. Keep this record and check the exit code.'):
+  const localCommit=x=>!x.end?t('缺少完整提交。可能仍在运行、写入失败或文件截断。请核对退出码，保留原记录。','No complete commit. Check for a live process, write failure or truncation. Keep this record and check the exit code.'):
     x.end.commit_sha256?t('结束记录与阶段摘要核对一致。','Commit digest matches recorded steps.'):
     t('旧版记录无提交摘要，仅供参考。','Legacy record without commit digest. Reference only.');
+  const commitment=x=>localCommit(x)+' '+t(
+    '此记录不确认接收端是否收到输出。请另查接收端，勿自动重算。',
+    'Delivery is unknown from this log. Check the receiver separately. Do not retry automatically.');
   const overview=x=>{
     const stop=x.steps.at(-1);
     const mode={inspect:t('仅核验','Inspect only'),strict:t('严格复算','Strict replay'),compatible:t('兼容复算','Compatible replay')}[x.header.mode];
