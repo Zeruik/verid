@@ -4,7 +4,7 @@
 
 # Verid 0.1.18
 
-公开源码审查候选，0.1.18 尚未发布。下方正式下载仅指稳定版 0.1.17。Windows 安装和跨版本升级仍待验证。
+公开源码审查候选，0.1.18 尚未发布。下方正式下载仅指稳定版 0.1.17。[c52baed](https://github.com/Zeruik/verid/commit/c52baedbce76deb0ee67805a85582ee7352dc1ca) 的[四项 CI](https://github.com/Zeruik/verid/actions/runs/53174866247) 均已通过。
 
 开发版命令行 · [核验合成样本计数与图表](docs/SAMPLE-REVIEW.md)。
 
@@ -113,9 +113,9 @@ py -3.12 -I -B -X utf8 launch.py export --study 1 --at-revision 13 --include-ori
 
 先点“检查本地库”，编辑后可点“核验新增记录”。增量核验仅检查上次起点、整个工作区的新增事件及其引用对象。没有新事件的旧对象也可能损坏，重要操作前请做全量检查。每次导出仍会全库核验。
 
-从“关于 Verid”选择“手动检查更新”，只在单次同意后向 GitHub 请求公开版本信息。GitHub 可以看到连接 IP，应用不发送文件、凭据或研究数据。新版本需手动下载和核验，升级前先备份并停止程序。参见[更新说明](docs/UPDATES.md)、[版本记录](CHANGELOG.md)、[构建说明](docs/BUILD.md)和[性能测量](docs/PERFORMANCE.md)。
+从“关于 Verid”选择“手动检查更新”，只在单次同意后向 GitHub 请求公开版本信息。GitHub 可以看到连接 IP，应用不发送文件、凭据或研究数据。新版本需手动下载和核验，升级前先备份并停止程序。参见[更新说明](docs/UPDATES.md)、[版本记录](CHANGELOG.md)、[0.1.17 构建说明](docs/BUILD.md)和[性能测量](docs/PERFORMANCE.md)。
 
-开发期间在 Windows x64 和 WSL 内的 Ubuntu x86-64 实测了启动、审查和复算。升级演练限于同一版本。原生 Linux 桌面登录、Windows 10、ARM64 及不同正式版本间的迁移仍待验。
+早期 Windows x64 和 WSL 内 Ubuntu x86-64 的升级演练限于同版。针对 c52baed，托管 Windows x64 环境已验证安装、从稳定版 0.1.17 升级到 0.1.18 候选、回退及卸载后保留工作区。Ubuntu x64 在虚拟 X11 验证了浏览器页面，Ubuntu ARM64 覆盖核心与安装入口。实体桌面会话、Wayland、Windows 10、ARM64 图形界面及断电恢复未验。本次没有可下载的 CI 包，也未提供签名发行版。
 
 ## 使用边界
 
