@@ -232,7 +232,8 @@ jobs:
               print(args[1], 'exit', r.returncode, flush=True)
               if r.returncode != status:
                   raise RuntimeError('Unexpected process exit')
-              return r.stdout
+              # Launcher.cs routes nonzero CLI output to stderr.
+              return r.stderr if status else r.stdout
           invoke(setup, '--install', app, data)
           try:
               exe = app / 'Verid.exe'
