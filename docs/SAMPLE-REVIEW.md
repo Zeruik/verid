@@ -4,7 +4,36 @@ Use the 0.1.18 CLI. The published 0.1.17 executable lacks this command. No archi
 
 请使用 0.1.18 命令行。已发布的 0.1.17 不含该命令。无需迁移研究档案。可用旧程序读取原档，另存图表材料。本地明文中的标签、位置和摘要可关联。仅使用虚构材料，不上传，不自动批准，也不判定身份或研究真实性。
 
-## Run a disposable example / 运行临时示例
+## First exercise · Four tiles / 初次练习 · 四片色砖
+
+From the source checkout containing this lesson, use an interactive terminal and Python 3.11+.
+The original release download predates this helper. It runs the unchanged 0.1.18 CLI.
+This interactive source lesson was verified on Linux x86-64 with CPython 3.12.16; Windows, installed packages and ARM have not been tested for this lesson.
+在含本练习的源码根目录，用 Python 3.11+ 和交互终端运行。原发行包未附此脚本，练习调用原版 0.1.18 命令行。
+本练习已在 Linux x86-64 / CPython 3.12.16 实测，尚未对 Windows、安装包和 ARM 实测。
+
+    python -IBS -X utf8 tools/sample-lesson.py
+
+The first line names a new local `tiles-*` folder. Open it alongside the terminal.
+Press Enter without typing to stop at any prompt. Earlier files remain. Rerunning creates another folder.
+首行是新建的本地目录名。请同时打开该目录。任一步直接回车即可停止，已有文件保留，重跑另建目录。
+
+1. **READ** · Inspect the five invented rows first. Only Y rows count. T2 is the sole B/Red tile and is excluded.
+   先看五行虚构记录，只纳入 Y。唯一的 B/Red 色砖 T2 被排除。输入 READ 仅确认读取练习材料。
+2. **KEEP** · Compare `raw.csv`, `kept.csv` and `revised/tiles.md`. Expect T1, T3, T4, T5 and the integer 4 at line 1, column 4. Row pairs count the header as row 1. Confirm only after checking `preview.json`.
+   原始 5 条，筛选、纳入、稿件各为 4。核对以上编号和稿件第 1 行第 4 列的整数。行对从含表头的第 1 行起算。预览无回执，确认后查看 `sample.json`。
+3. **PLOT** · Select the fixed tray × ink grid. A/Blue, A/Red, B/Blue and B/Red must give 2, 1, 1, 0 with denominator 4 each.
+   选择固定的托盘与颜色交叉表。核对 `cells.json`、`table.csv` 和 `chart.svg`。四格分别为 2、1、1、0，分母都是 4。B/Red 是已声明的零频格，不能省略。
+4. **CHECK** · Confirm only if the table and chart agree. Compare `proof.json` with `replay.json`. Both must say aligned with the same plot receipt. Then the lesson deliberately substitutes the sample receipt. Expect `wrong.json` to show hold, plot_pin_mismatch and null receipt.
+   表图一致才确认。图表回执与重开回执应一致。最后故意错用样本回执，子命令应退出 2 并暂停，无新回执。练习识别这一预期错误后正常退出 0。
+
+Check each `*.run.json` for CLI arguments and exit code, and `*.stderr` for errors. Both previews exit 0 without receipts.
+The local `lesson.zip` includes the invented inputs, outputs and pins together. These controls check consistency only. Keep real pins independently.
+每次调用的参数与退出码见 `*.run.json`，标准错误另存。两次预览均退出 0 且无回执。练习包明文共存材料和摘要，不能独立证明来源。
+The fictional reviewer-only terms confer no rights. The prompts apply only to this exercise. Manual review remains required.
+虚构的审稿范围声明不授予权利。提示仅用于本练习，仍须人工核实。脚本不接收外部文件。
+
+## Optional regression test / 可选回归测试
 
 From a source checkout / 在源码根目录运行
 
