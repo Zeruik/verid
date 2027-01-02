@@ -4,9 +4,9 @@
 
 # Verid 0.1.18
 
-Public source candidate for review. Version 0.1.18 is unreleased. The only official downloads linked below are for stable 0.1.17. [All four CI jobs](https://github.com/Zeruik/verid/actions/runs/53174866247) passed for [c52baed](https://github.com/Zeruik/verid/commit/c52baedbce76deb0ee67805a85582ee7352dc1ca).
+This source targets 0.1.18. Check [published releases](https://github.com/Zeruik/verid/releases) for availability. The 0.1.17 links and filenames below refer only to that version. Use the filenames and checksum list for your chosen release.
 
-Development CLI · [Recheck synthetic sample counts and charts](docs/SAMPLE-REVIEW.md).
+0.1.18 CLI · [Recheck synthetic sample counts and charts](docs/SAMPLE-REVIEW.md).
 
 **0.1.17** · [Local two-claim review](docs/LINEAGE.md). Choose source and numbers separately. Reapprove originals in Audit. Plaintext is linkable. Restricted profile only, third-party RDF interoperability unverified.
 
@@ -113,9 +113,9 @@ python3 -I -B launch.py export --study 1 --at-revision 13 --include-originals ea
 
 Choose **Check ledger**, then **Check additions** after edits. The second operation rechecks the previous anchor, new events across the workspace and their referenced objects. An older file may have changed without a new event. Run a full check before relying on the workspace. Export always performs a full check.
 
-Use **About Verid → Check for updates** to permit one GitHub request. GitHub sees your connection IP. No files, credentials or study data are sent. Download and verify any new release yourself. Back up first and stop the running instance before upgrading. See [manual updates](docs/UPDATES.md), [changes](CHANGELOG.md), [0.1.17 build instructions](docs/BUILD.md) and [measured performance](docs/PERFORMANCE.md).
+Use **About Verid → Check for updates** to permit one GitHub request. GitHub sees your connection IP. No files, credentials or study data are sent. Download and verify any new release yourself. Back up first and stop the running instance before upgrading. See [manual updates](docs/UPDATES.md), [changes](CHANGELOG.md), [0.1.18 build instructions](docs/BUILD.md) and [measured performance](docs/PERFORMANCE.md).
 
-Earlier Windows x64 and Ubuntu x86-64 (WSL) checks exercised same-version upgrades. For c52baed, a hosted Windows x64 runner tested installation, upgrade from stable 0.1.17 to the 0.1.18 candidate, rollback and workspace retention after uninstall. Ubuntu x64 exercised the browser on virtual X11. Ubuntu ARM64 covered the core and installed entry point. These checks leave physical desktop sessions, Wayland, Windows 10, ARM64 GUI and power loss unverified. No signed release or downloadable CI package is claimed.
+Earlier Windows x64 and Ubuntu x86-64 (WSL) checks exercised same-version upgrades. For [9a2d7dc](https://github.com/Zeruik/verid/commit/9a2d7dccc25ef0d9733e040a32c974c5befb4062), a hosted Windows x64 runner tested installation, upgrade from stable 0.1.17 to the 0.1.18 candidate, rollback and workspace retention after uninstall. Ubuntu x64 exercised the browser on virtual X11. Ubuntu ARM64 covered the core and installed entry point. These checks leave physical desktop sessions, Wayland, Windows 10, ARM64 GUI and power loss unverified. [That CI run](https://github.com/Zeruik/verid/actions/runs/53218866351) retained no downloadable packages. Verid binaries are unsigned.
 
 ## Limits and review policy
 

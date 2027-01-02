@@ -1,8 +1,8 @@
 # Synthetic sample and chart review / 合成样本与图表核验
 
-Development CLI only. The published 0.1.17 executable lacks this command. No archive migration. Return to the original program for earlier archives and retain separate chart files. The command reads local plaintext, including linkable labels, positions and digests. Use only invented material. No upload, automatic approval, identity check or scientific verdict.
+Use the 0.1.18 CLI. The published 0.1.17 executable lacks this command. No archive migration. Return to the original program for earlier archives and retain separate chart files. The command reads local plaintext, including linkable labels, positions and digests. Use only invented material. No upload, automatic approval, identity check or scientific verdict.
 
-仅本开发候选提供此命令。已发布的 0.1.17 不含该命令。无需迁移研究档案。可用旧程序读取原档，另存图表材料。本地明文中的标签、位置和摘要可关联。仅使用虚构材料，不上传，不自动批准，也不判定身份或研究真实性。
+请使用 0.1.18 命令行。已发布的 0.1.17 不含该命令。无需迁移研究档案。可用旧程序读取原档，另存图表材料。本地明文中的标签、位置和摘要可关联。仅使用虚构材料，不上传，不自动批准，也不判定身份或研究真实性。
 
 ## Run a disposable example / 运行临时示例
 

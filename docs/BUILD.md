@@ -1,4 +1,4 @@
-# Building Verid 0.1.17 · 构建指南
+# Building Verid 0.1.18 · 构建指南
 
 TechABJ · zeruik@qq.com · [Source / 源码](https://github.com/Zeruik/verid)
 
@@ -29,10 +29,14 @@ Windows x64 构建需要 .NET Framework 4.x 程序集、带 Roslyn 的 PowerShel
 | [python-3.14.11-embed-amd64.zip](https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip) | `52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964` |
 | [python-3.14.11-embed-amd64.zip.spdx.json](https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip.spdx.json) | `7183fc1df472e219e802993ea8d0bd71349e9abda58e4af4cee200f8d4c5b40a` |
 
+For the upgrade check, first verify the [0.1.17 installer](https://github.com/Zeruik/verid/releases/tag/v0.1.17) against its trusted SHA256SUMS and place it in a separate `.work/previous-017` directory. Omitting both upgrade options tests the same version.
+
+跨版测试前，按可信的 0.1.17 校验清单核对该版安装器，将其单独放入 `.work/previous-017`。省略两个升级参数只测同版。
+
 ```powershell
 py -3.12 -I -B -X utf8 tools/build.py --windows --output .work/rebuild-win
-py -3.12 -B -X utf8 tools/test_windows_install.py --release .work/rebuild-win
-Get-FileHash .work/rebuild-win/Verid-Setup-0.1.17-x64.exe -Algorithm SHA256
+py -3.12 -B -X utf8 tools/test_windows_install.py --release .work/rebuild-win --previous .work/previous-017 --upgrade-from 0.1.17
+Get-FileHash .work/rebuild-win/Verid-Setup-0.1.18-x64.exe -Algorithm SHA256
 ```
 
 The Windows target adds a portable ZIP and setup executable. The setup embeds the ZIP and its SHA-256. Verid binaries are unsigned. Upstream licenses and the Python SPDX inventory stay with the runtime. Compare two builds using the same source and toolchain, including Roslyn, Python and compression library versions. Different compilers can change bytes.
@@ -46,9 +50,9 @@ The following commands approve synthetic runs. Choose unused study and output pa
 以下命令授权运行合成案例，须使用未占用的工作区和文件名。新建案例会产生新的时间戳。分别核对计算值、证据关系和报告可读性。逐字节比较需用相同软件重复导出同一修订。
 
 ```sh
-python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.17-study.zip
-python3 -I -B launch.py verify .work/verid-0.1.17-study.zip --replay
-python3 -I -B tools/interop_check.py .work/verid-0.1.17-study.zip
+python3 -I -B launch.py sample --approve --data-dir .work/example .work/verid-0.1.18-study.zip
+python3 -I -B launch.py verify .work/verid-0.1.18-study.zip --replay
+python3 -I -B tools/interop_check.py .work/verid-0.1.18-study.zip
 python3 -B tools/benchmark.py --approve > .work/benchmark.json
 python3 -I -B site/build.py --dist
 python3 -I -B site/build.py --dist --check

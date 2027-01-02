@@ -1,9 +1,9 @@
 # Verid · Changes / 版本记录
 
-## 0.1.18 · 未发布 / Unreleased
+## 0.1.18 · 合成图表核对 / Synthetic chart review
 
-离线合成表图回执核对。保留旧版读档。Windows 跨版安装待验。
-Offline synthetic chart review. Preserve prior archive reads. Windows upgrade unverified.
+离线合成表图回执核对。保留旧版读档。[9a2d7dc 的托管 Windows x64 验收](https://github.com/Zeruik/verid/actions/runs/53218866351/job/164804508214)通过了从 0.1.17 到 0.1.18 候选的升级、回退及卸载保留工作区。
+Offline synthetic chart review. Preserve prior archive reads. [Hosted Windows x64 checks for 9a2d7dc](https://github.com/Zeruik/verid/actions/runs/53218866351/job/164804508214) passed upgrade from 0.1.17 to the 0.1.18 candidate, rollback and workspace retention after uninstall.
 
 ## 0.1.17 · 两项声明的本地核对 / Local review of two claims
 
